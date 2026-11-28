@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SeemanchalOutreach.Application.Interfaces;
@@ -102,6 +102,52 @@ namespace SeemanchalOutreach.Api.Services
             foreach (var (code, words) in Aliases)
                 if (words.Contains(s)) return code;
             return null;
+        }
+
+        /// <summary>
+        /// Complaint groups for what camp sheets usually say instead of a diagnosis ("Urine", "SOB", "Lypoma", "Pain abdomen"),
+        /// with the department that would see them. Matched on words inside the text, common spelling slips included, so
+        /// "Urine frequency", "Pain at lower abdomen" and "SOB, weakness" all land somewhere. Order matters: the more specific
+        /// groups come first, and General Medicine is only used when nothing more specific matches.
+        /// </summary>
+        public static readonly (string Group, string Dept, string[] Words)[] ComplaintGroups =
+        {
+            ("Urine problem", "Urology", new[] { "urine", "urin", "peshab", "पेशाब", "incontinence", "micturition", "dysuria", "prostate", "uti", "kidney stone", "pathri", "पथरी" }),
+            ("Chest pain / heart", "Cardiology", new[] { "chest pain", "palpitation", "heart", "cardiac", "angina", "ghabrahat" }),
+            ("High BP", "General Medicine", new[] { "htn", "htm", "hypertension", "high bp", "bp high", "blood pressure" }),
+            ("Sugar / diabetes", "General Medicine", new[] { "diabetes", "diabetic", "dm", "sugar", "madhumeh" }),
+            ("Breathing / cough", "Pulmonology", new[] { "sob", "breath", "breathless", "dyspnoea", "dyspnea", "cough", "khansi", "खांसी", "asthma", "wheez", "copd", "tb" }),
+            ("Lump / swelling (surgery)", "General Surgery", new[] { "lipoma", "lypoma", "lipma", "cyst", "lump", "abscess", "hernia", "piles", "fissure", "fistula", "gall", "g.b", "gb ", "post g", "goitre", "wound" }),
+            ("Stomach / abdomen", "Gastroenterology", new[] { "abdomen", "abdominal", "abdomin", "stomach", "pet dard", "पेट", "vomit", "vomat", "acidity", "gas", "loose motion", "diarrh", "constipation", "jaundice", "liver", "appetite", "appetie", "apetite" }),
+            ("Bone, joint & back pain", "Orthopaedics", new[] { "back pain", "backpain", "kamar", "कमर", "lower limb", "leg pain", "knee", "joint", "arthritis", "neck pain", "shoulder", "spine", " disc ", "slip disc", "sciatica", "body pain", "limb pain", "fracture", "gathiya" }),
+            ("Nerves / stroke", "Neurology", new[] { "numb", "tingling", "paralysis", "stroke", "lakwa", "seizure", "epilep", "fits", "migraine" }),
+            ("Women's health", "Obstetrics & Gynaecology", new[] { "period", "menstru", "white discharge", "leucorr", "pregnan", "gynae", "pcod", "uterus", "माहवारी" }),
+            ("Skin", "Dermatology", new[] { "skin", "fungus", "fungal", "itch", "rash", "scabies", "eczema", "ringworm", "daad", "khujli", "खुजली", "allerg", "elargy" }),
+            ("Ear, nose, throat", "ENT", new[] { "ear", "tonsil", "tonsiele", "throat", "nose", "sinus", "hearing" }),
+            ("Eyes", "Ophthalmology", new[] { "eye", "vision", "cataract", "motiyabind" }),
+            ("Teeth", "Dental", new[] { "tooth", "teeth", "dental", "gum" }),
+            ("Child health", "Paediatrics", new[] { "malnutrition", "kuposhan", "child growth" }),
+            ("Kidney / swelling of body", "Nephrology", new[] { "kidney", "renal", "whole body swelling", "body swelling", "edema", "oedema" }),
+            ("Fever, weakness & general", "General Medicine", new[] { "fever", "bukhar", "बुखार", "weakness", "weak", "fatigue", "tired", "headache", "head ache", "sir dard", "dizz", "giddi", "vertigo", "chakkar", "anaemia", "anemia", "thyroid", "pain", "swelling", "cold" }),
+        };
+
+        /// <summary>The complaint groups found in what was typed, most specific first; empty when nothing matches.</summary>
+        public static List<(string Group, string Dept)> ComplaintsOf(string? text)
+        {
+            var found = new List<(string, string)>();
+            if (string.IsNullOrWhiteSpace(text)) return found;
+            var s = " " + Regex.Replace(text.ToLowerInvariant(), @"[,;/+&()\-]+|\band\b", " ") + " ";
+            s = Regex.Replace(s, @"\s+", " ");
+            foreach (var (group, dept, words) in ComplaintGroups)
+            {
+                bool hit = words.Any(w => w.Length <= 3 && !w.Contains(' ') && !w.Contains('.')
+                    ? s.Contains(" " + w + " ")
+                    : s.Contains(w));
+                if (hit && !found.Any(f => f.Item1 == group)) found.Add((group, dept));
+            }
+            // "Pain" or "swelling" alone falls to general medicine only when nothing more specific matched.
+            if (found.Count > 1) found.RemoveAll(f => f.Item1 == "Fever, weakness & general" && found.Any(o => o.Item2 != "General Medicine"));
+            return found;
         }
 
         // ── One person's readings, as on the printed camp sheet ────────────────────
@@ -249,11 +295,40 @@ namespace SeemanchalOutreach.Api.Services
                         weightKg = Avg(g.Select(r => r.WeightKg)),
                     };
                 }).Where(x => x.people > 0),
+                bySex = new[] { "F", "M" }.Select(x =>
+                {
+                    var g = people.Where(r => r.Sex == x).ToList();
+                    return new { key = x, label = SexLabel(x), people = g.Count, bp = g.Count(r => r.BpSystolic != null), highBp = g.Count(HighBp), lowSpo2 = g.Count(LowSpo2), fastPulse = g.Count(r => r.Pulse > 100) };
+                }).Where(x => x.people > 0),
+                byBlock = people.GroupBy(r => r.Block ?? "—").Select(g => new
+                {
+                    block = g.Key, people = g.Count(), bp = g.Count(r => r.BpSystolic != null), highBp = g.Count(HighBp),
+                    veryHighBp = g.Count(r => r.BpSystolic >= 180 || r.BpDiastolic >= 110), highSugar = g.Count(HighSugar), lowSpo2 = g.Count(LowSpo2), fastPulse = g.Count(r => r.Pulse > 100),
+                }).OrderByDescending(x => x.people).Take(12).ToList(),
+                highBpByPlace = people.Where(HighBp).GroupBy(r => r.Panchayat ?? r.PanchayatId ?? r.Block ?? "—")
+                    .Select(g => new { place = g.Key, highBp = g.Count() }).OrderByDescending(x => x.highBp).Take(8).ToList(),
             };
         }
 
         public static string KeyOf(DiseaseRecord r) => r.ConditionCode ?? "txt:" + r.Disease.Trim().ToLowerInvariant();
-        public static string DeptOf(DiseaseRecord r) => r.ConditionCode != null ? CampBook.DeptFor(r.ConditionCode) : "Not matched to a department";
+        public const string NoDept = "Not matched to a department";
+
+        /// <summary>The department for a register row: from its known condition, or from the complaint words typed in.</summary>
+        public static string DeptOf(DiseaseRecord r) => r.ConditionCode != null ? CampBook.DeptFor(r.ConditionCode) : DeptOfText(r.Disease);
+
+        public static string DeptOfText(string? text)
+        {
+            var c = ComplaintsOf(text);
+            return c.Count == 0 ? NoDept : c[0].Dept;
+        }
+
+        /// <summary>The complaint group for a row: its known condition's name, or the first group its words match.</summary>
+        public static string GroupOf(DiseaseRecord r)
+        {
+            if (r.ConditionCode != null) return CampBook.ConditionLabel(r.ConditionCode);
+            var c = ComplaintsOf(r.Disease);
+            return c.Count == 0 ? "Other (not recognised)" : c[0].Group;
+        }
 
         public sealed record Place(string Id, string Name, string Block, string District, string? Lgd, double? Lat, double? Lng);
 
@@ -335,7 +410,9 @@ namespace SeemanchalOutreach.Api.Services
                     lastDate = rows.Count == 0 ? (DateOnly?)null : rows.Max(r => r.Date),
                     unmatchedPlace = rows.Where(r => r.PanchayatId == null).Sum(r => r.Count),
                     unmatchedDisease = rows.Where(r => r.ConditionCode == null).Sum(r => r.Count),
+                    noDepartment = rows.Where(r => DeptOf(r) == NoDept).Sum(r => r.Count),
                 },
+                departments = Departments(rows, placeById.ToDictionary(x => x.Key, x => x.Value.Name)),
                 diseases = byDisease,
                 top,
                 bySex = new[] { "F", "M", "O", "U" }.Select(s => new { key = s, label = SexLabel(s), n = rows.Where(r => r.Sex == s).Sum(r => r.Count) }),
@@ -356,6 +433,72 @@ namespace SeemanchalOutreach.Api.Services
                 readings = ReadingsSummary(rows),
             };
         }
+
+        /// <summary>
+        /// The facts a camp plan is built from, worked out here so the analyst only has to read them: for every block, each
+        /// department with at least <paramref name="min"/> people (who they are, the panchayats they live in, what they
+        /// complained of and how many had high BP), and for every block the people whose readings need a follow-up
+        /// (high and very high BP, low oxygen, fast pulse), with the panchayats where most of them live.
+        /// </summary>
+        public static object PlanFacts(List<DiseaseRecord> rows, IReadOnlyDictionary<string, string>? placeNames = null, int min = 3, int take = 12)
+        {
+            string PlaceOf(DiseaseRecord r) => r.PanchayatId != null && placeNames != null && placeNames.TryGetValue(r.PanchayatId, out var nm) ? nm : r.Panchayat ?? r.PanchayatId ?? "place not noted";
+            static bool HighBp(DiseaseRecord r) => r.BpSystolic >= 140 || r.BpDiastolic >= 90;
+            var byBlockDept = rows.Where(r => DeptOf(r) != NoDept).GroupBy(r => (block: r.Block ?? "—", dept: DeptOf(r)))
+                .Select(g => new
+                {
+                    g.Key.block, g.Key.dept,
+                    people = g.Sum(r => r.Count),
+                    women = g.Where(r => r.Sex == "F").Sum(r => r.Count),
+                    men = g.Where(r => r.Sex == "M").Sum(r => r.Count),
+                    aged45plus = g.Where(r => r.AgeBand is "45-59" or "60+").Sum(r => r.Count),
+                    mainAge = g.GroupBy(r => r.AgeBand).OrderByDescending(x => x.Sum(r => r.Count)).Select(x => AgeLabel(x.Key)).First(),
+                    complaints = g.GroupBy(r => r.ConditionCode != null ? CampBook.ConditionLabel(r.ConditionCode) : r.Disease.Trim())
+                        .OrderByDescending(x => x.Sum(r => r.Count)).Select(x => $"{x.Key} {x.Sum(r => r.Count)}").Take(4).ToList(),
+                    panchayats = g.GroupBy(PlaceOf).OrderByDescending(x => x.Sum(r => r.Count)).Take(3).Select(x => $"{x.Key} {x.Sum(r => r.Count)}").ToList(),
+                    withHighBp = g.Count(r => r.Count == 1 && HighBp(r)),
+                })
+                .Where(x => x.people >= min).OrderByDescending(x => x.people).Take(take).ToList();
+
+            var people = rows.Where(r => r.Count == 1 && (r.BpSystolic != null || r.Spo2 != null || r.Pulse != null || r.Sugar != null))
+                .GroupBy(r => (r.BatchId, r.Date, r.AgeBand, r.Sex, r.PanchayatId ?? r.Panchayat ?? r.Block, r.BpSystolic, r.BpDiastolic, r.Sugar, r.Spo2, r.Pulse))
+                .Select(g => g.First()).ToList();
+            var followUp = people.GroupBy(r => r.Block ?? "—").Select(g => new
+            {
+                block = g.Key,
+                measured = g.Count(),
+                highBp = g.Count(HighBp),
+                veryHighBp = g.Count(r => r.BpSystolic >= 180 || r.BpDiastolic >= 110),
+                highBpAged60plus = g.Count(r => HighBp(r) && r.AgeBand == "60+"),
+                highBpWomen = g.Count(r => HighBp(r) && r.Sex == "F"),
+                lowSpo2 = g.Count(r => r.Spo2 < 94),
+                fastPulse = g.Count(r => r.Pulse > 100),
+                highSugar = g.Count(r => r.Sugar >= 200),
+                sugarMeasured = g.Count(r => r.Sugar != null),
+                highBpPanchayats = g.Where(HighBp).GroupBy(PlaceOf).OrderByDescending(x => x.Count()).Take(4).Select(x => $"{x.Key} {x.Count()}").ToList(),
+            }).Where(x => x.highBp + x.lowSpo2 + x.fastPulse + x.highSugar > 0).OrderByDescending(x => x.highBp).ToList();
+
+            return new { byBlockAndDepartment = byBlockDept, readingsFollowUp = followUp };
+        }
+
+        /// <summary>
+        /// People by the department that would see them (from the known condition or the complaint words): how many, women and
+        /// men, the complaint groups behind it, the main age groups and the blocks and panchayats where they live.
+        /// </summary>
+        public static List<object> Departments(List<DiseaseRecord> rows, IReadOnlyDictionary<string, string>? placeNames = null) =>
+            rows.GroupBy(DeptOf).Select(g => new
+            {
+                dept = g.Key,
+                n = g.Sum(r => r.Count),
+                women = g.Where(r => r.Sex == "F").Sum(r => r.Count),
+                men = g.Where(r => r.Sex == "M").Sum(r => r.Count),
+                over45 = g.Where(r => r.AgeBand is "45-59" or "60+").Sum(r => r.Count),
+                groups = g.GroupBy(GroupOf).Select(x => new { group = x.Key, n = x.Sum(r => r.Count) }).OrderByDescending(x => x.n).Take(5).ToList(),
+                typed = g.Where(r => r.ConditionCode == null).GroupBy(r => r.Disease.Trim().ToLowerInvariant()).OrderByDescending(x => x.Sum(r => r.Count)).Take(6).Select(x => x.First().Disease.Trim()).ToList(),
+                ages = g.GroupBy(r => r.AgeBand).Select(x => new { age = AgeLabel(x.Key), n = x.Sum(r => r.Count) }).OrderByDescending(x => x.n).Take(3).ToList(),
+                blocks = g.GroupBy(r => r.Block ?? "—").Select(x => new { block = x.Key, n = x.Sum(r => r.Count) }).OrderByDescending(x => x.n).Take(5).ToList(),
+                panchayats = g.Where(r => (r.PanchayatId ?? r.Panchayat) != null).GroupBy(r => r.PanchayatId != null && placeNames != null && placeNames.TryGetValue(r.PanchayatId, out var nm) ? nm : r.Panchayat ?? r.PanchayatId!).Select(x => new { place = x.Key, n = x.Sum(r => r.Count) }).OrderByDescending(x => x.n).Take(5).ToList(),
+            }).OrderByDescending(x => x.n).Cast<object>().ToList();
 
         /// <summary>
         /// Keeps Disease data in step with one camp's patient register: everyone marked attended is counted by what the

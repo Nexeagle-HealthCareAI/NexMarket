@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -605,8 +605,27 @@ namespace SeemanchalOutreach.Api.Controllers
                     total = g.Count(),
                 }).OrderByDescending(x => x.total).ToList();
 
+            // What was entered under Disease data (camp sheets typed or uploaded), which camp bookings alone don't show.
+            var reg = await DiseaseRegister.Filter(_db.DiseaseRecords.AsNoTracking(), from, null, null, null, null, null, null, null, null).ToListAsync(ct);
+            object? register = reg.Count == 0 ? null : new
+            {
+                people = reg.Sum(r => r.Count),
+                firstDate = reg.Min(r => r.Date),
+                lastDate = reg.Max(r => r.Date),
+                readings = DiseaseRegister.ReadingsSummary(reg),
+                departments = DiseaseRegister.Departments(reg).Take(8),
+                byBlock = reg.GroupBy(r => r.Block ?? "—").Select(g => new
+                {
+                    block = g.Key,
+                    total = g.Sum(r => r.Count),
+                    top = g.GroupBy(DiseaseRegister.DeptOf).Where(x => x.Key != DiseaseRegister.NoDept)
+                        .Select(x => new { code = x.Key, label = x.Key, n = x.Sum(r => r.Count) }).OrderByDescending(x => x.n).Take(3),
+                }).OrderByDescending(x => x.total).Take(12),
+            };
+
             return Ok(new
             {
+                register,
                 camps = camps.Count,
                 attended = pts.Count,
                 referred = pts.Count(p => p.ReferToHospital),

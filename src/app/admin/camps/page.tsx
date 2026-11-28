@@ -14,7 +14,14 @@ import { DiseaseBoard } from '@/components/crm/camps/disease/DiseaseBoard';
 import { CAMP_STATUS, campDate, daysTo, pct, type CampOptions, type CampRow, type CountRow } from '@/components/crm/camps/shared';
 
 interface ListRes { items: CampRow[]; total: number; counts: { upcoming: number; past: number; cancelled: number } }
+interface RegisterSum {
+  people: number; firstDate: string; lastDate: string;
+  readings: { people: number; measured: { bp: number; sugar: number; spo2: number }; flags: { highBp: number; veryHighBp: number; highSugar: number; lowSpo2: number } };
+  departments: { dept: string; n: number; women: number; men: number; over45: number }[];
+  byBlock: { block: string; total: number; top: CountRow[] }[];
+}
 interface Insights {
+  register?: RegisterSum | null;
   camps: number; attended: number; referred: number; arrived: number; prebookedShare: number; spent: number;
   symptoms: CountRow[]; conditions: (CountRow & { dept: string })[];
   byBlock: { block: string; total: number; top: CountRow[] }[];
@@ -146,6 +153,37 @@ function Bars({ rows, tone, suffix }: { rows: CountRow[]; tone: string; suffix?:
 
 const PERIODS = [{ d: 90, l: '3 months' }, { d: 180, l: '6 months' }, { d: 365, l: '12 months' }];
 
+/** What the camp sheets entered under Disease data show: people seen, readings out of range and the departments they need. */
+function RegisterCard({ r }: { r: RegisterSum }) {
+  const f = r.readings.flags, m = r.readings.measured;
+  const max = Math.max(1, ...r.departments.map((x) => x.n));
+  return (
+    <section className="crm-card">
+      <div className="crm-card-head">
+        <div>
+          <h2 className="crm-h2">From camp sheets entered under Disease data</h2>
+          <p className="crm-sub" style={{ margin: '4px 0 0' }}>
+            {r.people.toLocaleString('en-IN')} people seen{m.bp ? ` · high BP in ${f.highBp} of ${m.bp} (${pct(f.highBp, m.bp)}%)${f.veryHighBp ? `, ${f.veryHighBp} at 180/110 or more` : ''}` : ''}
+            {m.spo2 ? ` · low SpO2 in ${f.lowSpo2}` : ''}{m.sugar ? ` · high sugar in ${f.highSugar} of ${m.sugar}` : ' · sugar not measured'}
+          </p>
+        </div>
+      </div>
+      <ul className="dz-bars dz-dept">
+        {r.departments.filter((x) => x.dept !== 'Not matched to a department').map((x) => (
+          <li key={x.dept}>
+            <div className="dz-dept-row">
+              <span className="dz-bar-l"><span>{x.dept}</span><span className="crm-cell-sub">{pct(x.women, x.women + x.men)}% women · {x.over45} aged 45+</span></span>
+              <span className="dz-bar-t"><span style={{ width: `${Math.max(2, (x.n / max) * 100)}%` }} /></span>
+              <span className="dz-bar-n">{x.n}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="crm-sub" style={{ fontSize: 12.5 }}>Departments are worked out from the complaint written on each sheet. The AI analyst under Disease data turns this into a camp plan.</p>
+    </section>
+  );
+}
+
 function InsightsView() {
   const [days, setDays] = useState(365);
   const [d, setD] = useState<Insights | null>(null);
@@ -167,6 +205,7 @@ function InsightsView() {
             <div className="crm-card ld-kpi is-ok"><span className="crm-kpi-label">Came to {place()}</span><span className="ld-kpi-value">{d.arrived}</span><span className="ld-kpi-sub">{pct(d.arrived, d.referred)}% of referred</span></div>
             <div className="crm-card ld-kpi"><span className="crm-kpi-label">Cost per {place()} visit</span><span className="ld-kpi-value">{d.arrived ? rupees(Math.round(d.spent / d.arrived)) : '—'}</span><span className="ld-kpi-sub">{rupees(d.spent)} spent</span></div>
           </section>
+          {d.register && <RegisterCard r={d.register} />}
           <div className="crm-row">
             <section className="crm-card grow-1" style={{ flexBasis: 380 }}>
               <div className="crm-card-head"><h2 className="crm-h2">Most common findings</h2></div>
@@ -193,8 +232,8 @@ function InsightsView() {
             </section>
             <section className="crm-card grow-1" style={{ flexBasis: 380 }}>
               <div className="crm-card-head"><h2 className="crm-h2">What each block needs</h2></div>
-              {d.byBlock.length === 0 ? <span className="crm-cell-sub">No findings yet.</span> : (
-                <ul className="crm-list">{d.byBlock.slice(0, 12).map((b) => (
+              {(d.byBlock.length ? d.byBlock : d.register?.byBlock ?? []).length === 0 ? <span className="crm-cell-sub">No findings yet.</span> : (
+                <ul className="crm-list">{(d.byBlock.length ? d.byBlock : d.register?.byBlock ?? []).slice(0, 12).map((b) => (
                   <li key={b.block}><span style={{ flex: 1, minWidth: 0 }}><strong>{b.block}</strong>
                     <span className="crm-cell-sub wl-sub">{b.top.map((t) => `${t.label} (${t.n})`).join(' · ')}</span></span></li>
                 ))}</ul>

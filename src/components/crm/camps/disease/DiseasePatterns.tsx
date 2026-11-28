@@ -11,7 +11,8 @@ const PanchayatChoropleth = dynamic(() => import('@/components/crm/geo/Panchayat
 
 interface DRow { key: string; label: string; dept: string; n: number }
 interface Patterns {
-  totals: { cases: number; rows: number; diseases: number; blocks: number; panchayats: number; firstDate?: string | null; lastDate?: string | null; unmatchedPlace: number; unmatchedDisease: number };
+  totals: { cases: number; rows: number; diseases: number; blocks: number; panchayats: number; firstDate?: string | null; lastDate?: string | null; unmatchedPlace: number; unmatchedDisease: number; noDepartment?: number };
+  departments?: DeptRow[];
   diseases: DRow[];
   top: string[];
   bySex: { key: string; label: string; n: number }[];
@@ -23,12 +24,50 @@ interface Patterns {
   panchayats: { id: string; lgd?: string | null; name: string; block: string; district: string; lat?: number | null; lng?: number | null; n: number; diseases: Record<string, number> }[];
   readings?: ReadingsSum;
 }
+interface DeptRow {
+  dept: string; n: number; women: number; men: number; over45: number;
+  groups: { group: string; n: number }[]; typed: string[]; ages: { age: string; n: number }[]; blocks: { block: string; n: number }[];
+}
 interface ReadingsSum {
   people: number;
   measured: { bp: number; sugar: number; weight: number; height: number; spo2: number; pulse: number; temp: number; bmi: number };
   flags: { highBp: number; veryHighBp: number; highSugar: number; lowSpo2: number; veryLowSpo2: number; fever: number; fastPulse: number; slowPulse: number; underweight: number; overweight: number; obese: number };
   averages: { bpSystolic?: number | null; bpDiastolic?: number | null; sugar?: number | null; weightKg?: number | null; spo2?: number | null; pulse?: number | null; tempF?: number | null; bmi?: number | null };
   byAge: { key: string; label: string; people: number; bp: number; highBp: number; sugar: number; highSugar: number; spo2: number; lowSpo2: number; weightKg?: number | null }[];
+  byBlock?: { block: string; people: number; bp: number; highBp: number; veryHighBp: number; lowSpo2: number; fastPulse: number }[];
+}
+
+const NO_DEPT = 'Not matched to a department';
+
+/**
+ * People by the department that would see them. Camp sheets mostly record complaints ("Urine", "SOB", "Lypoma"), so the
+ * department comes from the known disease or from the complaint words; this is where the hospital's demand is.
+ */
+function DepartmentsPanel({ rows, total }: { rows: DeptRow[]; total: number }) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <section className="crm-card" aria-labelledby="dz-dept-h">
+      <h2 id="dz-dept-h" className="crm-h2">Which departments these people need</h2>
+      <span className="crm-sub" style={{ fontSize: 13 }}>Worked out from the disease, or from the complaint written on the camp sheet. Use it to choose specialists for the next camp and what to promote where.</span>
+      <ul className="dz-bars dz-dept">
+        {rows.map((r) => (
+          <li key={r.dept}>
+            <div className="dz-dept-row" title={r.typed.length ? `Written as: ${r.typed.join(', ')}` : undefined}>
+              <span className="dz-bar-l">
+                <span>{r.dept === NO_DEPT ? 'Not recognised' : r.dept}</span>
+                <span className="crm-cell-sub">{r.groups.map((g) => `${g.group} ${n0(g.n)}`).join(' · ')}</span>
+              </span>
+              <span className="dz-bar-t"><span style={{ width: `${Math.max(2, (r.n / max) * 100)}%` }} /></span>
+              <span className="dz-bar-n">{n0(r.n)}<span className="crm-cell-sub"> {pct(r.n, total)}%</span></span>
+              <span className="crm-cell-sub dz-dept-who">
+                {pct(r.women, r.women + r.men)}% women · {n0(r.over45)} aged 45+{r.ages[0] ? ` · most ${r.ages[0].age}` : ''}{r.blocks.length ? ` · ${r.blocks.slice(0, 3).map((b) => `${b.block} ${n0(b.n)}`).join(', ')}` : ''}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** The readings from the printed camp sheet, added up: how many were measured, and how many were outside the usual range. */
@@ -69,6 +108,25 @@ function ReadingsPanel({ r }: { r: ReadingsSum }) {
                   <td className="wb-num">{x.sugar ? `${n0(x.highSugar)} of ${n0(x.sugar)}` : '—'}</td>
                   <td className="wb-num">{x.spo2 ? `${n0(x.lowSpo2)} of ${n0(x.spo2)}` : '—'}</td>
                   <td className="wb-num">{x.weightKg != null ? `${x.weightKg} kg` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.byBlock && r.byBlock.length > 1 && (
+        <div className="crm-table-wrap" style={{ marginTop: 12 }}>
+          <table className="crm-table">
+            <thead><tr><th scope="col">Block</th><th scope="col" className="wb-num">People</th><th scope="col" className="wb-num">High BP</th><th scope="col" className="wb-num">180/110 or more</th><th scope="col" className="wb-num">Low SpO2</th><th scope="col" className="wb-num">Pulse over 100</th></tr></thead>
+            <tbody>
+              {r.byBlock.map((x) => (
+                <tr key={x.block}>
+                  <th scope="row">{x.block}</th>
+                  <td className="wb-num">{n0(x.people)}</td>
+                  <td className="wb-num">{x.bp ? `${n0(x.highBp)} of ${n0(x.bp)} (${pct(x.highBp, x.bp)}%)` : '—'}</td>
+                  <td className="wb-num">{x.bp ? n0(x.veryHighBp) : '—'}</td>
+                  <td className="wb-num">{n0(x.lowSpo2)}</td>
+                  <td className="wb-num">{n0(x.fastPulse)}</td>
                 </tr>
               ))}
             </tbody>
@@ -138,14 +196,16 @@ export function DiseasePatterns({ filters, onDisease, version }: { filters: Filt
         <div className="crm-card crm-kpi"><span className="crm-kpi-label">Places</span><span className="crm-kpi-value">{t.blocks}<span className="crm-kpi-unit">blocks</span></span><span className="crm-kpi-sub">{t.panchayats} panchayats</span></div>
         <div className="crm-card crm-kpi"><span className="crm-kpi-label">Women · men</span><span className="crm-kpi-value">{pct(female, female + male)}%<span className="crm-kpi-unit">women</span></span><span className="crm-kpi-sub">{n0(female)} women · {n0(male)} men</span></div>
       </div>
-      {(t.unmatchedDisease > 0 || t.unmatchedPlace > 0) && (
+      {((t.noDepartment ?? t.unmatchedDisease) > 0 || t.unmatchedPlace > 0) && (
         <span className="crm-cell-sub" style={{ display: 'block', marginTop: -6 }}>
-          {t.unmatchedDisease > 0 && `${n0(t.unmatchedDisease)} people have a disease typed in words that isn't one of the known diseases (shown as typed). `}
+          {(t.noDepartment ?? t.unmatchedDisease) > 0 && `${n0(t.noDepartment ?? t.unmatchedDisease)} people have a complaint we couldn't match to a department (shown as typed). `}
           {t.unmatchedPlace > 0 && `${n0(t.unmatchedPlace)} people have no matched panchayat, so they show in the block table but not on the map.`}
         </span>
       )}
 
       {d.readings && d.readings.people > 0 && <ReadingsPanel r={d.readings} />}
+
+      {d.departments && d.departments.length > 0 && <DepartmentsPanel rows={d.departments} total={t.cases} />}
 
       <div className="crm-row">
         <section className="crm-card grow-1" aria-labelledby="dz-top-h" style={{ flexBasis: 360 }}>

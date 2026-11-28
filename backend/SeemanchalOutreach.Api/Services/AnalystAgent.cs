@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -197,7 +197,7 @@ namespace SeemanchalOutreach.Api.Services
             new("surveys", "Surveys", "s-", SurveyFocusText,
                 "needs in other blocks, survey coverage, admissions that match the needs", 7),
             new("health", "Disease patterns", "h-", HealthFocusText,
-                "disease patterns by block, age group and month, survey needs, admissions by department", 7),
+                "disease patterns by block, age group and month, camp numbers and follow-up gaps, survey needs, admissions by department", 7),
             new("social", "Facebook & Instagram", "fb-", SocialFocusText,
                 "posts, topics and formats, lead forms, ad spend per patient, Messenger and Instagram replies, leads by source", 7),
             new("whatsapp", "WhatsApp", "wa-", WhatsAppFocusText,
@@ -232,13 +232,20 @@ namespace SeemanchalOutreach.Api.Services
             "Actions are for the marketing manager, the website person and the desk.";
 
         internal const string HealthFocusText =
-            " This briefing is about the disease register: counts of people seen with each disease at health camps and in the field, by date, age group, " +
-            "gender and place (no names). Find the patterns that matter for NexMarket's strategy and business plan: which diseases are most common where, " +
-            "in which age groups and genders, and in which months (seasonal rises such as fever, diarrhoea or skin disease in the monsoon). Turn them into a plan: " +
-            "which camps to hold where and when, with which specialists; which hospital departments, packages and services to promote in which blocks; " +
-            "where the hospital lacks a department that the demand calls for (a business opportunity); and the likely number of patients this could bring. " +
-            "Compare with admissions by department and block, and with what the community survey says people miss. Say when numbers are too small to trust, " +
-            "and when diseases were typed in free text and not matched to a department.";
+            " This briefing is about the disease register and health camps: people seen at camps and in the field, by date, age group, gender " +
+            "and place (no names), with their readings (BP, sugar, oxygen, pulse, weight), and what the camps led to. Camp sheets mostly record " +
+            "complaints rather than diagnoses; the figures already group them by the department that would see them. Work through every angle " +
+            "and quote the numbers: (1) burden by department and complaint group, and where it is (block and panchayat); (2) who: age group and " +
+            "gender for each (for example women 45+ with joint pain, men 60+ with urine problems); (3) the readings: share with high BP, very high " +
+            "BP, low oxygen, fast pulse, high sugar, by age, sex and block, and what was not measured (say so and recommend measuring it next " +
+            "time); (4) the camp funnel: booked, attended, referred, came, admitted, cost per patient, and people flagged or referred who have " +
+            "not come (a follow-up list for the call desk); (5) season: what rises in which months; (6) demand against supply: compare with " +
+            "hospitalDepartments, admissions by department and block, the survey and Google searches, and name departments the demand calls " +
+            "for that the hospital lacks or under-uses (a business opportunity). Turn this into opportunities with a rough number of likely " +
+            "patients (for example: 63 of 160 had high BP; if a third come for a check-up that is about 20 OPD visits) and a camp calendar for " +
+            "the next 4-8 weeks: which camp type, in which block or panchayat, which specialist, which tests to bring (BP machine, glucometer, " +
+            "pulse oximeter, weighing scale), and the follow-up. Also name services or packages to promote where (BP and sugar check-up " +
+            "package, urology OPD, minor-surgery day for lipomas and hernias). Say plainly when numbers are too small to trust (one camp, one block).";
 
         internal const string SurveyFocusText =
             " This briefing is about the community survey. Read the answers to find what each area needs and how the hospital can serve it: " +
@@ -491,28 +498,70 @@ namespace SeemanchalOutreach.Api.Services
             };
         }
 
-        /// <summary>The disease register added up for the analyst. Counts only; the register holds no names.</summary>
+        /// <summary>
+        /// The disease register added up for the analyst, most useful parts first (the briefing pack is cut to a budget):
+        /// totals, people by department (from known conditions and the complaint words typed on camp sheets), the readings
+        /// (high BP, sugar, oxygen, pulse by age, sex, block and place), then diseases, age, sex, blocks, panchayats and months.
+        /// Counts only; the register holds no names.
+        /// </summary>
         private async Task<object> DiseasePackAsync(int days, string? district, string? block, CancellationToken ct, bool small = false)
         {
             var from = DateOnly.FromDateTime(IstClock.NowIst).AddDays(-days + 1);
             var rows = await DiseaseRegister.Filter(_db.DiseaseRecords.AsNoTracking(), from, null, district, block, null, null, null, null, null).ToListAsync(ct);
             if (rows.Count == 0) return new { days, district, block, cases = 0, note = "No disease data recorded for this period and place yet." };
             var places = await DiseaseRegister.PlacesAsync(_db, ct);
-            var full = JsonSerializer.SerializeToNode(DiseaseRegister.Patterns(rows, places, small ? 8 : 12), Json)!.AsObject();
-            // Keep it compact: the busiest places only, without map coordinates.
-            if (full["panchayats"] is JsonArray pans)
+            int topN = small ? 8 : 12;
+            var full = JsonSerializer.SerializeToNode(DiseaseRegister.Patterns(rows, places, topN), Json)!.AsObject();
+            JsonNode? Take(string key, int n) => full[key] is JsonArray a ? new JsonArray(a.Take(n).Select(x => x?.DeepClone()).ToArray()) : full[key]?.DeepClone();
+
+            var o = new JsonObject
             {
-                var keep = new JsonArray();
-                foreach (var p in pans.Take(small ? 10 : 25).OfType<JsonObject>())
-                    keep.Add(new JsonObject { ["name"] = p["name"]?.DeepClone(), ["block"] = p["block"]?.DeepClone(), ["cases"] = p["n"]?.DeepClone(), ["diseases"] = p["diseases"]?.DeepClone() });
-                full["panchayats"] = keep;
-            }
-            if (full["blocks"] is JsonArray bl && bl.Count > 25) full["blocks"] = new JsonArray(bl.Take(25).Select(x => x?.DeepClone()).ToArray());
-            if (small) { full.Remove("diseaseBySex"); full.Remove("months"); }
-            full["days"] = days; full["district"] = district; full["block"] = block;
-            full["note"] = "Disease keys starting with txt: were typed in free text and not matched to a department.";
-            return full;
+                ["days"] = days, ["district"] = district, ["block"] = block,
+                ["glossary"] = "Camp-sheet words: SOB = shortness of breath; HTN/HTM = high BP; Lypoma = lipoma, a harmless fatty lump removed by a general surgeon (not cancer, not lymphoma); " +
+                    "G.B = gall bladder; PP = after meals; Urine = a urine complaint (burning, frequency, retention, incontinence) for Urology.",
+                ["note"] = "Camp sheets mostly record complaints (\"Urine\", \"SOB\", \"Lypoma\") rather than diagnoses; departments are worked out from those words. " +
+                    "Disease keys starting with txt: are the words as typed. Readings count each person once.",
+                ["totals"] = full["totals"]?.DeepClone(),
+                ["planFacts"] = JsonSerializer.SerializeToNode(DiseaseRegister.PlanFacts(rows, places.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Name), take: small ? 10 : 16), Json),
+                // The briefing has planFacts for this; the full lookup also gets the department summary.
+                ["departments"] = small ? null : Take("departments", 14),
+                ["readings"] = full["readings"]?.DeepClone(),
+            };
+            if (full["diseases"] is JsonArray ds)
+                o["diseases"] = new JsonArray(ds.Take(topN).OfType<JsonObject>().Select(d => (JsonNode)new JsonObject { ["key"] = d["key"]?.DeepClone(), ["label"] = d["label"]?.DeepClone(), ["dept"] = d["dept"]?.DeepClone(), ["n"] = d["n"]?.DeepClone() }).ToArray());
+            o["byAge"] = full["byAge"]?.DeepClone();
+            o["bySex"] = full["bySex"]?.DeepClone();
+            if (!small) o["diseaseByAge"] = full["diseaseByAge"]?.DeepClone();
+            o["blocks"] = Take("blocks", small ? 5 : 20);
+            if (!small && full["panchayats"] is JsonArray pans)
+                o["panchayats"] = new JsonArray(pans.Take(small ? 10 : 20).OfType<JsonObject>()
+                    .Select(p => (JsonNode)new JsonObject { ["name"] = p["name"]?.DeepClone(), ["block"] = p["block"]?.DeepClone(), ["cases"] = p["n"]?.DeepClone(), ["diseases"] = TopOf(p["diseases"] as JsonObject, small ? 3 : 6) }).ToArray());
+            if (small && o["blocks"] is JsonArray bls)
+                foreach (var b in bls.OfType<JsonObject>()) b["diseases"] = TopOf(b["diseases"] as JsonObject, 5);
+            if (!small) o["months"] = full["months"]?.DeepClone();
+            return o;
         }
+
+        /// <summary>The <paramref name="n"/> biggest entries of a disease → count map.</summary>
+        private static JsonObject? TopOf(JsonObject? counts, int n)
+        {
+            if (counts == null) return null;
+            var o = new JsonObject();
+            foreach (var kv in counts.OrderByDescending(kv => kv.Value?.GetValue<int>() ?? 0).Take(n)) o[kv.Key] = kv.Value?.DeepClone();
+            return o;
+        }
+
+        /// <summary>Health camps held (funnel, screening, cost, follow-up gaps) and search demand, for the analyst.</summary>
+        private async Task<object> CampPackAsync(int days, string? district, string? block, CancellationToken ct, bool small = false)
+        {
+            try { return await CampAnalytics.PackAsync(_db, days, district, block, ct, small); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Camp numbers for the analyst failed");
+                return new { days, note = "Camp numbers could not be read this time." };
+            }
+        }
+
         private string _scope = "business";
         private readonly MetaService _meta;
 
@@ -542,7 +591,8 @@ namespace SeemanchalOutreach.Api.Services
             "Rules: use only numbers you were given or looked up with the tools; never invent figures; quote the numbers behind every point; " +
             "say plainly when the data is too thin to judge; write short, plain sentences a hospital marketing manager in India can act on; " +
             "name the block, partner type, department or agent concerned; every planned action needs an owner (a role such as Marketing manager, " +
-            "Call desk, Field agent <name>, Admin) and a realistic number of days.";
+            "Call desk, Camp coordinator, Admin, or a field agent by a name from the fieldAgents list you were given; never make up a person's name) " +
+            "and a realistic number of days.";
 
         // ─── Tools the analyst may call (all read-only and aggregated) ─────────────
 
@@ -555,6 +605,7 @@ namespace SeemanchalOutreach.Api.Services
           {"type":"function","function":{"name":"get_field_work","description":"Visits, panchayats visited vs in scope, least-covered blocks, per-agent visits and new partners, overdue follow-ups, open escalations and pending leave for the last N days.","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_survey_needs","description":"Top answers to the survey questions the app asks, for the whole region or one block.","parameters":{"type":"object","properties":{"block":{"type":"string","description":"Block name, or empty for all"}},"required":[]}}},
           {"type":"function","function":{"name":"get_survey_coverage","description":"How well the survey is being done: answers and panchayats surveyed per block, and per agent how many were answered, skipped, or new contacts left without a survey (last 30 days).","parameters":{"type":"object","properties":{},"required":[]}}},
+          {"type":"function","function":{"name":"get_camp_numbers","description":"Health camps held in the last N days (counts only): booked, attended, referred, came to the hospital and admitted, by camp, camp type, block and department; screening findings (high BP, sugar, oxygen, fever) and how many flagged people were not referred; cost per attendee and per patient; referred people who have not come yet; and what people search for on Google in those districts.","parameters":{"type":"object","properties":{"days":{"type":"integer"},"district":{"type":"string","description":"District name, or empty for all"},"block":{"type":"string","description":"Block name, or empty for all"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_disease_patterns","description":"The disease register (health camps and field, counts only, no names): cases by disease, age group, gender, block and month for the last N days, optionally for one district or block.","parameters":{"type":"object","properties":{"days":{"type":"integer"},"district":{"type":"string","description":"District name, or empty for all"},"block":{"type":"string","description":"Block name, or empty for all"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_money_summary","description":"Money paid to partners in the last N days against the admissions it brought: total, cost per admission, waiting approval, approved but unpaid, overdue, by purpose and partner type, top paid partners, partners paid with no admissions.","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_leads","description":"People who contacted the hospital directly (WhatsApp, Facebook/Instagram forms and messages, partner QR codes, missed calls, health camps, walk-ins) in the last N days: count, appointment and arrival rate and first-reply time by source and by department, plus unanswered WhatsApp and Facebook/Instagram conversations right now.","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
@@ -607,6 +658,9 @@ namespace SeemanchalOutreach.Api.Services
                     break;
                 case "get_survey_coverage":
                     result = await _data.SurveyCoverageAsync(ct);
+                    break;
+                case "get_camp_numbers":
+                    result = await CampPackAsync(Math.Clamp((int?)Int(args["days"]) ?? 365, 7, 1095), Str(args["district"]), Str(args["block"]), ct);
                     break;
                 case "get_disease_patterns":
                     result = await DiseasePackAsync(Math.Clamp((int?)Int(args["days"]) ?? 365, 7, 1095), Str(args["district"]), Str(args["block"]), ct);
@@ -835,8 +889,9 @@ namespace SeemanchalOutreach.Api.Services
                     {
                         today = IstClock.NowIst.ToString("dddd d MMMM yyyy"),
                         hospitalDepartments = await _db.Departments.AsNoTracking().Where(d => d.IsActive).Select(d => d.Name).ToListAsync(ct),
-                        diseaseRegisterLastYear = await DiseasePackAsync(365, null, null, ct),
-                        diseaseRegisterLast90Days = await DiseasePackAsync(90, null, null, ct, small: true),
+                        fieldAgents = snap.Agents.Values.Distinct().OrderBy(x => x).Take(40).ToList(),
+                        diseaseRegisterLastYear = await DiseasePackAsync(365, null, null, ct, small: true),
+                        healthCampsLastYear = await CampPackAsync(365, null, null, ct, small: true),
                         surveyNeedsWholeRegion = await _data.SurveyNeedsAsync(null, ct),
                         admissionsByDepartment = _data.Breakdown(snap, "department", 12),
                         admissionsByBlock = _data.Breakdown(snap, "block", 12),
@@ -907,7 +962,8 @@ namespace SeemanchalOutreach.Api.Services
                 var packJson = JsonSerializer.Serialize(pack, Json);
                 briefing.DataJson = packJson;
                 // The opening figures must leave room for lookups within the per-request budget.
-                var packBudget = Math.Max(4000, _settings.MaxPromptChars / 2);
+                // The health pack carries the register, the readings and the camps, so it gets a little more room.
+                var packBudget = Math.Max(4000, area.Key == "health" ? _settings.MaxPromptChars * 3 / 5 : _settings.MaxPromptChars / 2);
                 if (packJson.Length > packBudget) packJson = packJson[..packBudget] + "…(cut to fit)";
                 var context = Context + area.Focus;
 
@@ -934,6 +990,7 @@ namespace SeemanchalOutreach.Api.Services
                 var ask = "Write the briefing. 2-4 wins, the most important issues (at most 6), opportunities (at most 4) and a plan of at most 6 concrete actions. " +
                     "Reuse the key of a tracked item when you are talking about the same thing. In item_updates, give every tracked item listed in the figures " +
                     "(use its id exactly) a trend and one sentence saying what the numbers show now. If there are no tracked items, item_updates is an empty list.";
+                if (area.Key == "health") ask += " " + HealthAsk;
                 var final = new JsonArray
                 {
                     new JsonObject { ["role"] = "system", ["content"] = context },
@@ -963,6 +1020,7 @@ namespace SeemanchalOutreach.Api.Services
                     if (result[list] is not JsonArray) result[list] = new JsonArray();
                 if (result["summary"] is not JsonValue) result["summary"] = "";
                 if (Str(result["health"]) is not ("good" or "watch" or "bad")) result["health"] = "watch";
+                KeepOwnersReal(result, snap.Agents.Values);
                 briefing.ResultJson = result.ToJsonString();
                 briefing.Summary = Str(result["summary"]);
                 briefing.Health = Str(result["health"]);
@@ -980,6 +1038,39 @@ namespace SeemanchalOutreach.Api.Services
             briefing.FinishedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
             return briefing;
+        }
+
+        /// <summary>
+        /// How specific a health briefing must be. The figures already hold planFacts (block × department, and the readings
+        /// to follow up), so every point can name the place, the people and the number.
+        /// </summary>
+        internal const string HealthAsk =
+            "Be specific; a point without a place, a group of people and a number is not useful. Build from planFacts. " +
+            "Every opportunity names the department, the block and its top panchayats, how many people, who they are (age group, women or men) " +
+            "and, where it applies, how many had high BP or another reading out of range; its metric is that count (e.g. 'Urology · Kadwa · 6 people, 5 aged 60+'). " +
+            "Every plan item is a concrete step: which camp or follow-up, in which panchayat(s) of which block, in which week (counted from today), " +
+            "which specialist, which tests to bring (BP machine, glucometer, pulse oximeter, weighing scale, ECG), how people will be invited " +
+            "(ASHA, mukhiya, WhatsApp to those already seen) and how they get to the hospital. expected_impact gives a number worked out in the open " +
+            "from the figures (e.g. '63 with high BP × 30% who come = about 19 OPD visits'), never a bare percentage. " +
+            "Use the readings: the share with high BP, very high BP, low SpO2 and fast pulse is a finding in its own right and the basis of a follow-up " +
+            "list for the call desk. Say what was not measured (sugar, weight) and add measuring it to the next camp. " +
+            "At most one issue may be about data quality. Do not call a department missing unless it is absent from hospitalDepartments, " +
+            "and read camp-sheet words with the glossary (a lipoma is not cancer).";
+
+        /// <summary>A planned action may name a field agent only if the agent exists; otherwise the owner becomes the role, to be assigned.</summary>
+        public static void KeepOwnersReal(JsonObject result, IEnumerable<string> agents)
+        {
+            var known = agents.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim().ToLowerInvariant()).ToList();
+            if (result["plan"] is not JsonArray plan) return;
+            foreach (var item in plan.OfType<JsonObject>())
+            {
+                var owner = Str(item["owner"]);
+                var m = Regex.Match(owner, @"^\s*(?:field\s*agent|agent)\s+(.+)$", RegexOptions.IgnoreCase);
+                if (!m.Success) continue;
+                var name = m.Groups[1].Value.Trim().ToLowerInvariant();
+                if (name.StartsWith('(') || name.StartsWith('<')) continue;
+                if (!known.Any(k => k == name || k.StartsWith(name + " ") || name.StartsWith(k))) item["owner"] = "Field agent (to assign)";
+            }
         }
 
         private static string Slug(string s)
