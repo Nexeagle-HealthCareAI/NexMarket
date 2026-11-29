@@ -2,43 +2,18 @@
 
 import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BarChart3, Copy, Globe, Link2, Pause, Pencil, Play, Plus, QrCode, Signpost } from 'lucide-react';
+import { BarChart3, ListChecks, Link2, Plus, Signpost } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { Empty, ErrorBox, friendlyError, Modal, PageHead, rupees, Skeleton, useCopy, useLoader, useToast } from '@/components/crm/ui';
 import { QrPosterModal, type QrPosterInfo } from '@/components/crm/QrPoster';
 import { ContentReport } from '@/components/crm/leadsources/ContentReport';
-
-interface Row { key: string; label: string; leads: number; contacted: number; appointment: number; came: number; admitted: number; lost: number; cost?: number | null }
-interface Report {
-  days: number; total: Row; unknown: number; unknownShare: number;
-  bySource: Row[]; byLink: Row[]; campaigns: Row[]; byPartner: Row[];
-  weeks: { week: string; total: number; came: number }[];
-  googleAds?: { spend: number; currency: string; leads: number; came: number; admitted: number; perLead?: number | null; perPatient?: number | null; sendsToAds: boolean } | null;
-}
-interface LinkItem {
-  id: string; code: string; name: string; channel: string; hoardingId?: string | null; hoarding?: string | null; cost?: number | null; note?: string | null;
-  isActive: boolean; createdAt: string; leads: number; came: number;
-  kind: string; topicId?: string | null; topic?: string | null; ownerId?: string | null; publishedOn?: string | null;
-  mediaId?: string | null; adId?: string | null; broadcastId?: string | null; pagePath?: string | null;
-  links: { whatsapp: string | null; message: string; website: string | null; instagram?: string | null; messenger?: string | null; caption: string };
-}
-const KINDS: { key: string; label: string }[] = [
-  { key: 'reel', label: 'Reel' }, { key: 'post', label: 'Post' }, { key: 'story', label: 'Story' }, { key: 'video', label: 'Video' },
-  { key: 'ad', label: 'Ad' }, { key: 'template', label: 'WhatsApp template / broadcast' }, { key: 'page', label: 'Website page or blog' },
-  { key: 'poster', label: 'Poster or pamphlet' }, { key: 'place', label: 'A place (bio, hoarding, newspaper…)' },
-];
-const KIND_SHORT: Record<string, string> = { reel: 'Reel', post: 'Post', story: 'Story', video: 'Video', ad: 'Ad', template: 'Template', page: 'Page', poster: 'Poster', place: 'Place' };
-const KIND_FILTERS: { key: string; label: string; kinds: string[] }[] = [
-  { key: 'all', label: 'All', kinds: [] }, { key: 'social', label: 'Reels, posts, stories', kinds: ['reel', 'post', 'story', 'video'] },
-  { key: 'ad', label: 'Ads', kinds: ['ad'] }, { key: 'wa', label: 'WhatsApp', kinds: ['template'] }, { key: 'page', label: 'Website', kinds: ['page'] },
-  { key: 'place', label: 'Places and print', kinds: ['place', 'poster'] },
-];
-interface LinksRes { connected: boolean; siteUrl?: string | null; channels: { code: string; label: string }[]; items: LinkItem[] }
-interface Hoarding { id: string; place: string; block?: string | null; rent?: number | null; status: string }
+import { LinksTab } from '@/components/crm/leadsources/LinksTab';
+import { AddSource } from '@/components/crm/leadsources/AddSource';
+import { SetupTab, setupSteps } from '@/components/crm/leadsources/SetupTab';
+import { KINDS, pct, type Hoarding, type LinkItem, type LinksRes, type Report, type Row, type Tab } from '@/components/crm/leadsources/shared';
 
 const PERIODS = [{ d: 7, l: '7 days' }, { d: 30, l: '30 days' }, { d: 90, l: '3 months' }, { d: 365, l: '12 months' }, { d: 0, l: 'All time' }];
-const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
 const weekFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export default function LeadSourcesWrap() {
@@ -49,175 +24,197 @@ export default function LeadSourcesWrap() {
   );
 }
 
-/** Where every lead came from, and how many of them came to the hospital. Tracked links close the gap for plain WhatsApp messages. */
+/**
+ * Where every lead came from, and how many of them came to the hospital. Three tabs: Overview (all the numbers),
+ * Content and links (the work list) and Set up tracking (the one-time jobs). The tab is kept in the address.
+ */
 function LeadSourcesPage() {
   const { access } = useAccess();
   const editable = canEdit(access, 'whatsapp') || canEdit(access, 'analytics');
+  const router = useRouter();
+  const params = useSearchParams();
+  const asked = params.get('tab');
+  const tab: Tab = asked === 'links' || asked === 'setup' ? asked : 'overview';
+  const openTab = (t: Tab, item?: string) => {
+    const sp = new URLSearchParams();
+    if (t !== 'overview') sp.set('tab', t);
+    if (item) sp.set('item', item);
+    router.replace(`/admin/lead-sources${sp.size ? `?${sp}` : ''}`, { scroll: false });
+  };
+  const selected = params.get('item');
+
   const [days, setDays] = useState(90);
   const [toast, showToast] = useToast();
+  const [copyBox, copy] = useCopy(showToast);
   const report = useLoader(() => crm.get<Report>(`/api/v1/lead-sources/report?days=${days}`), [days]);
   const links = useLoader(() => crm.get<LinksRes>('/api/v1/lead-sources/links'));
-  const [editing, setEditing] = useState<LinkItem | 'new' | null>(null);
+  const [editing, setEditing] = useState<LinkItem | null>(null);
+  const [adding, setAdding] = useState<{ start: string | null } | null>(null);
   const [qr, setQr] = useState<QrPosterInfo | null>(null);
-  const [kindFilter, setKindFilter] = useState('all');
-  // Two tabs: the numbers in one place, and the content and links to manage in the other. The tab is kept in the
-  // address (?tab=links) so it survives a reload and can be linked to.
-  const router = useRouter();
-  const tab: 'analytics' | 'links' = useSearchParams().get('tab') === 'links' ? 'links' : 'analytics';
-  const openTab = (t: 'analytics' | 'links') => router.replace(t === 'links' ? '/admin/lead-sources?tab=links' : '/admin/lead-sources', { scroll: false });
-  const linkCount = links.data?.items.filter((l) => l.isActive).length;
 
   const r = report.data;
-  const [copyBox, copy] = useCopy(showToast);
+  const items = useMemo(() => links.data?.items ?? [], [links.data]);
+  const steps = useMemo(() => setupSteps(items), [items]);
+  const doable = steps.filter((s) => s.action !== 'soon');
+  const left = doable.filter((s) => !s.done).length;
+  const activeCount = items.filter((l) => l.isActive).length;
+
   const toggle = async (l: LinkItem) => {
     try { await crm.put(`/api/v1/lead-sources/links/${l.id}`, { isActive: !l.isActive }); void links.reload(); showToast(l.isActive ? 'Paused. Old QR codes still credit leads to it.' : 'Active again.'); }
     catch (e) { showToast(friendlyError(e)); }
   };
+  const showQr = (l: LinkItem) => setQr({ title: l.name, sub: `Code ${l.code}`, waLink: l.links.whatsapp, message: l.links.message });
 
   return (
     <main className="crm-page ls-page">
-      <PageHead title="Lead sources" sub="Where every lead came from, and how many came to the hospital. Give each place you advertise its own tracked link or QR code." />
+      <PageHead title="Lead sources" sub="Where every lead came from, and how many became patients.">
+        {editable && <button type="button" className="crm-btn" onClick={() => setAdding({ start: null })}><Plus size={16} aria-hidden /> Add a source</button>}
+      </PageHead>
 
       <div className="crm-tabs ls-tabs" role="tablist" aria-label="Lead sources views">
-        <button type="button" role="tab" id="ls-tab-analytics" aria-controls="ls-panel" aria-selected={tab === 'analytics'} className="crm-tab" onClick={() => openTab('analytics')}>
-          <BarChart3 size={15} aria-hidden /> Analytics
+        <button type="button" role="tab" id="ls-tab-overview" aria-controls="ls-panel" aria-selected={tab === 'overview'} className="crm-tab" onClick={() => openTab('overview')}>
+          <BarChart3 size={15} aria-hidden /> Overview
         </button>
         <button type="button" role="tab" id="ls-tab-links" aria-controls="ls-panel" aria-selected={tab === 'links'} className="crm-tab" onClick={() => openTab('links')}>
-          <Link2 size={15} aria-hidden /> Content and tracked links{linkCount != null && <span className="ls-tab-n">{linkCount}</span>}
+          <Link2 size={15} aria-hidden /> Content and links{links.data && <span className="ls-tab-n">{activeCount}</span>}
+        </button>
+        <button type="button" role="tab" id="ls-tab-setup" aria-controls="ls-panel" aria-selected={tab === 'setup'} className="crm-tab" onClick={() => openTab('setup')}>
+          <ListChecks size={15} aria-hidden /> Set up tracking{links.data && <span className={`ls-tab-n${left ? ' is-warn' : ' is-ok'}`}>{doable.length - left} of {doable.length}</span>}
         </button>
       </div>
 
-      <div id="ls-panel" role="tabpanel" aria-labelledby={tab === 'links' ? 'ls-tab-links' : 'ls-tab-analytics'} className="ls-panel">
-      {tab === 'analytics' && <>
-      <div className="crm-chips" role="group" aria-label="Period">
-        {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
-      </div>
-
-      {report.error && <ErrorBox message={report.error} onRetry={report.reload} />}
-      {!r ? <Skeleton h={120} /> : (
-        <div className="ls-kpis">
-          <div className="crm-card ls-kpi"><span>Leads</span><strong>{r.total.leads}</strong><small>{r.total.contacted} contacted</small></div>
-          <div className="crm-card ls-kpi"><span>Came to the hospital</span><strong>{r.total.came}</strong><small>{pct(r.total.came, r.total.leads)}% of leads · {r.total.admitted} admitted</small></div>
-          <div className={`crm-card ls-kpi${r.unknownShare >= 30 ? ' is-warn' : ''}`}><span>Source unknown</span><strong>{r.unknownShare}%</strong>
-            <small>{r.unknown} wrote on WhatsApp with no code. <button type="button" className="ls-inline-link" onClick={() => openTab('links')}>Tracked links</button> shrink this.</small></div>
-        </div>
-      )}
-
-      {r?.googleAds && (r.googleAds.spend > 0 || r.googleAds.leads > 0) && (
-        <section className="crm-card ls-gads">
-          <h2 className="crm-h2">Google Ads</h2>
-          <p className="ls-gads-line">
-            <span><strong>{r.googleAds.currency === 'INR' ? rupees(r.googleAds.spend) : `${r.googleAds.spend.toLocaleString('en-IN')} ${r.googleAds.currency}`}</strong> spent</span>
-            <span><strong>{r.googleAds.leads}</strong> leads{r.googleAds.perLead != null && <> · {rupees(r.googleAds.perLead)} each</>}</span>
-            <span><strong>{r.googleAds.came}</strong> came to the hospital{r.googleAds.perPatient != null ? <> · <strong>{rupees(r.googleAds.perPatient)}</strong> per patient</> : null}</span>
-            <span><strong>{r.googleAds.admitted}</strong> admitted</span>
-          </p>
-          <p className="crm-sub" style={{ margin: 0 }}>
-            Spend is what Google Ads charged in this period; leads are enquiries from a Google ad click.
-            {r.googleAds.sendsToAds ? ' Arrivals are sent back to Google Ads every morning, so Google learns which ads bring patients.' : ' Turn on “Tell Google Ads which clicks became patients” in Google → Setup so Google can learn which ads bring patients.'}
-          </p>
-        </section>
-      )}
-
-      {r && r.weeks.some((w) => w.total) && (
-        <section className="crm-card">
-          <h2 className="crm-h2">Leads each week</h2>
-          <div className="ls-weeks" role="img" aria-label={`Leads per week for the last 12 weeks: ${r.weeks.map((w) => w.total).join(', ')}`}>
-            {(() => {
-              const max = Math.max(...r.weeks.map((w) => w.total), 1);
-              return r.weeks.map((w) => (
-                <div key={w.week} className="ls-week" title={`Week of ${weekFmt.format(new Date(w.week))}: ${w.total} leads, ${w.came} came`}>
-                  <span className="ls-week-n">{w.total || ''}</span>
-                  <span className="ls-week-bar" style={{ height: `${(w.total / max) * 100}%` }}>
-                    <span className="ls-week-came" style={{ height: `${w.total ? (w.came / w.total) * 100 : 0}%` }} />
-                  </span>
-                  <span className="ls-week-l">{weekFmt.format(new Date(w.week))}</span>
-                </div>
-              ));
-            })()}
+      <div id="ls-panel" role="tabpanel" aria-labelledby={`ls-tab-${tab}`} className="ls-panel">
+        {tab === 'overview' && <>
+          <div className="ls-period">
+            <div className="crm-chips" role="group" aria-label="Period">
+              {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
+            </div>
           </div>
-          <p className="ls-legend"><span className="ls-dot is-all" /> Leads <span className="ls-dot is-came" /> Came to the hospital</p>
-        </section>
-      )}
 
-      {r && <Funnel title="By source" rows={r.bySource} empty="No leads in this period." />}
+          {report.error && <ErrorBox message={report.error} onRetry={report.reload} />}
+          {!r ? <Skeleton h={140} /> : (
+            <section className="crm-card" aria-labelledby="ls-funnel-h">
+              <h2 id="ls-funnel-h" className="crm-h2">From lead to patient</h2>
+              <div className="ls-funnel">
+                <div className="is-first"><span>Leads</span><strong>{r.total.leads}</strong><small>people who got in touch</small></div>
+                <div><span>Contacted</span><strong>{r.total.contacted}</strong><small>{pct(r.total.contacted, r.total.leads)}% of leads</small></div>
+                <div><span>Appointment</span><strong>{r.total.appointment}</strong><small>{pct(r.total.appointment, r.total.contacted)}% of contacted</small></div>
+                <div><span>Came</span><strong>{r.total.came}</strong><small>{pct(r.total.came, r.total.leads)}% of leads</small></div>
+                <div><span>Admitted</span><strong>{r.total.admitted}</strong><small>{pct(r.total.admitted, r.total.came)}% of those who came</small></div>
+              </div>
+            </section>
+          )}
 
-      <ContentReport days={days} />
+          {r && r.unknown > 0 && (
+            <section className="ls-blindbar" aria-labelledby="ls-blind-top-h">
+              <div>
+                <h2 id="ls-blind-top-h">{r.unknownShare}% of leads have no known source</h2>
+                <p>{r.unknown} of {r.total.leads} wrote without a code, so nothing says where they came from. Tracked links on your bio, page buttons, posts and posters fix this.</p>
+              </div>
+              {left > 0
+                ? <button type="button" className="crm-btn is-secondary" onClick={() => openTab('setup')}>Fix it: {left} {left === 1 ? 'step' : 'steps'} left</button>
+                : <button type="button" className="crm-btn is-secondary" onClick={() => openTab('links')}>See content and links</button>}
+            </section>
+          )}
 
-      {r && r.campaigns.length > 0 && <Funnel title="Ads, forms and website campaigns" rows={r.campaigns} kindCol />}
-      {r && r.byPartner.length > 0 && <Funnel title="Partners who brought leads" rows={r.byPartner} kindCol />}
-      </>}
+          {r?.googleAds && (r.googleAds.spend > 0 || r.googleAds.leads > 0) && (
+            <section className="crm-card ls-gads">
+              <h2 className="crm-h2">Google Ads</h2>
+              <p className="ls-gads-line">
+                <span><strong>{r.googleAds.currency === 'INR' ? rupees(r.googleAds.spend) : `${r.googleAds.spend.toLocaleString('en-IN')} ${r.googleAds.currency}`}</strong> spent</span>
+                <span><strong>{r.googleAds.leads}</strong> leads{r.googleAds.perLead != null && <> · {rupees(r.googleAds.perLead)} each</>}</span>
+                <span><strong>{r.googleAds.came}</strong> came to the hospital{r.googleAds.perPatient != null ? <> · <strong>{rupees(r.googleAds.perPatient)}</strong> per patient</> : null}</span>
+                <span><strong>{r.googleAds.admitted}</strong> admitted</span>
+              </p>
+              <p className="crm-sub" style={{ margin: 0 }}>
+                Spend is what Google Ads charged in this period; leads are enquiries from a Google ad click.
+                {r.googleAds.sendsToAds ? ' Arrivals are sent back to Google Ads every morning, so Google learns which ads bring patients.' : ' Turn on “Tell Google Ads which clicks became patients” in Google → Setup so Google can learn which ads bring patients.'}
+              </p>
+            </section>
+          )}
 
-      {tab === 'links' && <>
-      <section className="crm-card is-flush">
-        <div className="crm-card-head">
-          <div>
-            <h2 className="crm-h2">Content and tracked links</h2>
-            <p className="crm-sub" style={{ margin: '4px 0 0' }}>Add every reel, post, story, ad, template, page and poster before it goes out, and every place you advertise. Each gets a code; its WhatsApp, Instagram, Messenger and website links carry it, so the lead is credited here. Leads and patients here are since each was added; Analytics shows them for a chosen period.</p>
-          </div>
-          {editable && <button type="button" className="crm-btn" onClick={() => setEditing('new')}><Plus size={16} aria-hidden /> Add content or a link</button>}
-        </div>
-        <div className="crm-chips ls-kinds" role="group" aria-label="Show">
-          {KIND_FILTERS.map((f) => <button key={f.key} type="button" className="crm-chip" aria-pressed={kindFilter === f.key} onClick={() => setKindFilter(f.key)}>{f.label}</button>)}
-        </div>
-        {links.error && <div style={{ padding: '0 22px 16px' }}><ErrorBox message={links.error} onRetry={links.reload} /></div>}
-        {!links.data ? <div style={{ padding: '0 22px 16px' }}><Skeleton h={120} /></div> : links.data.items.length === 0 ? (
-          <Empty title="No tracked links yet"><span className="crm-sub">Start with your Instagram bio and Facebook page button, then one for each hoarding.</span></Empty>
-        ) : (
-          <div className="crm-table-wrap">
-            <table className="crm-table" style={{ minWidth: 820 }}>
-              <thead><tr><th>Content or place</th><th className="num">Leads</th><th className="num">Came</th><th className="num">Cost per lead</th><th className="num">Cost per patient</th><th>Use it</th></tr></thead>
-              <tbody>
-                {links.data.items.filter((l) => kindFilter === 'all' || KIND_FILTERS.find((f) => f.key === kindFilter)?.kinds.includes(l.kind)).map((l) => {
-                  const ch = links.data!.channels.find((c) => c.code === l.channel)?.label ?? l.channel;
-                  return (
-                    <tr key={l.id} className={l.isActive ? '' : 'is-muted'}>
-                      <td>
-                        <div className="crm-cell-main">{l.name} {!l.isActive && <span className="ls-paused">paused</span>}</div>
-                        <div className="crm-cell-sub"><span className={`ls-kind is-${l.kind}`}>{KIND_SHORT[l.kind] ?? l.kind}</span> <code className="ls-code">{l.code}</code> · {ch}{l.topic ? ` · ${l.topic}` : ''}{l.hoarding ? ` · ${l.hoarding}` : ''}{l.cost ? ` · ${rupees(l.cost)}` : ''}{l.adId ? ' · linked to an ad' : ''}</div>
-                      </td>
-                      <td className="num">{l.leads}</td>
-                      <td className="num">{l.came}</td>
-                      <td className="num">{l.cost && l.leads ? rupees(Math.round(l.cost / l.leads)) : '–'}</td>
-                      <td className="num">{l.cost && l.came ? rupees(Math.round(l.cost / l.came)) : '–'}</td>
-                      <td>
-                        <span className="ls-actions">
-                          {l.links.whatsapp ? <>
-                            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(l.links.whatsapp!, 'WhatsApp link')} title={l.links.whatsapp}><Copy size={14} aria-hidden /> WhatsApp link</button>
-                            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setQr({ title: l.name, sub: `Code ${l.code}`, waLink: l.links.whatsapp, message: l.links.message })}><QrCode size={14} aria-hidden /> QR poster</button>
-                          </> : <span className="crm-sub">Add the WhatsApp number in WhatsApp → Account setup</span>}
-                          {l.links.instagram && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(l.links.instagram!, 'Instagram DM link')} title={l.links.instagram}><Copy size={14} aria-hidden /> Instagram DM link</button>}
-                          {l.links.messenger && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(l.links.messenger!, 'Messenger link')} title={l.links.messenger}><Copy size={14} aria-hidden /> Messenger link</button>}
-                          {l.links.website && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(l.links.website!, 'Website link')} title={l.links.website}><Globe size={14} aria-hidden /> Website link</button>}
-                          {l.kind !== 'place' && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(l.links.caption, 'Caption line')} title={l.links.caption}><Copy size={14} aria-hidden /> Caption line</button>}
-                          {editable && <button type="button" className="crm-btn is-ghost is-sm" aria-label={`Edit ${l.name}`} onClick={() => setEditing(l)}><Pencil size={14} /></button>}
-                          {editable && <button type="button" className="crm-btn is-ghost is-sm" aria-label={l.isActive ? `Pause ${l.name}` : `Restart ${l.name}`} onClick={() => void toggle(l)}>{l.isActive ? <Pause size={14} /> : <Play size={14} />}</button>}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {r && (
+            <div className="ls-two">
+              <SourceBars rows={r.bySource} />
+              {r.weeks.some((w) => w.total) ? (
+                <section className="crm-card" aria-labelledby="ls-weeks-h">
+                  <h2 id="ls-weeks-h" className="crm-h2">Leads each week</h2>
+                  <div className="ls-weeks" role="img" aria-label={`Leads per week for the last 12 weeks: ${r.weeks.map((w) => w.total).join(', ')}`}>
+                    {(() => {
+                      const max = Math.max(...r.weeks.map((w) => w.total), 1);
+                      return r.weeks.map((w) => (
+                        <div key={w.week} className="ls-week" title={`Week of ${weekFmt.format(new Date(w.week))}: ${w.total} leads, ${w.came} came`}>
+                          <span className="ls-week-n">{w.total || ''}</span>
+                          <span className="ls-week-bar" style={{ height: `${(w.total / max) * 100}%` }}>
+                            <span className="ls-week-came" style={{ height: `${w.total ? (w.came / w.total) * 100 : 0}%` }} />
+                          </span>
+                          <span className="ls-week-l">{weekFmt.format(new Date(w.week))}</span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                  <p className="ls-legend"><span className="ls-dot is-all" /> Leads <span className="ls-dot is-came" /> Came to the hospital</p>
+                </section>
+              ) : (
+                <section className="crm-card"><h2 className="crm-h2">Leads each week</h2><p className="crm-sub">No leads in the last 12 weeks yet.</p></section>
+              )}
+            </div>
+          )}
+
+          <ContentReport days={days} />
+
+          {r && <Funnel title="Ads, forms and website campaigns" rows={r.campaigns} kindCol empty="Nothing in this period. Meta lead forms, Click-to-WhatsApp ads and website campaigns show here." />}
+          {r && <Funnel title="Partners who brought leads" rows={r.byPartner} kindCol empty="Nothing in this period. Partners with their own QR code show here." />}
+        </>}
+
+        {tab === 'links' && (
+          links.error ? <ErrorBox message={links.error} onRetry={links.reload} />
+            : !links.data ? <Skeleton h={320} />
+            : <LinksTab data={links.data} editable={editable} selected={selected} onSelect={(id) => openTab('links', id)} copy={copy} onQr={showQr}
+                onEdit={setEditing} onToggle={(l) => void toggle(l)} onAdd={() => setAdding({ start: null })} />
         )}
-        <p className="crm-sub ls-foot">
-          <Link2 size={13} aria-hidden /> Caption line: end the reel or post caption with it (Hindi and English, with the code). WhatsApp link: for bios, stories and buttons. Instagram DM and Messenger links open a chat that tells NexMarket the code.
-          QR poster: for print. Website link: opens the site with the code. An ad: add its Meta ad ID, and Click-to-WhatsApp messages and lead forms from it are credited here. Someone who deletes the typed code shows as “source unknown”.
-        </p>
-      </section>
 
-      </>}
+        {tab === 'setup' && (
+          links.error ? <ErrorBox message={links.error} onRetry={links.reload} />
+            : !links.data ? <Skeleton h={320} />
+            : <SetupTab items={items} editable={editable} onAdd={(start) => setAdding({ start })} />
+        )}
       </div>
 
+      {adding && links.data && (
+        <AddSource channels={links.data.channels} start={adding.start} copy={copy} onQr={showQr}
+          onClose={() => { setAdding(null); void links.reload(); void report.reload(); }}
+          onAdded={(id) => { void links.reload(); if (tab === 'links') openTab('links', id); }} />
+      )}
       {editing && links.data && (
-        <LinkEditor link={editing === 'new' ? null : editing} channels={links.data.channels} onClose={() => setEditing(null)}
+        <LinkEditor link={editing} channels={links.data.channels} onClose={() => setEditing(null)}
           onSaved={(m) => { setEditing(null); showToast(m); void links.reload(); void report.reload(); }} />
       )}
       {qr && <QrPosterModal info={qr} onClose={() => setQr(null)} intro={<>Print this where the {qr.title.toLowerCase()} is. Anyone who scans it lands in WhatsApp with the code <strong>{qr.sub?.replace('Code ', '')}</strong> already typed.</>} />}
       {toast}
       {copyBox}
     </main>
+  );
+}
+
+/** Leads by how they reached the hospital, with how many came. */
+function SourceBars({ rows }: { rows: Row[] }) {
+  const max = Math.max(...rows.map((x) => x.leads), 1);
+  return (
+    <section className="crm-card" aria-labelledby="ls-where-h">
+      <div className="ls-where-head"><h2 id="ls-where-h" className="crm-h2">Where leads came from</h2><span className="crm-sub">Leads · came</span></div>
+      {rows.length === 0 ? <p className="crm-sub">No leads in this period.</p> : (
+        <ul className="ls-where">
+          {rows.map((x) => (
+            <li key={x.key}>
+              <span className="ls-where-l">{x.label}</span>
+              <span className="ls-where-t" aria-hidden="true"><span style={{ width: `${(x.leads / max) * 100}%` }}><span style={{ width: `${pct(x.came, x.leads)}%` }} /></span></span>
+              <span className="ls-where-n"><strong>{x.leads}</strong> · {x.came}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
