@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Copy, Globe, Link2, Pause, Pencil, Play, Plus, QrCode, Signpost } from 'lucide-react';
+import { Suspense, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { BarChart3, Copy, Globe, Link2, Pause, Pencil, Play, Plus, QrCode, Signpost } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { Empty, ErrorBox, friendlyError, Modal, PageHead, rupees, Skeleton, useCopy, useLoader, useToast } from '@/components/crm/ui';
@@ -40,8 +41,16 @@ const PERIODS = [{ d: 7, l: '7 days' }, { d: 30, l: '30 days' }, { d: 90, l: '3 
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
 const weekFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+export default function LeadSourcesWrap() {
+  return (
+    <Suspense fallback={<main className="crm-page"><Skeleton h={420} /></main>}>
+      <LeadSourcesPage />
+    </Suspense>
+  );
+}
+
 /** Where every lead came from, and how many of them came to the hospital. Tracked links close the gap for plain WhatsApp messages. */
-export default function LeadSourcesPage() {
+function LeadSourcesPage() {
   const { access } = useAccess();
   const editable = canEdit(access, 'whatsapp') || canEdit(access, 'analytics');
   const [days, setDays] = useState(90);
@@ -51,6 +60,12 @@ export default function LeadSourcesPage() {
   const [editing, setEditing] = useState<LinkItem | 'new' | null>(null);
   const [qr, setQr] = useState<QrPosterInfo | null>(null);
   const [kindFilter, setKindFilter] = useState('all');
+  // Two tabs: the numbers in one place, and the content and links to manage in the other. The tab is kept in the
+  // address (?tab=links) so it survives a reload and can be linked to.
+  const router = useRouter();
+  const tab: 'analytics' | 'links' = useSearchParams().get('tab') === 'links' ? 'links' : 'analytics';
+  const openTab = (t: 'analytics' | 'links') => router.replace(t === 'links' ? '/admin/lead-sources?tab=links' : '/admin/lead-sources', { scroll: false });
+  const linkCount = links.data?.items.filter((l) => l.isActive).length;
 
   const r = report.data;
   const [copyBox, copy] = useCopy(showToast);
@@ -63,6 +78,17 @@ export default function LeadSourcesPage() {
     <main className="crm-page ls-page">
       <PageHead title="Lead sources" sub="Where every lead came from, and how many came to the hospital. Give each place you advertise its own tracked link or QR code." />
 
+      <div className="crm-tabs ls-tabs" role="tablist" aria-label="Lead sources views">
+        <button type="button" role="tab" id="ls-tab-analytics" aria-controls="ls-panel" aria-selected={tab === 'analytics'} className="crm-tab" onClick={() => openTab('analytics')}>
+          <BarChart3 size={15} aria-hidden /> Analytics
+        </button>
+        <button type="button" role="tab" id="ls-tab-links" aria-controls="ls-panel" aria-selected={tab === 'links'} className="crm-tab" onClick={() => openTab('links')}>
+          <Link2 size={15} aria-hidden /> Content and tracked links{linkCount != null && <span className="ls-tab-n">{linkCount}</span>}
+        </button>
+      </div>
+
+      <div id="ls-panel" role="tabpanel" aria-labelledby={tab === 'links' ? 'ls-tab-links' : 'ls-tab-analytics'} className="ls-panel">
+      {tab === 'analytics' && <>
       <div className="crm-chips" role="group" aria-label="Period">
         {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
       </div>
@@ -73,7 +99,7 @@ export default function LeadSourcesPage() {
           <div className="crm-card ls-kpi"><span>Leads</span><strong>{r.total.leads}</strong><small>{r.total.contacted} contacted</small></div>
           <div className="crm-card ls-kpi"><span>Came to the hospital</span><strong>{r.total.came}</strong><small>{pct(r.total.came, r.total.leads)}% of leads · {r.total.admitted} admitted</small></div>
           <div className={`crm-card ls-kpi${r.unknownShare >= 30 ? ' is-warn' : ''}`}><span>Source unknown</span><strong>{r.unknownShare}%</strong>
-            <small>{r.unknown} wrote on WhatsApp with no code. Tracked links shrink this.</small></div>
+            <small>{r.unknown} wrote on WhatsApp with no code. <button type="button" className="ls-inline-link" onClick={() => openTab('links')}>Tracked links</button> shrink this.</small></div>
         </div>
       )}
 
@@ -116,11 +142,18 @@ export default function LeadSourcesPage() {
 
       {r && <Funnel title="By source" rows={r.bySource} empty="No leads in this period." />}
 
+      <ContentReport days={days} />
+
+      {r && r.campaigns.length > 0 && <Funnel title="Ads, forms and website campaigns" rows={r.campaigns} kindCol />}
+      {r && r.byPartner.length > 0 && <Funnel title="Partners who brought leads" rows={r.byPartner} kindCol />}
+      </>}
+
+      {tab === 'links' && <>
       <section className="crm-card is-flush">
         <div className="crm-card-head">
           <div>
             <h2 className="crm-h2">Content and tracked links</h2>
-            <p className="crm-sub" style={{ margin: '4px 0 0' }}>Add every reel, post, story, ad, template, page and poster before it goes out, and every place you advertise. Each gets a code; its WhatsApp, Instagram, Messenger and website links carry it, so the lead is credited here.</p>
+            <p className="crm-sub" style={{ margin: '4px 0 0' }}>Add every reel, post, story, ad, template, page and poster before it goes out, and every place you advertise. Each gets a code; its WhatsApp, Instagram, Messenger and website links carry it, so the lead is credited here. Leads and patients here are since each was added; Analytics shows them for a chosen period.</p>
           </div>
           {editable && <button type="button" className="crm-btn" onClick={() => setEditing('new')}><Plus size={16} aria-hidden /> Add content or a link</button>}
         </div>
@@ -174,10 +207,8 @@ export default function LeadSourcesPage() {
         </p>
       </section>
 
-      <ContentReport days={days} />
-
-      {r && r.campaigns.length > 0 && <Funnel title="Ads, forms and website campaigns" rows={r.campaigns} kindCol />}
-      {r && r.byPartner.length > 0 && <Funnel title="Partners who brought leads" rows={r.byPartner} kindCol />}
+      </>}
+      </div>
 
       {editing && links.data && (
         <LinkEditor link={editing === 'new' ? null : editing} channels={links.data.channels} onClose={() => setEditing(null)}

@@ -4876,3 +4876,11 @@ strong.is-ok { color: var(--ok-ink); }
 .ld-touches-h { color: var(--text-2); font-weight: 600; margin-right: 2px; }
 .ld-touch { padding: 3px 9px; border-radius: 10px; background: var(--grey-soft); color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ld-touch.is-first { background: var(--accent-tint); color: var(--accent-ink); }
+
+/* Lead sources: Analytics and Content and tracked links as tabs */
+.ls-tabs { margin-bottom: 4px; }
+.ls-tabs .crm-tab { display: inline-flex; align-items: center; gap: 7px; }
+.ls-tab-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-2, #eef1f5); color: var(--text-2); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.crm-tab[aria-selected='true'] .ls-tab-n { background: var(--accent-soft); color: var(--accent-ink); }
+.ls-panel { display: flex; flex-direction: column; gap: 18px; }
+.ls-inline-link { border: 0; padding: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; cursor: pointer; }
