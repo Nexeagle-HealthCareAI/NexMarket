@@ -5,7 +5,7 @@ import { Copy, History, KeyRound, Pencil, Laptop, Lock, MessageCircle, MessageSq
 import Link from 'next/link';
 import { crm } from '@/lib/sync/api-client';
 import { useAccess, type PageKey, place } from '@/lib/crm/access';
-import { Empty, ErrorBox, fmt, friendlyError, initials, Modal, PageHead, Pill, Skeleton, useLoader, useToast } from '@/components/crm/ui';
+import { Empty, ErrorBox, fmt, friendlyError, initials, Modal, PageHead, Pill, Skeleton, useLoader, useToast, copyText } from '@/components/crm/ui';
 import { Pager, usePaged } from '@/components/crm/Pager';
 import { EditPerson, PhotoPicker } from '@/components/crm/EditPerson';
 
@@ -271,7 +271,7 @@ export default function UsersPage() {
                           <div className="crm-cell-main">{p.name}{!p.isActive && ' (inactive)'}</div>
                           <div className="crm-cell-sub" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span className="us-id" title="User ID">{p.agentId}</span>
-                            <button type="button" className="us-copy" aria-label={`Copy user ID ${p.agentId}`} title="Copy user ID" onClick={() => { void navigator.clipboard?.writeText(p.agentId); showToast(`Copied ${p.agentId}`); }}><Copy size={12} /></button>
+                            <button type="button" className="us-copy" aria-label={`Copy user ID ${p.agentId}`} title="Copy user ID" onClick={() => { void copyText(p.agentId); showToast(`Copied ${p.agentId}`); }}><Copy size={12} /></button>
                             <span>{p.phone}{p.kind === 'field' && p.block ? ` · ${p.block}` : ''}</span>
                           </div>
                         </div>
@@ -483,7 +483,7 @@ function SendLogin({ person, password, onClose, title }: { person: { agentId: st
         <a className="crm-btn is-secondary" href={intl ? `sms:+${intl}?body=${encodeURIComponent(text)}` : undefined} aria-disabled={!intl}>
           <MessageSquare size={16} aria-hidden /> Send SMS
         </a>
-        <button type="button" className="crm-btn is-secondary" onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true); }}>
+        <button type="button" className="crm-btn is-secondary" onClick={() => { void copyText(text); setCopied(true); }}>
           <Copy size={16} aria-hidden /> {copied ? 'Copied' : 'Copy'}
         </button>
       </div>

@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowUp, Check, ExternalLink, FileText, FlaskConical, ImagePlus, ListChecks, MessageCircleQuestion, Plus, RefreshCw, Rocket, Sparkles, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { Empty, ErrorBox, Modal, Pill, Skeleton, type Tone } from '@/components/crm/ui';
+import { Empty, ErrorBox, Modal, Pill, Skeleton, type Tone, copyText } from '@/components/crm/ui';
 import { StatusPills } from './Editor';
 import { MediaThumb, UploadForm } from './Fields';
 import { ChainPanel } from './Growth';
@@ -477,7 +477,7 @@ export function MediaTab({ data, onChanged, say }: { data: Data; onChanged: () =
   useEffect(() => { void load(); }, []);
   const act = async (fn: () => Promise<unknown>, m: string) => { setErr(null); try { await fn(); say(m); await load(); onChanged(); } catch (e) { setErr(errText(e)); } };
   const shown = (items ?? []).filter((m) => m.archived === archived);
-  const copy = (path: string) => { void navigator.clipboard?.writeText(path); say('Address copied.'); };
+  const copy = (path: string) => { void copyText(path); say('Address copied.'); };
   return (
     <>
       <div className="ws-filters">

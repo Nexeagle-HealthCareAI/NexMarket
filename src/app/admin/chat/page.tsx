@@ -15,7 +15,7 @@ import { canAssignBlocks, useAccess, place } from '@/lib/crm/access';
 import { digest, loadChatAi, needsEnglish, saveChatAi, suggestReplies, summarise, taskIdea, translateMessages, useChatAi, type ChatSummary, type Digest, type TaskIdea } from '@/lib/crm/chatAi';
 import { callNoteText, inCallCount, joinCall, live as callLive, startCall, useCalls, type Call, type CallNote } from '@/lib/crm/calls';
 import { MeetingStrip } from '@/components/crm/chat/Meetings';
-import { contactTypeLabel, ErrorBox, friendlyError, initials, Modal, PageHead, Skeleton, useToast } from '@/components/crm/ui';
+import { contactTypeLabel, ErrorBox, friendlyError, initials, Modal, PageHead, Skeleton, useToast, copyText } from '@/components/crm/ui';
 
 // ─── Types ───────────────────────────────────────────────────────────────
 
@@ -768,7 +768,7 @@ function Conversation({ thread, office, ping, canTask, callsOn, liveCall, inCall
   };
   const copy = async (m: ChatMsg) => {
     setActive(null);
-    try { await navigator.clipboard.writeText(m.text ?? m.file?.name ?? ''); showToast('Copied.'); } catch { showToast('Copying is blocked in this browser.'); }
+    if (await copyText(m.text ?? m.file?.name ?? '')) { showToast('Copied.'); } else { showToast('Copying is blocked in this browser.'); }
   };
 
   // ─── Calls ───

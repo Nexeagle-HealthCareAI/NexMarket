@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Check, Copy, Download, GitPullRequestArrow, KeyRound, Languages, Link2, Plus, Search, Send, Share2, Sparkles, Webhook, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { ErrorBox, Modal, Pill, Skeleton } from '@/components/crm/ui';
+import { ErrorBox, Modal, Pill, Skeleton, copyText } from '@/components/crm/ui';
 import { KIND, dayText, errText, when, type Doc, type Kind } from './shared';
 
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
@@ -244,7 +244,7 @@ export function IntegrationsCard({ say }: { say: (m: string) => void }) {
   useEffect(() => { load(); }, [load]);
   const act = async (fn: () => Promise<unknown>, m?: string) => { setErr(null); try { await fn(); if (m) say(m); load(); } catch (e) { setErr(errText(e)); } };
   const api = process.env.NEXT_PUBLIC_API_URL ?? '';
-  const copy = (v: string) => { void navigator.clipboard?.writeText(v); say('Copied.'); };
+  const copy = (v: string) => { void copyText(v); say('Copied.'); };
   return (
     <>
       <section className="crm-card ws-card">

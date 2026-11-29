@@ -187,6 +187,47 @@ export function useToast(): [ReactNode, (msg: string) => void] {
   return [msg ? <div className="crm-toast" role="status">{msg}</div> : null, show];
 }
 
+/**
+ * Copies text. The Clipboard API is refused in some places (embedded browsers, an unfocused page, some phones), so it
+ * falls back to the older select-and-copy way. Resolves to whether either worked.
+ */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* try the older way */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch { return false; }
+}
+
+/**
+ * Copy with feedback: a toast when it worked, and when the browser refuses both ways, a box with the text already
+ * selected so the person can press Ctrl+C (⌘C on a Mac) or long-press to copy.
+ */
+export function useCopy(toast: (msg: string) => void): [ReactNode, (text: string, what?: string) => Promise<void>] {
+  const [manual, setManual] = useState<{ text: string; what: string } | null>(null);
+  const copy = useCallback(async (text: string, what = 'Text') => {
+    if (await copyText(text)) toast(`${what} copied.`);
+    else setManual({ text, what });
+  }, [toast]);
+  const node = manual ? (
+    <Modal title={`Copy the ${manual.what.toLowerCase()}`} onClose={() => setManual(null)} actions={<button type="button" className="crm-btn" onClick={() => setManual(null)}>Done</button>}>
+      <p className="crm-sub" style={{ marginTop: 0 }}>This browser didn&rsquo;t let the button copy. The text is selected below: press Ctrl+C (⌘C on a Mac), or long-press and choose Copy.</p>
+      <textarea className="crm-input" readOnly autoFocus rows={Math.min(8, Math.max(3, Math.ceil(manual.text.length / 60)))} value={manual.text}
+        onFocus={(e) => e.currentTarget.select()} style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }} />
+    </Modal>
+  ) : null;
+  return [node, copy];
+}
+
 /** Loads data, exposes reload, and keeps the last good value while reloading. */
 export function useLoader<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);

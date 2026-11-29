@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { QrCode } from '@/components/crm/QrPoster';
 import { API_ORIGIN, crm } from '@/lib/sync/api-client';
-import { ErrorBox, PageHead, Pill, Skeleton, useLoader } from '@/components/crm/ui';
+import { ErrorBox, PageHead, Pill, Skeleton, useLoader, copyText } from '@/components/crm/ui';
 
 interface Release { version: string; build: number; builtAt?: string | null; commit?: string | null; notes?: string | null; size?: number | null; file: string }
 
@@ -53,7 +53,7 @@ export default function FieldAppPage() {
   const notPublished = !r && !release.loading && !!release.error;
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked: the link is shown under the QR code */ }
+    if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 2000); } else { /* clipboard blocked: the link is shown under the QR code */ }
   };
 
   return (

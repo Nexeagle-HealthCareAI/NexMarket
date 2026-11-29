@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, Copy, ExternalLink, KeyRound, LogIn, RefreshCw, Unplug, XCircle } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { ErrorBox, friendlyError, Skeleton } from '@/components/crm/ui';
+import { ErrorBox, friendlyError, Skeleton, copyText } from '@/components/crm/ui';
 import { when, type SourceRun } from './shared';
 import { place } from '@/lib/crm/access';
 import { GoogleConversionsStep } from './GoogleConversionsStep';
@@ -68,7 +68,7 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
   if (error && !data) return <ErrorBox message={error} onRetry={load} />;
   if (!data) return <Skeleton h={520} />;
 
-  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { toast('Copy blocked by the browser. Select and copy it instead.'); } };
+  const copy = async (text: string) => { if (await copyText(text)) { toast('Copied.'); } else { toast('Copy blocked by the browser. Select and copy it instead.'); } };
 
   const saveClient = async () => {
     setSaving(true);

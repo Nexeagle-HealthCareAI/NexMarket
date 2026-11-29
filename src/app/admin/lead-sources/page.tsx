@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Copy, Globe, Link2, Pause, Pencil, Play, Plus, QrCode, Signpost } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
-import { Empty, ErrorBox, friendlyError, Modal, PageHead, rupees, Skeleton, useLoader, useToast } from '@/components/crm/ui';
+import { Empty, ErrorBox, friendlyError, Modal, PageHead, rupees, Skeleton, useCopy, useLoader, useToast } from '@/components/crm/ui';
 import { QrPosterModal, type QrPosterInfo } from '@/components/crm/QrPoster';
 import { ContentReport } from '@/components/crm/leadsources/ContentReport';
 
@@ -53,9 +53,7 @@ export default function LeadSourcesPage() {
   const [kindFilter, setKindFilter] = useState('all');
 
   const r = report.data;
-  const copy = async (text: string, what: string) => {
-    try { await navigator.clipboard.writeText(text); showToast(`${what} copied.`); } catch { showToast('Copy didn’t work. Select the text and copy it.'); }
-  };
+  const [copyBox, copy] = useCopy(showToast);
   const toggle = async (l: LinkItem) => {
     try { await crm.put(`/api/v1/lead-sources/links/${l.id}`, { isActive: !l.isActive }); void links.reload(); showToast(l.isActive ? 'Paused. Old QR codes still credit leads to it.' : 'Active again.'); }
     catch (e) { showToast(friendlyError(e)); }
@@ -187,6 +185,7 @@ export default function LeadSourcesPage() {
       )}
       {qr && <QrPosterModal info={qr} onClose={() => setQr(null)} intro={<>Print this where the {qr.title.toLowerCase()} is. Anyone who scans it lands in WhatsApp with the code <strong>{qr.sub?.replace('Code ', '')}</strong> already typed.</>} />}
       {toast}
+      {copyBox}
     </main>
   );
 }

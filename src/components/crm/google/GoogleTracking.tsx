@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/components/crm/ui';
 import { useMemo, useState } from 'react';
 import { Copy, Link2 } from 'lucide-react';
 
@@ -75,7 +76,7 @@ export function GoogleTracking({ toast }: { toast: (m: string) => void }) {
     } catch { return ''; }
   }, [url, src, name]);
   const copy = async (text: string, what: string) => {
-    try { await navigator.clipboard.writeText(text); toast(`${what} copied.`); } catch { toast('Copy blocked by the browser. Select and copy it instead.'); }
+    if (await copyText(text)) { toast(`${what} copied.`); } else { toast('Copy blocked by the browser. Select and copy it instead.'); }
   };
 
   return (

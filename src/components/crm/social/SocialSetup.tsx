@@ -5,7 +5,7 @@ import {
   AlertTriangle, AtSign, BellRing, CheckCircle2, MessageCircle, Target, ChevronDown, Copy, DownloadCloud, Eye, EyeOff, KeyRound, Link2, RefreshCw, ShieldCheck, Unplug, Webhook, XCircle,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { ErrorBox, friendlyError, Pill, Skeleton } from '@/components/crm/ui';
+import { ErrorBox, friendlyError, Pill, Skeleton, copyText } from '@/components/crm/ui';
 import { when } from './shared';
 import { place } from '@/lib/crm/access';
 
@@ -66,7 +66,7 @@ export function SocialSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
   const step1Done = !!data.fields.appId && data.secrets.appSecret.set && data.secrets.accessToken.set;
 
   const copy = async (text: string, what: string) => {
-    try { await navigator.clipboard.writeText(text); toast(`${what} copied.`); } catch { toast('Copy blocked by the browser. Select and copy it instead.'); }
+    if (await copyText(text)) { toast(`${what} copied.`); } else { toast('Copy blocked by the browser. Select and copy it instead.'); }
   };
   const save = async () => {
     setSaving(true);

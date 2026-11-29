@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { useAccess, Place, place } from '@/lib/crm/access';
-import { ErrorBox, friendlyError, Pill, Skeleton, useToast } from '@/components/crm/ui';
+import { ErrorBox, friendlyError, Pill, Skeleton, useToast, copyText } from '@/components/crm/ui';
 
 type Source = 'crm' | 'server' | 'none';
 interface SecretInfo { set: boolean; hint?: string | null; source: Source; unreadable: boolean }
@@ -104,7 +104,7 @@ export function WaSetup({ onSaved }: { onSaved?: () => void }) {
     } catch (e) { showToast(friendlyError(e)); }
   };
   const copy = async (text: string, what: string) => {
-    try { await navigator.clipboard.writeText(text); showToast(`${what} copied.`); } catch { showToast('Copy blocked by the browser. Select and copy it instead.'); }
+    if (await copyText(text)) { showToast(`${what} copied.`); } else { showToast('Copy blocked by the browser. Select and copy it instead.'); }
   };
   const set = (k: FieldKey) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 

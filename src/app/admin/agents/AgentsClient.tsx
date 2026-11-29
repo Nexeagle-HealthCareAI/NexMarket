@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/components/crm/ui';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -243,14 +244,14 @@ export default function AgentsClient() {
   function handleCopyResetCredentials() {
     if (!resettingAgent || !newGeneratedPassword) return;
     const text = `🏢 NexMarket — Field Outreach & Marketing Portal\n\nHello ${resettingAgent.name},\nYour password has been reset by an administrator.\n\nHere are your new login credentials:\nUser ID: ${resettingAgent.agentId}\nPassword: ${newGeneratedPassword}\n\nPlease change this password after you log in.`;
-    navigator.clipboard.writeText(text);
+    void copyText(text);
     alert('✅ Credentials copied to clipboard!');
   }
 
   function handleCopyCredentials() {
     if (!generatedCreds) return;
     const text = `🏢 NexMarket — Field Outreach & Marketing Portal\n\nWelcome ${generatedCreds.name} (${generatedCreds.role})!\nYour field territory: ${generatedCreds.district} · ${generatedCreds.block}\n\nHere are your login credentials:\nUser ID: ${generatedCreds.userId}\nPassword: ${generatedCreds.pass}\n\nThis password is shown only once — please save it now.`;
-    navigator.clipboard.writeText(text);
+    void copyText(text);
     alert('✅ Credentials and welcome message copied to clipboard!');
   }
 

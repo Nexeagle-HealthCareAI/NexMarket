@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Copy, Folder, FolderOpen, Globe2, Home, Lock, UserPlus, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { friendlyError, Modal, Skeleton } from '@/components/crm/ui';
+import { friendlyError, Modal, Skeleton, copyText } from '@/components/crm/ui';
 import { avatarColor, initials, type FolderRow, type Person } from './shared';
 
 type Role = 'view' | 'comment' | 'edit';
@@ -66,7 +66,7 @@ export function ShareModal({ kind, id, title, people, me, onClose, toast, onSave
   };
   const copyLink = () => {
     const url = `${window.location.origin}/admin/work?v=docs&${kind === 'doc' ? 'doc' : 'folder'}=${id}`;
-    void navigator.clipboard?.writeText(url).then(() => toast('Link copied. Only people who can open it will see it.'), () => toast(url));
+    void copyText(url).then((ok) => toast(ok ? 'Link copied. Only people who can open it will see it.' : url));
   };
 
   return (

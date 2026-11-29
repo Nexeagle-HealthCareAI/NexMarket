@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUp, Copy, MessagesSquare, RotateCcw, Sparkles, Users, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canView, useAccess } from '@/lib/crm/access';
-import { friendlyError } from '@/components/crm/ui';
+import { friendlyError, copyText } from '@/components/crm/ui';
 
 /**
  * Opens the side drawer from anywhere (the top bar's Vita and Messages buttons). detail: { tab?, area?, question? }.
@@ -166,7 +166,7 @@ export default function VitaChat() {
                 {t.role === 'assistant' && !t.failed && (
                   <span className="vita-meta">
                     {t.tools && t.tools.length > 0 ? `Looked up: ${[...new Set(t.tools)].map((x) => x.replace(/^get_/, '').replace(/_/g, ' ')).join(', ')}` : ''}
-                    <button type="button" onClick={() => { void navigator.clipboard?.writeText(t.content).catch(() => undefined); }} aria-label="Copy answer" title="Copy"><Copy size={13} /></button>
+                    <button type="button" onClick={() => { void copyText(t.content); }} aria-label="Copy answer" title="Copy"><Copy size={13} /></button>
                   </span>
                 )}
               </div>

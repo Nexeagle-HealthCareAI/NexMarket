@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Download, ExternalLink, Printer, Share2 } from 'lucide-react';
-import { Modal } from '@/components/crm/ui';
+import { Modal, copyText } from '@/components/crm/ui';
 import { orgName, place } from '@/lib/crm/access';
 
 /** A QR code as an inline SVG (generated here in the browser; nothing is sent anywhere). */
@@ -45,7 +45,7 @@ export function QrPosterModal({ info, onClose, intro }: { info: QrPosterInfo; on
 
   const copy = async () => {
     if (!link) return;
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ }
+    if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } else { /* clipboard blocked */ }
   };
   const share = async () => {
     if (!link) return;
