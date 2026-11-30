@@ -5421,3 +5421,50 @@ button.gs-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   .sp2-panel { max-width: none; }
   .sp2-range { padding-bottom: 0; }
 }
+
+/* ─── Team and salaries: progress, team cards, the month calendar ─────────────────────────────────────── */
+.py-view { display: inline-flex; gap: 4px; padding: 4px; background: var(--grey-soft); border-radius: 10px; align-self: flex-start; }
+.py-view button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-2); padding: 8px 14px; border-radius: 8px; min-height: 40px; cursor: pointer; }
+.py-view button.is-on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(14, 21, 37, .1); }
+.py-progress { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.py-progress li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid transparent; }
+.py-progress li.is-now { background: var(--accent-soft); border-color: var(--accent); }
+.py-progress b { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--line); color: var(--text-3); }
+.py-progress li.is-done b { background: var(--ok-ink); color: #fff; }
+.py-progress li.is-now b { background: var(--accent); color: #fff; }
+.py-progress span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.py-progress strong { font-size: 14px; }
+.py-progress em { font-style: normal; font-size: 12px; color: var(--text-2); }
+.py-daybar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); margin-bottom: 4px; max-width: 160px; }
+.py-daybar i { display: block; height: 100%; background: var(--accent); }
+.py-daybar i.is-cut { background: #e9c68c; }
+.py-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.py-tcard { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.py-tcard-top { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.py-tcard-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.py-av { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.py-tname { font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
+.py-tname:hover { color: var(--accent); }
+.py-tcard-dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px; }
+.py-tcard-dl dt { font-size: 12px; color: var(--text-2); }
+.py-tcard-dl dd { margin: 0; font-weight: 600; }
+.py-tcard-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.py-cal-wrap { display: flex; flex-direction: column; gap: 8px; }
+.py-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 420px; }
+.py-cal-w { font-size: 11px; color: var(--text-2); text-align: center; }
+.py-cal-d { height: 32px; border-radius: 6px; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: var(--grey-soft); color: var(--text-2); }
+.py-cal-d.is-worked { background: #dcebfb; color: var(--accent-ink); }
+.py-cal-d.is-half { background: linear-gradient(135deg, #dcebfb 50%, #fff4e0 50%); color: var(--accent-ink); }
+.py-cal-d.is-leave { background: var(--ok-soft); color: var(--ok-ink); }
+.py-cal-d.is-unpaid { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid #e8b467; }
+.py-cal-d.is-absent { background: var(--bad-soft); color: var(--bad); border: 1px solid #f1a9a0; }
+.py-cal-d.is-off { background: var(--card); border: 1px solid var(--border); }
+.py-cal-d.is-future { background: var(--card); color: var(--text-2); border: 1px dashed var(--border); }
+.py-cal-d.is-today { background: var(--card); border: 2px solid var(--ink); color: var(--text); }
+.py-cal-key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+.py-cal-key span { display: inline-flex; gap: 6px; align-items: center; }
+.py-cal-key i.py-cal-d { width: 14px; height: 14px; border-radius: 3px; }
+.py-wait-note { margin: 0; font-size: 13px; color: var(--warn-ink); background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; }
+.py-pays { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.py-pays li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 90px; gap: 10px; align-items: baseline; font-size: 14px; border-top: 1px solid var(--line); padding: 8px 0; }
+.py-pays strong { text-align: right; font-variant-numeric: tabular-nums; }

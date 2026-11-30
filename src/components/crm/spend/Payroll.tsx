@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ChevronLeft, ChevronRight, Download, FileText, Gift, Lock, Plus, Printer, RotateCcw, Trash2, UserPlus, Wallet } from 'lucide-react';
+import { CalendarCheck, Check, ChevronLeft, ChevronRight, Download, FileText, Gift, Lock, Plus, Printer, RotateCcw, Trash2, UserPlus, Wallet } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, Modal, Pill, Skeleton } from '@/components/crm/ui';
 import { dayText, errText, MODE, monthText, PAY, rs, type PayStatus, type Staff } from './shared';
@@ -52,6 +52,7 @@ export function PayrollTab({ editable, modes, onOpen, toast, onChanged }: { edit
   const [pay, setPay] = useState<PayRow | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<'run' | 'team'>('run');
   const load = useCallback(async () => { try { setT(await crm.get<Sheet>(`/api/v1/spend/payroll${month ? `?month=${month}` : ''}`)); setErr(null); } catch (e) { setErr(friendlyError(e)); } }, [month]);
   useEffect(() => { const x = setTimeout(() => void load(), 0); return () => clearTimeout(x); }, [load]);
   const done = (m: string) => { toast(m); setAdd(false); setPay(null); setPicked(new Set()); void load(); onChanged(); };
@@ -76,6 +77,17 @@ export function PayrollTab({ editable, modes, onOpen, toast, onChanged }: { edit
   const waiting = t.rows.filter((r) => !r.approved && r.calc.net > 0);
   const pickable = waiting.map((r) => r.agentId);
   const allPicked = pickable.length > 0 && pickable.every((id) => picked.has(id));
+  const due = t.rows.filter((r) => r.calc.net > 0);
+  const approvedN = due.filter((r) => r.approved).length;
+  const incN = t.rows.reduce((s, r) => s + r.incentives.length, 0);
+  const allApproved = due.length > 0 && approvedN === due.length;
+  const allPaid = allApproved && t.totals.left <= 0;
+  const steps: { title: string; sub: string; state: 'done' | 'now' | 'next' }[] = [
+    { title: 'Days from attendance', sub: t.rows.length ? `Counted for ${t.rows.length} ${t.rows.length === 1 ? 'person' : 'people'}${t.monthOver ? '' : ', month not over'}` : 'Nobody on the payroll', state: t.rows.length ? (t.monthOver || approvedN ? 'done' : 'now') : 'next' },
+    { title: 'Incentives', sub: incN ? `${incN} added · ${rs(t.totals.incentives)}` : 'None added yet', state: approvedN || (t.monthOver && incN) ? 'done' : t.monthOver ? 'now' : 'next' },
+    { title: 'Check and approve', sub: due.length ? `${approvedN} of ${due.length} approved` : 'Nothing to approve', state: allApproved ? 'done' : (t.monthOver || approvedN) ? 'now' : 'next' },
+    { title: 'Pay', sub: `${rs(t.totals.paid)} paid · ${rs(t.totals.left)} left`, state: allPaid ? 'done' : approvedN ? 'now' : 'next' },
+  ];
 
   return (
     <>
@@ -92,12 +104,20 @@ export function PayrollTab({ editable, modes, onOpen, toast, onChanged }: { edit
         </span>
       </div>
 
-      <div className="py-steps" aria-label="How salaries are paid">
-        <span><b>1</b><span>Days worked come from <a href="/admin/leave?tab=register">Team attendance</a>, counted from each person’s date of joining</span></span>
-        <span><b>2</b><span>Add incentives, with what they are for</span></span>
-        <span><b>3</b><span>Check each person and approve the month</span></span>
-        <span><b>4</b><span>Pay, and record the payment</span></span>
+      <div className="py-view" role="tablist" aria-label="Show">
+        <button type="button" role="tab" aria-selected={view === 'run'} className={view === 'run' ? 'is-on' : ''} onClick={() => setView('run')}>Salaries this month</button>
+        <button type="button" role="tab" aria-selected={view === 'team'} className={view === 'team' ? 'is-on' : ''} onClick={() => setView('team')}>The team · {t.rows.length}</button>
       </div>
+
+      {view === 'team' ? <TeamCards sheet={t} onOpen={(id) => setReview(id)} onAll={onOpen} /> : <>
+      <ol className="py-progress" aria-label={`Where ${monthText(t.month)}'s salaries stand`}>
+        {steps.map((st, i) => (
+          <li key={st.title} className={`is-${st.state}`} aria-current={st.state === 'now' ? 'step' : undefined}>
+            <b aria-hidden>{st.state === 'done' ? <Check size={14} /> : i + 1}</b>
+            <span><strong>{st.title}</strong><em>{st.sub}</em></span>
+          </li>
+        ))}
+      </ol>
 
       <div className="py-sum">
         <div><span>Monthly salaries</span><strong>{rs(t.totals.salaries)}</strong><em>{t.totals.people} people</em></div>
@@ -145,6 +165,9 @@ export function PayrollTab({ editable, modes, onOpen, toast, onChanged }: { edit
                       </td>
                       <td className="wb-num">{rs(c.rate)}</td>
                       <td>
+                        <span className="py-daybar" role="img" aria-label={`${days(c.payableDays)} of ${c.monthDays} days paid`}>
+                          <i style={{ width: `${(c.payableDays / Math.max(1, c.monthDays)) * 100}%` }} /><i className="is-cut" style={{ width: `${(c.deductedDays / Math.max(1, c.monthDays)) * 100}%` }} />
+                        </span>
                         <strong>{days(c.payableDays)}</strong> <span className="crm-sub">of {c.monthDays}</span>
                         {c.employedDays < c.monthDays && c.employedDays > 0 && <span className="crm-cell-sub" style={{ display: 'block' }}>employed {c.employedDays} days</span>}
                         {extra && <span className="crm-cell-sub py-cut" style={{ display: 'block' }}>{extra}</span>}
@@ -172,6 +195,7 @@ export function PayrollTab({ editable, modes, onOpen, toast, onChanged }: { edit
           </div>
         )}
       </section>
+      </>}
 
       {add && <MemberForm candidates={t.candidates} thisMonth={t.thisMonth} today={t.today} onClose={() => setAdd(false)} onSaved={done} />}
       {pay && <PayForm agentId={pay.agentId} name={pay.name} month={t.month} due={pay.calc.net} paid={pay.paid} today={t.today} modes={modes} onClose={() => setPay(null)} onSaved={done} />}
@@ -218,6 +242,7 @@ function ReviewModal({ row: r, sheet: t, can, toast, onClose, onChanged, onPay, 
       {locked && <p className="py-locked"><Lock size={14} aria-hidden /> Approved by {r.approved!.by} on {new Date(r.approved!.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. These figures stay as approved; reopen to change them.</p>}
 
       <h3 className="at-h3">Days in {monthText(t.month)}{c.employedDays < c.monthDays && c.from ? ` (employed ${dayText(c.from)} – ${dayText(c.to!)})` : ''}</h3>
+      <MonthCalendar agentId={r.agentId} month={t.month} />
       <div className="py-tiles">
         {tiles.map(([l, n, tone]) => <span key={l} className={tone ? `is-${tone}` : ''}><strong>{n}</strong>{l}</span>)}
       </div>
@@ -265,6 +290,8 @@ function ReviewModal({ row: r, sheet: t, can, toast, onClose, onChanged, onPay, 
           ))}
         </ul>
       )}
+      {r.referralWaiting && (!can || locked) && <p className="py-wait-note">{rs(r.referralWaiting.amount)} in {r.referralWaiting.count} referral incentive{r.referralWaiting.count === 1 ? '' : 's'} {r.referralWaiting.count === 1 ? 'is' : 'are'} waiting to be counted. {locked ? 'Reopen this month to add it, or it can go next month.' : ''}</p>}
+      <PayHistory agentId={r.agentId} month={t.month} />
     </Modal>
   );
 }
@@ -469,4 +496,113 @@ ${r.paid ? line('Paid', rs(r.paid)) : ''}</table>
   if (!w) return;
   w.document.write(html);
   w.document.close();
+}
+
+/** One person's month as a calendar from the attendance register: worked, half day, leave (paid or unpaid), absent, off, to come. */
+function MonthCalendar({ agentId, month }: { agentId: string; month: string }) {
+  const [d, setD] = useState<{ firstWeekday: number; days: { date: string; status: string; half: boolean; leaveType?: string | null; holiday?: string | null }[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const x = setTimeout(() => {
+      crm.get<NonNullable<typeof d>>(`/api/v1/spend/payroll/days?agentId=${encodeURIComponent(agentId)}&month=${month}`).then((r) => { if (live) setD(r); }).catch(() => { if (live) setD({ firstWeekday: 0, days: [] }); });
+    }, 0);
+    return () => { live = false; clearTimeout(x); };
+  }, [agentId, month]);
+  if (!d) return <Skeleton h={150} />;
+  if (d.days.length === 0) return null;
+  const kindOf = (x: typeof d.days[number]) => x.status === 'worked' ? (x.half ? 'half' : 'worked')
+    : x.status === 'leave' ? (x.leaveType === 'unpaid' ? 'unpaid' : 'leave') : x.status === 'today' ? 'today' : x.status;
+  const LABEL: Record<string, string> = { worked: 'Present', half: 'Half day', leave: 'Paid leave', unpaid: 'Unpaid leave', absent: 'Absent', off: 'Off', future: 'To come', today: 'Today' };
+  const counts = d.days.reduce<Record<string, number>>((a, x) => { const k = kindOf(x); a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  return (
+    <div className="py-cal-wrap">
+      <div className="py-cal" role="img" aria-label={Object.entries(counts).map(([k, n]) => `${LABEL[k] ?? k} ${n}`).join(', ')}>
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => <span key={i} className="py-cal-w" aria-hidden>{w}</span>)}
+        {Array.from({ length: d.firstWeekday }, (_, i) => <span key={`e${i}`} aria-hidden />)}
+        {d.days.map((x) => {
+          const k = kindOf(x);
+          return <span key={x.date} className={`py-cal-d is-${k}`} title={`${dayText(x.date)}: ${x.holiday ?? LABEL[k] ?? k}`}>{Number(x.date.slice(8))}</span>;
+        })}
+      </div>
+      <div className="py-cal-key">
+        {['worked', 'half', 'leave', 'unpaid', 'absent', 'off', 'future'].filter((k) => counts[k]).map((k) => <span key={k}><i className={`py-cal-d is-${k}`} aria-hidden />{LABEL[k]} {counts[k]}</span>)}
+      </div>
+    </div>
+  );
+}
+
+interface MemberLite { months: { month: string; due: number; paid: number; left: number; status: PayStatus }[]; payments: { id: string; spentOn: string; amount: number; payMode?: string | null; note?: string | null; salaryMonth?: string | null; createdByName: string }[] }
+
+/** This month's payments and the last six months, from the person's salary record. */
+function PayHistory({ agentId, month }: { agentId: string; month: string }) {
+  const [m, setM] = useState<MemberLite | null>(null);
+  useEffect(() => {
+    let live = true;
+    const x = setTimeout(() => { crm.get<MemberLite>(`/api/v1/spend/team/${encodeURIComponent(agentId)}`).then((r) => { if (live) setM(r); }).catch(() => undefined); }, 0);
+    return () => { live = false; clearTimeout(x); };
+  }, [agentId]);
+  if (!m) return null;
+  const pays = m.payments.filter((p) => p.salaryMonth === month);
+  const months = m.months.filter((x) => x.month <= month).slice(0, 6);
+  return (
+    <>
+      <h3 className="at-h3">Payments for {monthText(month)}</h3>
+      {pays.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>Nothing paid yet.</p> : (
+        <ul className="py-pays">
+          {pays.map((p) => <li key={p.id}><span className="crm-sub">{dayText(p.spentOn)}</span><span>{[p.payMode ? MODE[p.payMode] ?? p.payMode : null, p.note, `by ${p.createdByName}`].filter(Boolean).join(' · ')}</span><strong>{rs(p.amount)}</strong></li>)}
+        </ul>
+      )}
+      {months.length > 1 && (
+        <>
+          <h3 className="at-h3">Last six months</h3>
+          <div className="crm-table-wrap">
+            <table className="crm-table">
+              <thead><tr><th scope="col">Month</th><th scope="col" className="wb-num">To pay</th><th scope="col" className="wb-num">Paid</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                {months.map((x) => (
+                  <tr key={x.month}><td>{monthText(x.month)}</td><td className="wb-num">{rs(x.due)}</td><td className="wb-num">{rs(x.paid)}</td>
+                    <td><Pill tone={PAY[x.status].tone}>{x.status === 'part' ? `${rs(x.left)} left` : PAY[x.status].label}</Pill></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** The team as cards: salary, how it is worked out, when they joined, and this month at a glance. */
+function TeamCards({ sheet: t, onOpen, onAll }: { sheet: Sheet; onOpen: (id: string) => void; onAll: (id: string) => void }) {
+  if (t.rows.length === 0) return <section className="crm-card" style={{ padding: 20 }}><Empty title="Nobody is on the payroll yet" /></section>;
+  return (
+    <div className="py-team">
+      {t.rows.map((r) => {
+        const isNew = !!r.joinedOn && r.joinedOn.slice(0, 7) === t.month;
+        return (
+          <article key={r.agentId} className="crm-card py-tcard">
+            <div className="py-tcard-top">
+              <span className="py-av" aria-hidden>{r.name[0]}</span>
+              <div>
+                <button type="button" className="py-tname" onClick={() => onOpen(r.agentId)}>{r.name}</button>
+                <span className="crm-sub">{[r.role, r.block].filter(Boolean).join(' · ')}</span>
+              </div>
+              {r.leftOn ? <Pill tone="neutral">Leaving {dayText(r.leftOn)}</Pill> : isNew ? <Pill tone="info">New</Pill> : <Pill tone="ok">On payroll</Pill>}
+            </div>
+            <dl className="py-tcard-dl">
+              <div><dt>Salary</dt><dd>{rs(r.calc.rate)} a month</dd></div>
+              <div><dt>Paid</dt><dd>{r.payBasis === 'attendance' ? 'By attendance' : 'Fixed monthly'}</dd></div>
+              <div><dt>Joined</dt><dd>{r.joinedOn ? `${dayText(r.joinedOn)} ${r.joinedOn.slice(0, 4)}` : monthText(r.fromMonth, true)}</dd></div>
+              <div><dt>{monthText(t.month, true)}</dt><dd>{rs(r.calc.net)} · {r.status === 'full' ? 'paid' : r.approved ? (r.paid ? `${rs(r.left)} left` : 'approved') : 'to check'}</dd></div>
+            </dl>
+            {r.note && <span className="crm-sub">{r.note}</span>}
+            <div className="py-tcard-act">
+              <button type="button" className="crm-btn is-secondary is-sm" onClick={() => onOpen(r.agentId)}>This month</button>
+              <button type="button" className="wa-link" onClick={() => onAll(r.agentId)}>All months</button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
 }

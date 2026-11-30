@@ -126,6 +126,28 @@ namespace SeemanchalOutreach.Api.Controllers
             addedByName = x.AddedByName, addedAt = x.AddedAt,
         };
 
+        /// <summary>One person's days in a month, as the attendance register has them, for the salary page's calendar.</summary>
+        [HttpGet("payroll/days")]
+        public async Task<IActionResult> PayrollDays([FromQuery] string? agentId, [FromQuery] string? month, CancellationToken ct)
+        {
+            var id = Hoardings.Clean(agentId, 40);
+            var start = Spend.MonthStart(month);
+            if (id == null || start == null) return BadRequest(new { message = "Which person and month?" });
+            if (!await _db.MarketingStaff.AsNoTracking().AnyAsync(x => x.AgentId == id, ct)) return NotFound(new { message = "That person isn't on the team." });
+            var attendance = HttpContext.RequestServices.GetRequiredService<AttendanceService>();
+            var end = start.Value.AddMonths(1).AddDays(-1);
+            var days = (await attendance.RangeAsync(new[] { id }, start.Value, end, ct)).GetValueOrDefault(id) ?? new List<DayStatus>();
+            return Ok(new
+            {
+                month = Spend.Month(start.Value),
+                firstWeekday = (int)start.Value.DayOfWeek,
+                days = days.OrderBy(d => d.Date).Select(d => new
+                {
+                    date = d.Date.ToString("yyyy-MM-dd"), status = d.Status, half = d.Half, leaveType = d.LeaveType, holiday = d.Holiday, late = d.Late,
+                }),
+            });
+        }
+
         /// <summary>The payroll for a month: each person's days, what they earned, incentives, approval and payments.</summary>
         [HttpGet("payroll")]
         public async Task<IActionResult> PayrollSheet([FromQuery] string? month, CancellationToken ct)
