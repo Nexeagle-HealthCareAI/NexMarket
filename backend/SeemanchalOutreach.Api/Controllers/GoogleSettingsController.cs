@@ -84,15 +84,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public IActionResult Get()
         {
             var c = Cfg;
-            object? lastSync = null;
-            if (c.SyncResult != null)
-                try
-                {
-                    // Saved with camelCase names; results saved before that used Source/Label/Ok/Rows/Error, which the page can't read.
-                    var rows = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(c.SyncResult) ?? new();
-                    lastSync = rows.Select(r => r.ToDictionary(kv => char.ToLowerInvariant(kv.Key[0]) + kv.Key[1..], kv => kv.Value)).ToList();
-                }
-                catch (JsonException) { /* old value */ }
+            var lastSync = GoogleConfig.LastSyncRows(c.SyncResult);
             return Ok(new
             {
                 clientId = c.ClientId,

@@ -31,6 +31,9 @@ const SERIES: { key: keyof Day; label: string; source: string; money?: boolean }
   { key: 'adCost', label: 'Google Ads spend', source: 'google_ads', money: true },
 ];
 
+/** The tab that shows each Google account in detail. */
+const TAB_OF: Record<string, string> = { gbp: 'listing', gsc: 'search', ga4: 'website', youtube: 'youtube', google_ads: 'ads' };
+
 /** Everything from Google on one screen: listing calls and directions, search, website, YouTube, ads, reviews, and the leads Google brought. */
 export function GoogleOverview({ range, onTab, onSynced, toast }: {
   range: DateRangeValue; onTab: (t: string) => void; onSynced: () => void; toast: (m: string) => void;
@@ -101,7 +104,10 @@ export function GoogleOverview({ range, onTab, onSynced, toast }: {
       <div className="gg-cards">
         {data.cards.map((c) => (
           <section key={c.source} className="crm-card gg-card" style={{ ['--gg' as string]: SOURCE_COLOR[c.source] }}>
-            <h2 className="gg-card-h"><span className="gg-dot" aria-hidden />{c.label}</h2>
+            <div className="gg-card-top">
+              <h2 className="gg-card-h"><span className="gg-dot" aria-hidden />{c.label}</h2>
+              {TAB_OF[c.source] && <button type="button" className="crm-btn is-ghost is-sm" onClick={() => onTab(TAB_OF[c.source])}>Details <ArrowRight size={14} aria-hidden /></button>}
+            </div>
             <div className="gg-metrics">
               {c.metrics.map((m) => {
                 const ch = m.format === 'pos'

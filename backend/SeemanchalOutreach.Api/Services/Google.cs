@@ -131,6 +131,21 @@ namespace SeemanchalOutreach.Api.Services
             };
         }
 
+        /// <summary>
+        /// The last fetch's results as the pages read them (source, label, ok, rows, error). Results saved before the names were
+        /// camelCase (Source, Label…) are read the same way.
+        /// </summary>
+        public static List<Dictionary<string, JsonElement>>? LastSyncRows(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                var rows = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(json) ?? new();
+                return rows.Select(r => r.ToDictionary(kv => char.ToLowerInvariant(kv.Key[0]) + kv.Key[1..], kv => kv.Value)).ToList();
+            }
+            catch (JsonException) { return null; }
+        }
+
         public static Task SaveAsync(IAppSettings s, Dictionary<string, string?> values, string by, CancellationToken ct) =>
             s.SetAsync(values.ToDictionary(k => Prefix + k.Key, k => k.Value), SecretKeys, by, ct);
     }
@@ -664,6 +679,23 @@ namespace SeemanchalOutreach.Api.Services
                     if (n < 5000) break;
                 }
             }
+            // Which pages people landed on from Google, and on which kind of device. A failure here keeps the rest.
+            foreach (var (dimName, prefix, limit) in new[] { ("page", "page:", 1000), ("device", "device:", 50) })
+            {
+                var pr = await _api.PostAsync(cfg, url, new { startDate = D(from), endDate = D(to), dimensions = new[] { "date", dimName }, rowLimit = 25000, dataState = "all" }, ct);
+                if (!pr.Ok || pr.Doc == null) break;
+                using (pr.Doc)
+                    foreach (var row in Rows(pr.Doc.RootElement))
+                    {
+                        if (Key(row, 0) is not string k || !DateOnly.TryParse(k, CultureInfo.InvariantCulture, out var day) || Key(row, 1) is not string v) continue;
+                        var key = dimName == "page" ? (Attribution.PathOf(v) ?? v) : v.ToLowerInvariant();
+                        var dim = prefix + key;
+                        var impr = GoogleApi.Num(row, "impressions");
+                        points.Add(new Point(day, dim, null, "clicks", GoogleApi.Num(row, "clicks")));
+                        points.Add(new Point(day, dim, null, "impressions", impr));
+                        points.Add(new Point(day, dim, null, "position_x_impr", GoogleApi.Num(row, "position") * impr));
+                    }
+            }
             return (points, null);
         }
 
@@ -715,7 +747,15 @@ namespace SeemanchalOutreach.Api.Services
             err = await Report(new[] { "date", "sessionCampaignName", "sessionSource" }, new[] { "sessions", "keyEvents" },
                 d => d[1] is "" or "(not set)" or "(direct)" or "(organic)" or "(referral)" or "(none)" ? null : "campaign:" + d[1].Trim().ToLowerInvariant() + "|" + d[2].Trim().ToLowerInvariant(),
                 d => $"{d[1]} ({d[2]})");
-            return (points, err);
+            if (err != null) return (points, err);
+            // Pages visits started on, the visitors' city and their kind of device. Extras: a failure here keeps the rest.
+            await Report(new[] { "date", "landingPage" }, new[] { "sessions", "totalUsers", "keyEvents" },
+                d => d[1] is "" or "(not set)" ? null : "landing:" + (Attribution.PathOf(d[1]) ?? d[1]), d => null);
+            await Report(new[] { "date", "city" }, new[] { "sessions", "totalUsers", "keyEvents" },
+                d => d[1] is "" or "(not set)" ? null : "city:" + d[1].Trim().ToLowerInvariant(), d => d[1]);
+            await Report(new[] { "date", "deviceCategory" }, new[] { "sessions", "totalUsers", "keyEvents" },
+                d => d[1] is "" or "(not set)" ? null : "device:" + d[1].Trim().ToLowerInvariant(), d => d[1]);
+            return (points, null);
         }
 
         // ─── YouTube ───
@@ -743,6 +783,18 @@ namespace SeemanchalOutreach.Api.Services
                         if (map.TryGetValue(cols[i], out var m)) points.Add(new Point(day, "", null, m, cells[i].TryGetDecimal(out var v) ? v : 0));
                 }
             }
+            // Where the views came from (YouTube search, suggested videos, outside sites…), by day. An extra: a failure keeps the rest.
+            var t = await _api.GetAsync(cfg, $"https://youtubeanalytics.googleapis.com/v2/reports?ids=channel%3D%3DMINE&startDate={D(from)}&endDate={D(to)}&dimensions=day,insightTrafficSourceType&metrics=views,estimatedMinutesWatched&sort=day", ct);
+            if (t.Ok && t.Doc != null)
+                using (t.Doc)
+                    if (t.Doc.RootElement.TryGetProperty("rows", out var trows))
+                        foreach (var row in trows.EnumerateArray())
+                        {
+                            var c = row.EnumerateArray().ToArray();
+                            if (c.Length < 4 || !DateOnly.TryParse(c[0].GetString(), CultureInfo.InvariantCulture, out var day) || c[1].GetString() is not string src) continue;
+                            points.Add(new Point(day, "traffic:" + src.ToLowerInvariant(), null, "views", c[2].TryGetDecimal(out var v1) ? v1 : 0));
+                            points.Add(new Point(day, "traffic:" + src.ToLowerInvariant(), null, "watch_minutes", c[3].TryGetDecimal(out var v2) ? v2 : 0));
+                        }
             return (points, null);
         }
 

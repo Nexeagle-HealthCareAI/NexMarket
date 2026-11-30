@@ -15,7 +15,7 @@ interface Res {
 }
 
 /** Website visits by where they came from and by campaign tag, and Google Ads campaigns, each set against the leads and patients they brought. */
-export function GoogleWebsite({ range, toast }: { range: DateRangeValue; toast: (m: string) => void }) {
+export function GoogleWebsite({ range, toast, only }: { range: DateRangeValue; toast: (m: string) => void; only?: 'ads' | 'ga4' }) {
   const [data, setData] = useState<Res | null>(null);
   const [error, setError] = useState<string | null>(null);
   const qs = useMemo(() => { const sp = new URLSearchParams(); addRange(sp, range); return sp.toString(); }, [range]);
@@ -31,7 +31,7 @@ export function GoogleWebsite({ range, toast }: { range: DateRangeValue; toast: 
 
   return (
     <div className="gg-overview">
-      {data.status.sources.ads && (
+      {only !== 'ga4' && data.status.sources.ads && (
         <section className="crm-card so-card">
           <h2 className="crm-h2" style={{ margin: 0 }}>Google Ads campaigns</h2>
           {data.ads.length === 0 ? <Empty title="No ad spend in these dates" /> : (
@@ -58,7 +58,7 @@ export function GoogleWebsite({ range, toast }: { range: DateRangeValue; toast: 
         </section>
       )}
 
-      {!data.status.sources.ga4 ? (
+      {only === 'ads' ? null : !data.status.sources.ga4 ? (
         <section className="crm-card"><Empty title="No Google Analytics property picked"><span className="crm-sub">Pick the website&apos;s Google Analytics 4 property in Setup to see visits here.</span></Empty></section>
       ) : (
         <div className="gg-two">
@@ -101,7 +101,7 @@ export function GoogleWebsite({ range, toast }: { range: DateRangeValue; toast: 
           </section>
         </div>
       )}
-      <GoogleTracking toast={toast} />
+      {only !== 'ads' && <GoogleTracking toast={toast} />}
     </div>
   );
 }

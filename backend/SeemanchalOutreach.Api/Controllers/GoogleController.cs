@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -50,8 +50,7 @@ namespace SeemanchalOutreach.Api.Controllers
         private object Status()
         {
             var c = GoogleConfig.Load(_settings);
-            object? last = null;
-            if (c.SyncResult != null) try { last = JsonSerializer.Deserialize<JsonElement>(c.SyncResult); } catch (JsonException) { /* old value */ }
+            var last = GoogleConfig.LastSyncRows(c.SyncResult);
             return new
             {
                 connected = c.Connected,
@@ -194,6 +193,75 @@ namespace SeemanchalOutreach.Api.Controllers
                     lowUnanswered = reviews.Count(x => x.ReplyText == null && x.Stars is > 0 and <= 3),
                 },
             });
+        }
+
+        private static readonly HashSet<string> Sources = new() { "gbp", "gsc", "ga4", "youtube", "google_ads" };
+
+        /// <summary>
+        /// One Google account's numbers day by day, every metric NexMarket keeps for it, for its own tab: totals for the dates and
+        /// the same length of time before, and one row per day.
+        /// </summary>
+        [HttpGet("daily")]
+        public async Task<IActionResult> Daily([FromQuery] string source, [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct)
+        {
+            if (!Sources.Contains(source ?? "")) return BadRequest(new { message = "Unknown Google source." });
+            var r = await RangeAsync(from, to, ct);
+            var rows = await _db.ChannelMetrics.AsNoTracking()
+                .Where(m => m.Source == source && m.Dimension == "" && m.Date >= r.PrevFrom && m.Date <= r.To)
+                .Select(m => new { m.Date, m.Metric, m.Value }).ToListAsync(ct);
+            var cur = rows.Where(x => x.Date >= r.From).ToList();
+            var prev = rows.Where(x => x.Date < r.From).ToList();
+            var metrics = rows.Select(x => x.Metric).Distinct().ToList();
+            var days = new List<Dictionary<string, object?>>();
+            for (var d = r.From; d <= r.To && days.Count < 800; d = d.AddDays(1))
+            {
+                var day = cur.Where(x => x.Date == d).ToList();
+                var row = new Dictionary<string, object?> { ["date"] = d.ToString("yyyy-MM-dd") };
+                foreach (var m in metrics) row[m] = day.Any() ? day.Where(x => x.Metric == m).Sum(x => x.Value) : null;
+                days.Add(row);
+            }
+            return Ok(new
+            {
+                range = new { from = r.From, to = r.To, prevFrom = r.PrevFrom, prevTo = r.PrevTo },
+                status = Status(),
+                totals = metrics.ToDictionary(m => m, m => cur.Where(x => x.Metric == m).Sum(x => x.Value)),
+                prev = prev.Count == 0 ? null : metrics.ToDictionary(m => m, m => prev.Where(x => x.Metric == m).Sum(x => x.Value)),
+                firstDate = rows.Count == 0 ? (DateOnly?)null : rows.Min(x => x.Date),
+                days,
+            });
+        }
+
+        /// <summary>
+        /// One breakdown of a Google account's numbers for the dates: pages, devices, cities, landing pages, YouTube traffic sources
+        /// or ad search terms, each row with its metrics. Search Console and Ads positions come out as averages.
+        /// </summary>
+        [HttpGet("breakdown")]
+        public async Task<IActionResult> Breakdown([FromQuery] string source, [FromQuery] string dim, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int take = 50, CancellationToken ct = default)
+        {
+            if (!Sources.Contains(source ?? "") || string.IsNullOrWhiteSpace(dim) || !System.Text.RegularExpressions.Regex.IsMatch(dim, "^[a-z_]{2,20}$"))
+                return BadRequest(new { message = "Unknown breakdown." });
+            var r = await RangeAsync(from, to, ct);
+            var prefix = dim + ":";
+            var data = await _db.ChannelMetrics.AsNoTracking()
+                .Where(m => m.Source == source && m.Dimension.StartsWith(prefix) && m.Date >= r.From && m.Date <= r.To)
+                .GroupBy(m => new { m.Dimension, m.Metric }).Select(g => new { g.Key.Dimension, g.Key.Metric, Value = g.Sum(x => x.Value), Label = g.Max(x => x.Label) })
+                .ToListAsync(ct);
+            var rows = data.GroupBy(x => x.Dimension).Select(g =>
+            {
+                var m = g.ToDictionary(x => x.Metric, x => x.Value);
+                if (m.TryGetValue("position_x_impr", out var pxi))
+                {
+                    m.Remove("position_x_impr");
+                    m["position"] = m.TryGetValue("impressions", out var im) && im > 0 ? Math.Round(pxi / im, 1) : 0;
+                    m["ctr"] = m.TryGetValue("impressions", out var im2) && im2 > 0 && m.TryGetValue("clicks", out var cl) ? Math.Round(cl / im2 * 100, 1) : 0;
+                }
+                var key = g.Key[prefix.Length..];
+                return new { key, label = g.Max(x => x.Label) ?? key, metrics = m };
+            });
+            string primary = source switch { "gsc" => "clicks", "ga4" => "sessions", "youtube" => "views", "google_ads" => "cost", _ => "views" };
+            var list = rows.OrderByDescending(x => x.metrics.TryGetValue(primary, out var v) ? v : 0)
+                .ThenByDescending(x => x.metrics.Values.FirstOrDefault()).Take(Math.Clamp(take, 1, 500)).ToList();
+            return Ok(new { range = new { from = r.From, to = r.To }, dim, rows = list, total = data.Select(x => x.Dimension).Distinct().Count() });
         }
 
         /// <summary>What people searched: Google Search terms that led to the website (Search Console), and the terms that showed the listing (Business Profile, monthly).</summary>

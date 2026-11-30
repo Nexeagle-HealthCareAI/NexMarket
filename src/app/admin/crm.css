@@ -5011,3 +5011,21 @@ strong.is-ok { color: var(--ok-ink); }
 .gg-yt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; font-weight: 400; }
 .gg-yt .crm-sub { font-size: 12.5px; line-height: 1.45; }
 .gg-yt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Google: one tab per account */
+.gs-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.gs-head .gg-dot { background: var(--gg); }
+.gs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 10px; border-top: 3px solid var(--gg, var(--accent)); }
+.gs-kpi { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent; font: inherit; color: var(--text); min-width: 0; }
+button.gs-kpi { cursor: pointer; }
+button.gs-kpi:hover { background: var(--grey-soft); }
+button.gs-kpi.is-on { background: var(--accent-tint, #f2f7ff); border-color: color-mix(in srgb, var(--gg) 45%, transparent); }
+button.gs-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gs-find { max-width: 260px; flex: 1 1 200px; }
+.gs-table td:first-child { min-width: 200px; }
+.gs-name { display: block; overflow-wrap: anywhere; }
+.gs-share { display: block; height: 4px; margin-top: 5px; border-radius: 999px; background: var(--grey-soft); overflow: hidden; max-width: 260px; }
+.gs-share > span { display: block; height: 100%; background: var(--gg, #9aa5b1); border-radius: 999px; min-width: 2px; }
+.gg-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wh-tabs { overflow-x: auto; scrollbar-width: thin; }
+.wh-tabs .crm-tab { white-space: nowrap; }

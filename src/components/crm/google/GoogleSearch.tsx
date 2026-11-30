@@ -17,7 +17,7 @@ interface Res {
 const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** What people type into Google before they find the hospital: on the website (Search Console) and on the listing (Business Profile). */
-export function GoogleSearch({ range }: { range: DateRangeValue }) {
+export function GoogleSearch({ range, only }: { range: DateRangeValue; only?: 'listing' | 'website' }) {
   const [data, setData] = useState<Res | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -36,15 +36,18 @@ export function GoogleSearch({ range }: { range: DateRangeValue }) {
 
   return (
     <div className="gg-overview">
-      <label className="crm-search gg-search">
+      {!only && <label className="crm-search gg-search">
         <Search size={16} aria-hidden />
         <span className="crm-sr">Find a search term</span>
         <input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a word, e.g. cardiologist, kishanganj, delivery" />
-      </label>
+      </label>}
 
-      <div className="gg-two">
-        <section className="crm-card so-card">
+      <div className={only ? undefined : 'gg-two'}>
+        {only !== 'website' && <section className="crm-card so-card">
+          <div className="sp-bar">
           <h2 className="crm-h2" style={{ margin: 0 }}>Searches that showed the Google listing</h2>
+          {only && <label className="crm-search gs-find"><Search size={15} aria-hidden /><span className="crm-sr">Find a search term</span><input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a word" /></label>}
+          </div>
           <p className="crm-sub" style={{ margin: 0 }}>What people typed into Google Search or Maps when the {place()}&apos;s listing appeared{months.length ? ` (${months.length === 1 ? months[0] : `${months[0]} – ${months[months.length - 1]}`}; Google gives these by month)` : ''}.</p>
           {!data.status.sources.gbp ? <p className="crm-sub">Pick the Business Profile in Setup to see these.</p> : data.listing.keywords.length === 0 ? <Empty title={qd ? 'No term matches' : 'Nothing yet'} /> : (
             <div className="crm-table-wrap">
@@ -58,9 +61,9 @@ export function GoogleSearch({ range }: { range: DateRangeValue }) {
               </table>
             </div>
           )}
-        </section>
+        </section>}
 
-        <section className="crm-card so-card">
+        {only !== 'listing' && <section className="crm-card so-card">
           <h2 className="crm-h2" style={{ margin: 0 }}>Searches that brought people to the website</h2>
           <p className="crm-sub" style={{ margin: 0 }}>From Search Console. Position 1 is the top of Google&apos;s first page; 11 and beyond is page two.</p>
           {!data.status.sources.gsc ? <p className="crm-sub">Pick the website in Setup to see these.</p> : data.queries.length === 0 ? <Empty title={qd ? 'No term matches' : 'Nothing yet'} /> : (
@@ -80,7 +83,7 @@ export function GoogleSearch({ range }: { range: DateRangeValue }) {
             </div>
           )}
           <p className="crm-sub" style={{ margin: 0 }}>Terms shown a lot but rarely clicked, or sitting on page two, are the ones a new website page or a doctor&apos;s profile could win.</p>
-        </section>
+        </section>}
       </div>
     </div>
   );

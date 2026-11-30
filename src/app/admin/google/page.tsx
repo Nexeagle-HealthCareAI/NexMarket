@@ -2,26 +2,32 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, Globe, LayoutDashboard, Search, Settings2, Star } from 'lucide-react';
+import { Bot, Globe, LayoutDashboard, MapPin, Megaphone, PlaySquare, Search, Settings2, Star } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, canView, useAccess, place } from '@/lib/crm/access';
 import AnalystPanel from '@/components/crm/AnalystPanel';
 import { PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
 import { DateRangeBar, type DateRangeKey, type DateRangeValue } from '@/components/crm/DateRange';
 import { GoogleOverview } from '@/components/crm/google/GoogleOverview';
-import { GoogleSearch } from '@/components/crm/google/GoogleSearch';
 import { GoogleReviews } from '@/components/crm/google/GoogleReviews';
-import { GoogleWebsite } from '@/components/crm/google/GoogleWebsite';
+import { AdsTab, ListingTab, SearchTab, WebsiteTab, YoutubeTab } from '@/components/crm/google/GoogleTabs';
+import { SOURCE_COLOR } from '@/components/crm/google/shared';
 import { GoogleSetup } from '@/components/crm/google/GoogleSetup';
 
+/** One tab per Google account, each with its own numbers and breakdowns, around an overview, the reviews, the analyst and setup. */
 const TABS = [
-  { key: 'overview', label: 'Overview', icon: LayoutDashboard, admin: false, dates: true },
-  { key: 'search', label: 'Search terms', icon: Search, admin: false, dates: true },
-  { key: 'reviews', label: 'Reviews', icon: Star, admin: false, dates: false },
-  { key: 'website', label: 'Website & ads', icon: Globe, admin: false, dates: true },
-  { key: 'ai', label: 'AI analyst', icon: Bot, admin: false, dates: false },
-  { key: 'setup', label: 'Setup', icon: Settings2, admin: true, dates: false },
+  { key: 'overview', label: 'Overview', icon: LayoutDashboard, admin: false, dates: true, source: null },
+  { key: 'search', label: 'Google Search', icon: Search, admin: false, dates: true, source: 'gsc' },
+  { key: 'website', label: 'Website', icon: Globe, admin: false, dates: true, source: 'ga4' },
+  { key: 'listing', label: 'Maps listing', icon: MapPin, admin: false, dates: true, source: 'gbp' },
+  { key: 'reviews', label: 'Reviews', icon: Star, admin: false, dates: false, source: null },
+  { key: 'youtube', label: 'YouTube', icon: PlaySquare, admin: false, dates: true, source: 'youtube' },
+  { key: 'ads', label: 'Google Ads', icon: Megaphone, admin: false, dates: true, source: 'google_ads' },
+  { key: 'ai', label: 'AI analyst', icon: Bot, admin: false, dates: false, source: null },
+  { key: 'setup', label: 'Setup', icon: Settings2, admin: true, dates: false, source: null },
 ] as const;
+/** Links from before the tabs were split keep working. */
+const OLD: Record<string, string> = { 'search-terms': 'search' };
 const KEYS: DateRangeKey[] = ['', '7d', '30d', 'month', 'custom'];
 
 interface Status { connected: boolean; email?: string | null }
@@ -43,7 +49,8 @@ function GooglePage() {
   const router = useRouter();
   const { access } = useAccess();
   const tabs = TABS.filter((t) => (!t.admin || !!access?.isAdmin) && (t.key !== 'ai' || canView(access, 'analytics')));
-  const asked = params.get('tab') ?? 'overview';
+  const raw = params.get('tab') ?? 'overview';
+  const asked = OLD[raw] ?? raw;
   const tab = (access && !tabs.some((t) => t.key === asked) ? 'overview' : asked) as typeof TABS[number]['key'];
   const [range, setRange] = useState<DateRangeValue>(() => {
     const d = params.get('d') ?? '30d';
@@ -92,16 +99,23 @@ function GooglePage() {
         <nav className="crm-tabs wh-tabs" role="tablist" aria-label="Google">
           {tabs.map((t) => {
             const Icon = t.icon;
-            return <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => go(t.key)}><Icon size={15} aria-hidden /> {t.label}</button>;
+            return (
+              <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => go(t.key)}>
+                <Icon size={15} aria-hidden style={t.source ? { color: SOURCE_COLOR[t.source] } : undefined} /> {t.label}
+              </button>
+            );
           })}
         </nav>
       </div>
       {meta.dates && <DateRangeBar value={range} onChange={setR} id="gg" keys={KEYS} />}
 
       {tab === 'overview' && <GoogleOverview range={range} onTab={(t) => go(t)} onSynced={loadStatus} toast={showToast} />}
-      {tab === 'search' && <GoogleSearch range={range} />}
+      {tab === 'search' && <SearchTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'website' && <WebsiteTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'listing' && <ListingTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'reviews' && <GoogleReviews canReply={canEdit(access, 'social')} onTab={(t) => go(t)} toast={showToast} />}
-      {tab === 'website' && <GoogleWebsite range={range} toast={showToast} />}
+      {tab === 'youtube' && <YoutubeTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'ads' && <AdsTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ai' && (
         <AnalystPanel scope="google"
           intro="The analyst reads the Google numbers NexMarket fetches (listing calls and directions, search terms, website visits, YouTube, Google Ads and reviews, totals only, no reviewer names) next to the leads Google brought and admissions by department, and turns them into actions for the marketing team. It writes a new briefing every week."
