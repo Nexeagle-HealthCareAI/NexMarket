@@ -4870,12 +4870,16 @@ strong.is-ok { color: var(--ok-ink); }
 .ls-blind-row { display: grid; grid-template-columns: 170px 1fr 120px; gap: 12px; align-items: center; font-size: 14px; }
 .ls-blind-bar { height: 10px; border-radius: 5px; background: var(--ok-soft); overflow: hidden; display: block; }
 .ls-blind-bar > span { display: block; height: 100%; background: var(--warn); border-radius: 5px; }
+.ls-blind-bar.is-heard { background: var(--grey-soft); }
+.ls-blind-bar.is-heard > span { background: var(--accent); }
 .ls-blind-row strong { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 @media (max-width: 640px) { .ls-blind-row { grid-template-columns: 110px 1fr 90px; } .ls-kinds, .ls-blind { padding-left: 14px; padding-right: 14px; } }
 .ld-touches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 12.5px; }
 .ld-touches-h { color: var(--text-2); font-weight: 600; margin-right: 2px; }
 .ld-touch { padding: 3px 9px; border-radius: 10px; background: var(--grey-soft); color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ld-touch.is-first { background: var(--accent-tint); color: var(--accent-ink); }
+.ld-ask { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--warn-soft); border: 1px solid var(--line); }
+.ld-ask > strong { font-size: 14px; color: var(--warn-ink); }
 
 /* Lead sources: Analytics and Content and tracked links as tabs */
 .ls-tabs { margin-bottom: 4px; }
@@ -5468,3 +5472,24 @@ button.gs-kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .py-pays { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .py-pays li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 90px; gap: 10px; align-items: baseline; font-size: 14px; border-top: 1px solid var(--line); padding: 8px 0; }
 .py-pays strong { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* All contacts: every phone number from every list, once */
+.ab-filters { display: flex; flex-direction: column; gap: 12px; }
+.ab-search { position: relative; display: block; }
+.ab-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.ab-search > .crm-input { width: 100%; padding-left: 36px; }
+.ab-selects { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.ab-selects .crm-field { min-width: 170px; flex: 1 1 170px; }
+.ab-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.ab-count { margin: 0; }
+.ab-table { min-width: 860px; }
+.ab-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ab-stop { color: var(--bad); }
+.ab-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.ab-group { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--grey-soft); color: var(--text); }
+.ab-group.is-partners { background: var(--accent-soft); color: var(--accent-ink); }
+.ab-group.is-camp { background: var(--ok-soft); color: var(--ok-ink); }
+.ab-group.is-enquiries { background: var(--warn-soft); color: var(--warn-ink); }
+.ab-acts { display: inline-flex; gap: 10px; align-items: center; white-space: nowrap; }
+.ab-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
+a.crm-btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }

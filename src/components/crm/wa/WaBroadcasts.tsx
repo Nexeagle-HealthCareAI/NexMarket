@@ -91,6 +91,18 @@ export function WaBroadcasts() {
   const [arrivedOnly, setArrivedOnly] = useState(false);
   const [noConsent, setNoConsent] = useState(false);
   const [audience, setAudience] = useState<AudienceInfo | null>(null);
+  // Opened from All contacts with "Broadcast to these": start from the same lists and places.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const list = (k: string) => (q.get(k) ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const g = list('groups'), ds = list('districts'), bs = list('blocks');
+    if (!g.length && !ds.length && !bs.length) return;
+    const t = setTimeout(() => {
+      if (g.length) setGroups(g);
+      if (ds.length || bs.length) setPlaces({ districts: ds, blocks: bs, panchayats: [] });
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   // What
   const [kind, setKind] = useState('wishes');

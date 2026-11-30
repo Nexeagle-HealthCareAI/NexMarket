@@ -5062,6 +5062,24 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<string>("Phone")
                         .HasColumnType("text");
 
+                    b.Property<string>("RefAdId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RefAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RefCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RefPostId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RefSource")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RefTitle")
+                        .HasColumnType("text");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");

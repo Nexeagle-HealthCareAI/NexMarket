@@ -287,6 +287,11 @@ namespace SeemanchalOutreach.Api.Controllers
             var status = await _db.Leads.AsNoTracking().Where(l => ids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Status, ct);
             var topicIds = links.Where(l => l.TopicId != null).Select(l => l.TopicId!.Value).Distinct().ToList();
             var topics = await _db.KwTopics.AsNoTracking().Where(t => topicIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+            // How each reel or post did on Instagram / Facebook (fetched every morning), for the links tied to a post.
+            var mediaIds = links.Where(l => l.MediaId != null).Select(l => l.MediaId!).Distinct().ToList();
+            var posts = (await _db.SocialPosts.AsNoTracking().Where(p => p.ExternalId != null && mediaIds.Contains(p.ExternalId))
+                .Select(p => new { p.ExternalId, p.Channel, p.Views, p.Reach, p.Saves, p.Shares, p.Likes, p.Comments, p.Permalink, p.ThumbnailUrl, p.MetricsAt }).ToListAsync(ct))
+                .GroupBy(p => p.ExternalId!).ToDictionary(g => g.Key, g => g.First());
             int came(IEnumerable<Guid> xs) => xs.Count(i => Came.Contains(status.GetValueOrDefault(i) ?? ""));
             int adm(IEnumerable<Guid> xs) => xs.Count(i => status.GetValueOrDefault(i) == "admitted");
 
@@ -301,6 +306,13 @@ namespace SeemanchalOutreach.Api.Controllers
                     leads = any.Count, firstTouch = first.Count, came = c, admitted = adm(any), cost = l.Cost,
                     perLead = l.Cost is > 0 && any.Count > 0 ? (int?)Math.Round((double)l.Cost.Value / any.Count) : null,
                     perPatient = l.Cost is > 0 && c > 0 ? (int?)Math.Round((double)l.Cost.Value / c) : null,
+                    post = l.MediaId != null && posts.TryGetValue(l.MediaId, out var p) ? new
+                    {
+                        channel = p.Channel, views = p.Views, reach = p.Reach, saves = p.Saves, shares = p.Shares, likes = p.Likes, comments = p.Comments,
+                        permalink = p.Permalink, thumb = p.ThumbnailUrl, at = p.MetricsAt,
+                        perThousand = (p.Views ?? p.Reach) is > 0 ? (double?)Math.Round(1000.0 * any.Count / (p.Views ?? p.Reach)!.Value, 1) : null,
+                    } : null,
+                    tied = l.MediaId != null,
                 };
             }).Where(r => r.leads > 0 || r.isActive).ToList<object>();
 
@@ -317,7 +329,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     id = b.Id, code = (string?)null, name = b.Title, kind = "broadcast", channel = "whatsapp", topic = (string?)null,
                     publishedOn = (DateOnly?)DateOnly.FromDateTime(b.CreatedAt), isActive = true, broadcast = true,
                     leads = any.Count, firstTouch = mine.Where(t => t.IsFirst).Select(t => t.LeadId).Distinct().Count(), came = came(any), admitted = adm(any),
-                    cost = (int?)null, perLead = (int?)null, perPatient = (int?)null,
+                    cost = (int?)null, perLead = (int?)null, perPatient = (int?)null, post = (object?)null, tied = false,
                 });
             }
 
@@ -338,9 +350,25 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 way = g.Key, leads = g.Count(), unknown = g.Count(l => !Known(l.Source, l.Id, l.PartnerClientId)),
             }).OrderByDescending(x => x.leads).ToList();
+            // What callers and walk-ins told the desk when asked "How did you hear about us?".
+            var asked = await _db.LeadTouches.AsNoTracking().Where(t => t.Kind == "asked" && t.At >= since).Select(t => new { t.LeadId, t.Ref, t.At }).ToListAsync(ct);
+            var lastAnswer = asked.GroupBy(a => a.LeadId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.At).First().Ref ?? "other");
+            var askedIds = lastAnswer.Keys.ToList();
+            var askedStatus = await _db.Leads.AsNoTracking().Where(l => askedIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Status, ct);
+            var deskLeads = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= since && (l.Source == "desk" || l.Source == "walk_in" || l.Source == "missed_call")).Select(l => l.Id).ToListAsync(ct);
+            var heard = new
+            {
+                asked = lastAnswer.Count,
+                notAsked = deskLeads.Count(id => !lastAnswer.ContainsKey(id)),
+                answers = lastAnswer.GroupBy(kv => kv.Value).Select(g => new
+                {
+                    key = g.Key, label = Attribution.HeardLabel(g.Key) ?? g.Key, leads = g.Count(),
+                    came = g.Count(kv => Came.Contains(askedStatus.GetValueOrDefault(kv.Key) ?? "")),
+                }).OrderByDescending(x => x.leads).ToList(),
+            };
             return Ok(new
             {
-                days, rows,
+                days, rows, heard,
                 blind = new { leads = leads.Count, unknown = blind.Sum(b => b.unknown), byWay = blind },
             });
         }

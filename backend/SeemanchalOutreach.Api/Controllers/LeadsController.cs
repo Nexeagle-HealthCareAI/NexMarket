@@ -24,6 +24,18 @@ namespace SeemanchalOutreach.Api.Controllers
         public string? Department { get; set; }
         public string? Note { get; set; }
         public bool AssignToMe { get; set; } = true;
+        /// <summary>The answer to "How did you hear about us?" (a key of Attribution.Heard).</summary>
+        public string? Heard { get; set; }
+        /// <summary>A code they remember, off a poster or a reel.</summary>
+        public string? HeardCode { get; set; }
+        public string? HeardDetail { get; set; }
+    }
+
+    public class LeadHeardDto
+    {
+        public string Heard { get; set; } = string.Empty;
+        public string? Code { get; set; }
+        public string? Detail { get; set; }
     }
 
     public class UpdateLeadDto
@@ -197,7 +209,10 @@ namespace SeemanchalOutreach.Api.Controllers
                 code = t.LinkId != null && touchLinks.TryGetValue(t.LinkId.Value, out var c3) ? c3.Code : null,
                 broadcast = t.BroadcastId != null ? touchBcs.GetValueOrDefault(t.BroadcastId.Value) : null,
                 @ref = t.Ref,
+                detail = t.Detail,
+                heard = t.Kind == "asked" ? Attribution.HeardLabel(t.Ref) : null,
             });
+            var asked = touchRows.Any(t => t.Kind == "asked");
 
             return Ok(new
             {
@@ -206,6 +221,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 referral,
                 timeline,
                 touches,
+                askHeard = !asked && Attribution.ShouldAsk(l),
+                heardOptions = Attribution.Heard.Select(h => new { key = h.Key, label = h.Label }),
                 windowOpen = LeadInbox.WindowOpen(l),
                 windowClosesAt = l.LastInboundAt?.AddHours(24),
                 whatsappConfigured = _wa.IsConfigured,
@@ -266,6 +283,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 existing.PartnerClientId ??= partnerId;
                 existing.Department ??= string.IsNullOrWhiteSpace(dto.Department) ? null : dto.Department.Trim();
                 existing.LastActivityAt = now;
+                if (Attribution.HeardLabel(dto.Heard) != null) await Attribution.AskedAsync(_db, existing, dto.Heard!, dto.HeardCode, dto.HeardDetail, ct);
                 await _db.SaveChangesAsync(ct);
                 return Ok(new { id = existing.Id, existed = true });
             }
@@ -289,6 +307,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 LeadId = lead.Id, Kind = "created", By = me, CreatedAt = now,
                 Text = $"Added ({LeadInbox.SourceLabel(source)})" + (lead.Note != null ? $": {lead.Note}" : ""),
             });
+            if (Attribution.HeardLabel(dto.Heard) != null) await Attribution.AskedAsync(_db, lead, dto.Heard!, dto.HeardCode, dto.HeardDetail, ct);
             await _db.SaveChangesAsync(ct);
             if (lead.OwnerId == null)
             {
@@ -428,6 +447,21 @@ namespace SeemanchalOutreach.Api.Controllers
                     Body = "A patient from your partner's QR code / WhatsApp.", Link = $"referral:{refId}", RefId = refId,
                 });
             }
+        }
+
+        /// <summary>The desk asked "How did you hear about us?" and wrote down the answer.</summary>
+        [HttpPost("{id:guid}/heard")]
+        public async Task<IActionResult> Heard(Guid id, [FromBody] LeadHeardDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var label = Attribution.HeardLabel(dto.Heard);
+            if (label == null) return BadRequest(new { message = "Pick what they said." });
+            var touch = await Attribution.AskedAsync(_db, l, dto.Heard, dto.Code, dto.Detail, ct);
+            var text = $"Heard of us from: {label}" + (string.IsNullOrWhiteSpace(dto.Detail) ? "" : $" ({dto.Detail.Trim()})");
+            _db.LeadActivities.Add(new LeadActivity { LeadId = id, Kind = "note", Text = text.Length > 2000 ? text[..2000] : text, By = User.AgentIdOf() });
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { ok = true, saved = touch != null, linked = touch?.LinkId != null });
         }
 
         [HttpPost("{id:guid}/notes")]

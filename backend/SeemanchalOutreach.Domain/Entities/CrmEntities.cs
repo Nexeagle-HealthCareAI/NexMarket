@@ -1281,6 +1281,13 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime LastMessageAt { get; set; } = DateTime.UtcNow;
         public DateTime? LastInboundAt { get; set; }               // replies are allowed for 24 hours after this
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        // ── What opened the chat, as Meta told us (an ad, an ig.me / m.me link with ?ref=, a post) — the latest one ──
+        public string? RefSource { get; set; }                     // ADS | SHORTLINK | CUSTOMER_CHAT_PLUGIN | POST | …
+        public string? RefCode { get; set; }                       // the ?ref= value (a tracked link's code)
+        public string? RefAdId { get; set; }
+        public string? RefPostId { get; set; }
+        public string? RefTitle { get; set; }                      // the ad's headline, when Meta sends it
+        public DateTime? RefAt { get; set; }
     }
 
     /// <summary>One message in a <see cref="SocialConversation"/>.</summary>

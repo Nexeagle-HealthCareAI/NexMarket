@@ -55,7 +55,8 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>The groups asked for; an older broadcast (from before groups) meant partners.</summary>
         public static List<string> GroupsOf(BroadcastAudience a) => a.Groups.Count == 0 ? new() { "partners" } : a.Groups.Where(g => Groups.Any(x => x.Code == g)).Distinct().ToList();
 
-        private static async Task<List<BroadcastRow>> RowsAsync(IMarketingDbContext db, BroadcastAudience a, CancellationToken ct)
+        /// <summary>Everyone in the asked-for groups. <paramref name="keepStopped"/> keeps the numbers of people who said STOP (for the contact book, which shows them marked).</summary>
+        public static async Task<List<BroadcastRow>> RowsAsync(IMarketingDbContext db, BroadcastAudience a, CancellationToken ct, bool keepStopped = false)
         {
             var groups = GroupsOf(a);
             var places = await db.Panchayats.AsNoTracking().Select(p => new { p.PanchayatId, p.Block, p.District }).ToListAsync(ct);
@@ -71,7 +72,7 @@ namespace SeemanchalOutreach.Api.Services
                 foreach (var c in await q.Select(c => new { c.ClientId, c.Name, c.Phone, c.PanchayatId, c.Role, c.WhatsappOptOut }).ToListAsync(ct))
                 {
                     var (b, d) = at(c.PanchayatId);
-                    rows.Add(new BroadcastRow("p:" + c.ClientId, c.Name, c.WhatsappOptOut ? null : c.Phone, "partners", c.PanchayatId, b, d, c.Role));
+                    rows.Add(new BroadcastRow("p:" + c.ClientId, c.Name, c.WhatsappOptOut && !keepStopped ? null : c.Phone, "partners", c.PanchayatId, b, d, c.Role));
                 }
             }
             if (groups.Contains("camp"))
@@ -105,15 +106,15 @@ namespace SeemanchalOutreach.Api.Services
             }
             if (groups.Contains("enquiries"))
             {
-                foreach (var l in await db.Leads.AsNoTracking().Where(l => !l.OptOut).Select(l => new { l.Id, l.Name, l.Phone }).ToListAsync(ct))
+                foreach (var l in await db.Leads.AsNoTracking().Where(l => keepStopped || !l.OptOut).Select(l => new { l.Id, l.Name, l.Phone }).ToListAsync(ct))
                     rows.Add(new BroadcastRow("l:" + l.Id, l.Name, l.Phone, "enquiries", null, null, null));
-                foreach (var w in await db.WaConversations.AsNoTracking().Where(w => !w.OptOut && w.LastInboundAt != null).Select(w => new { w.Phone, w.Name }).ToListAsync(ct))
+                foreach (var w in await db.WaConversations.AsNoTracking().Where(w => (keepStopped || !w.OptOut) && w.LastInboundAt != null).Select(w => new { w.Phone, w.Name }).ToListAsync(ct))
                     rows.Add(new BroadcastRow("w:" + w.Phone, w.Name.StartsWith("+") ? "" : w.Name, w.Phone, "enquiries", null, null, null));
             }
             return rows;
         }
 
-        private static async Task<HashSet<string>> StoppedAsync(IMarketingDbContext db, CancellationToken ct)
+        public static async Task<HashSet<string>> StoppedAsync(IMarketingDbContext db, CancellationToken ct)
         {
             var set = new HashSet<string>();
             foreach (var p in await db.WaConversations.AsNoTracking().Where(w => w.OptOut).Select(w => w.Phone).ToListAsync(ct)) if (LeadInbox.NormalizePhone(p) is string n) set.Add(n);

@@ -406,9 +406,75 @@ namespace SeemanchalOutreach.Api.Services
 
         // ─── Messenger & Instagram ───
 
+        /// <summary>
+        /// What opened the chat, when Meta says: an ad (Click-to-Messenger / Instagram ad), an ig.me or m.me link carrying
+        /// ?ref= (a tracked link's code), or a post. Meta puts it on the event, on the message, or on a Get Started postback.
+        /// </summary>
+        public static JsonElement? ReferralOf(JsonElement ev)
+        {
+            if (ev.TryGetProperty("referral", out var r) && r.ValueKind == JsonValueKind.Object) return r;
+            if (ev.TryGetProperty("message", out var m) && m.TryGetProperty("referral", out var r2) && r2.ValueKind == JsonValueKind.Object) return r2;
+            if (ev.TryGetProperty("postback", out var p) && p.TryGetProperty("referral", out var r3) && r3.ValueKind == JsonValueKind.Object) return r3;
+            return null;
+        }
+
+        /// <summary>Puts a referral on the conversation (the latest one wins). False when it says nothing useful.</summary>
+        public static bool ApplyReferral(SocialConversation conv, JsonElement r, DateTime at)
+        {
+            static string? Cut(string? v, int n) => string.IsNullOrWhiteSpace(v) ? null : (v = v.Trim()).Length > n ? v[..n] : v;
+            var code = Cut(Str(r, "ref"), 200);
+            var ad = Cut(Str(r, "ad_id"), 60);
+            string? title = null, post = null;
+            if (r.TryGetProperty("ads_context_data", out var ctx) && ctx.ValueKind == JsonValueKind.Object)
+            {
+                title = Cut(Str(ctx, "ad_title"), 300);
+                post = Cut(Str(ctx, "post_id"), 80);
+            }
+            post ??= Cut(Str(r, "post_id"), 80);
+            var source = Cut(Str(r, "source"), 40);
+            if (code == null && ad == null && post == null && source == null) return false;
+            conv.RefSource = source; conv.RefCode = code; conv.RefAdId = ad; conv.RefPostId = post; conv.RefTitle = title; conv.RefAt = at;
+            return true;
+        }
+
+        /// <summary>Credits the lead with what opened the chat: the tracked link (by its ref code or its ad id), else the ad itself.</summary>
+        private async Task CreditReferralAsync(SocialConversation conv, Lead lead, CancellationToken ct)
+        {
+            if (conv.RefAt == null || conv.RefAt < DateTime.UtcNow.AddDays(-30)) return;
+            var link = await Attribution.ByCodeAsync(_db, conv.RefCode, ct) ?? await Attribution.ByAdAsync(_db, conv.RefAdId, ct);
+            var kind = conv.RefAdId != null ? "ad" : link != null ? "code" : conv.RefPostId != null ? "post" : "ref";
+            var channel = conv.Channel == "instagram" ? "instagram" : "facebook";
+            await Attribution.TouchAsync(_db, lead.Id, channel, kind, ct, link: link, adId: conv.RefAdId, @ref: conv.RefCode ?? conv.RefPostId ?? conv.RefSource,
+                detail: conv.RefTitle, at: conv.RefAt);
+        }
+
+        private async Task<SocialConversation> ConversationAsync(MetaConfig cfg, string channel, string person, DateTime at, CancellationToken ct)
+        {
+            var conv = await _db.SocialConversations.FirstOrDefaultAsync(c => c.Channel == channel && c.ExternalId == person, ct);
+            if (conv != null) return conv;
+            conv = new SocialConversation { Channel = channel, ExternalId = person, PageId = cfg.PageId, CreatedAt = at, LastMessageAt = at };
+            await FillProfileAsync(cfg, conv, ct);
+            _db.SocialConversations.Add(conv);
+            return conv;
+        }
+
         private async Task ProcessMessagingAsync(string channel, JsonElement ev, CancellationToken ct)
         {
-            if (!ev.TryGetProperty("message", out var message)) return; // reads, reactions, postbacks: not stored
+            var referral = ReferralOf(ev);
+            if (!ev.TryGetProperty("message", out var message))
+            {
+                // An ad or a ref link opened a chat that already existed (no new message yet): remember it, credit the lead.
+                if (referral == null) return; // reads, reactions, plain postbacks: not stored
+                var cfg0 = Config;
+                var who = ev.TryGetProperty("sender", out var s0) ? Str(s0, "id") : null;
+                if (who == null || new[] { cfg0.PageId, cfg0.IgId }.Contains(who)) return;
+                var at0 = ev.TryGetProperty("timestamp", out var ts0) && ts0.TryGetInt64(out var ms0) ? DateTimeOffset.FromUnixTimeMilliseconds(ms0).UtcDateTime : DateTime.UtcNow;
+                var c0 = await ConversationAsync(cfg0, channel, who, at0, ct);
+                if (!ApplyReferral(c0, referral.Value, at0)) return;
+                if (c0.LeadId != null && await _db.Leads.FirstOrDefaultAsync(l => l.Id == c0.LeadId, ct) is { } l0) await CreditReferralAsync(c0, l0, ct);
+                await _db.SaveChangesAsync(ct);
+                return;
+            }
             var cfg = Config;
             var sender = ev.TryGetProperty("sender", out var s) ? Str(s, "id") : null;
             var recipient = ev.TryGetProperty("recipient", out var rc) ? Str(rc, "id") : null;
@@ -430,14 +496,9 @@ namespace SeemanchalOutreach.Api.Services
             if (message.TryGetProperty("reply_to", out var rt) && rt.TryGetProperty("story", out _)) type = "story_reply";
             var at = ev.TryGetProperty("timestamp", out var ts) && ts.TryGetInt64(out var ms) ? DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime : DateTime.UtcNow;
 
-            var conv = await _db.SocialConversations.FirstOrDefaultAsync(c => c.Channel == channel && c.ExternalId == person, ct);
-            var isNewConv = conv == null;
-            if (conv == null)
-            {
-                conv = new SocialConversation { Channel = channel, ExternalId = person, PageId = cfg.PageId, CreatedAt = at, LastMessageAt = at };
-                await FillProfileAsync(cfg, conv, ct);
-                _db.SocialConversations.Add(conv);
-            }
+            var isNewConv = !await _db.SocialConversations.AnyAsync(c => c.Channel == channel && c.ExternalId == person, ct);
+            var conv = await ConversationAsync(cfg, channel, person, at, ct);
+            var referred = !echo && referral != null && ApplyReferral(conv, referral.Value, at);
             var msg = new SocialMessage
             {
                 ConversationId = conv.Id, Direction = echo ? "out" : "in", Type = type, Text = text, ExternalId = mid,
@@ -460,6 +521,7 @@ namespace SeemanchalOutreach.Api.Services
             {
                 (lead, newLead) = await LinkLeadAsync(conv, phone, null, null, ct);
             }
+            if (lead != null && referred && !newLead) await CreditReferralAsync(conv, lead, ct);
             if (lead != null)
             {
                 lead.LastActivityAt = at;
@@ -517,6 +579,8 @@ namespace SeemanchalOutreach.Api.Services
             }
             conv.LeadId = lead.Id;
             conv.AssignedTo ??= lead.OwnerId;
+            if (isNew && conv.RefCode != null && lead.SourceRef == null) lead.SourceRef = conv.RefCode;
+            await CreditReferralAsync(conv, lead, ct);
             return (lead, isNew);
         }
 

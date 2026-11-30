@@ -41,7 +41,9 @@ interface Detail {
   partner?: { clientId: string; name: string; role: string; phone?: string | null; referralCode?: string | null } | null;
   referral?: { clientId: string; status: string } | null;
   timeline: TimelineItem[];
-  touches?: { at: string; channel: string; kind: string; first: boolean; content?: string | null; contentKind?: string | null; code?: string | null; broadcast?: string | null; ref?: string | null }[];
+  touches?: { at: string; channel: string; kind: string; first: boolean; content?: string | null; contentKind?: string | null; code?: string | null; broadcast?: string | null; ref?: string | null; detail?: string | null; heard?: string | null }[];
+  /** They phoned or walked in and nobody has written down where they heard of us. */
+  askHeard?: boolean;
   windowOpen: boolean; windowClosesAt?: string | null; whatsappConfigured: boolean; templateReady: boolean;
 }
 interface Person { agentId: string; name: string; role: string; photoUrl?: string | null; open: number }
@@ -438,6 +440,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
             {l.firstResponseAt ? <strong>{mins((new Date(l.firstResponseAt).getTime() - new Date(l.createdAt).getTime()) / 60000)}</strong> : <span className="ld-wait is-late">Not yet</span>}
           </div>
         </div>
+        {d.askHeard && editable && <AskHeard id={id} onSaved={(m) => { toast(m); void load(); }} />}
         {d.touches && d.touches.length > 0 && (
           <div className="ld-touches" aria-label="Where they came from">
             <span className="ld-touches-h">Came from</span>
@@ -590,6 +593,7 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
     return () => { live = false; };
   }, [source, adNames]);
   const [note, setNote] = useState('');
+  const [heard, setHeard] = useState<Heard>({ key: '', code: '', detail: '' });
   const [mine, setMine] = useState(true);
   const [partner, setPartner] = useState<PartnerHit | null>(null);
   const [pq, setPq] = useState('');
@@ -614,6 +618,7 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
       const r = await crm.post<{ id: string; existed: boolean }>('/api/v1/leads', {
         name: name.trim(), phone: digits, source, sourceRef: sourceRef.trim() || null, department: dept.trim() || null,
         note: note.trim() || null, partnerClientId: partner?.clientId ?? null, assignToMe: mine,
+        heard: ASK_SOURCES.has(source) && heard.key ? heard.key : null, heardCode: heard.code.trim() || null, heardDetail: heard.detail.trim() || null,
       });
       onAdded(r.id, r.existed);
     } catch (e) { setError(friendlyError(e)); setBusy(false); }
@@ -639,6 +644,11 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
           ))}
         </div>
       </div>
+      {ASK_SOURCES.has(source) && (
+        <div className="crm-field">How did they hear about us? <span className="crm-sub">Ask them: it tells us which posters, reels and people bring patients.</span>
+          <HeardPicker value={heard} onChange={setHeard} />
+        </div>
+      )}
       {(source === 'camp' || source === 'ad' || source === 'web' || source === 'google_ads') && (
         <label className="crm-field">{source === 'camp' ? 'Which camp?' : source === 'ad' || source === 'google_ads' ? 'Which ad?' : 'Which page or campaign?'}
           <input className="crm-input" value={sourceRef} onChange={(e) => setSourceRef(e.target.value)} maxLength={80} placeholder={source === 'camp' ? 'e.g. Kasba, 12 Nov' : source === 'google_ads' ? 'Pick the campaign' : ''}
@@ -712,9 +722,70 @@ function CampQr({ onClose }: { onClose: () => void }) {
   );
 }
 
-const TOUCH_KIND: Record<string, string> = { code: 'Code', ad: 'Ad', broadcast: 'Broadcast reply', story: 'Story', comment: 'Comment', page: 'Website page', partner: 'Partner', camp: 'Camp', desk: 'Told the desk', topic: 'Topic' };
+/** "How did you hear about us?": the same keys as Attribution.Heard on the server. */
+const HEARD: { key: string; label: string }[] = [
+  { key: 'friend', label: 'Friend or family' }, { key: 'patient', label: 'An old patient' }, { key: 'doctor', label: 'A doctor' }, { key: 'partner', label: 'Partner or ASHA' },
+  { key: 'camp', label: 'Health camp' }, { key: 'facebook', label: 'Facebook' }, { key: 'instagram', label: 'Instagram' }, { key: 'youtube', label: 'YouTube' },
+  { key: 'whatsapp', label: 'WhatsApp' }, { key: 'google', label: 'Google search' }, { key: 'hoarding', label: 'Hoarding' }, { key: 'poster', label: 'Poster or pamphlet' },
+  { key: 'newspaper', label: 'Newspaper or radio' }, { key: 'other', label: 'Something else' },
+];
+/** Answers that can carry a code: what's printed on a hoarding or poster, or said at the end of a reel. */
+const HEARD_CODE = new Set(['hoarding', 'poster', 'facebook', 'instagram', 'youtube', 'newspaper']);
+const ASK_SOURCES = new Set(['desk', 'walk_in', 'missed_call']);
+interface Heard { key: string; code: string; detail: string }
+
+function HeardPicker({ value, onChange }: { value: Heard; onChange: (h: Heard) => void }) {
+  return (
+    <>
+      <div className="crm-chips" role="group" aria-label="How did they hear about us?">
+        {HEARD.map((h) => (
+          <button key={h.key} type="button" className="crm-chip" aria-pressed={value.key === h.key} onClick={() => onChange({ ...value, key: value.key === h.key ? '' : h.key })}>{h.label}</button>
+        ))}
+      </div>
+      {value.key && (
+        <div className="ld-form" style={{ marginTop: 8 }}>
+          {HEARD_CODE.has(value.key) && (
+            <label className="crm-field">Code they saw (optional)
+              <input className="crm-input" value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value.toUpperCase() })} maxLength={16} placeholder="e.g. HRD-KASBA" autoComplete="off" />
+            </label>
+          )}
+          <label className="crm-field">{value.key === 'friend' || value.key === 'patient' || value.key === 'doctor' ? 'Who? (optional)' : 'Where? (optional)'}
+            <input className="crm-input" value={value.detail} onChange={(e) => onChange({ ...value, detail: e.target.value })} maxLength={120}
+              placeholder={value.key === 'hoarding' || value.key === 'poster' ? 'e.g. Kasba bus stand' : value.key === 'doctor' ? 'e.g. Dr. Alam, Araria' : ''} />
+          </label>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** In a phoned-in or walk-in lead: one tap to record where they heard of the hospital. */
+function AskHeard({ id, onSaved }: { id: string; onSaved: (m: string) => void }) {
+  const [h, setH] = useState<Heard>({ key: '', code: '', detail: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await crm.post<{ linked: boolean }>(`/api/v1/leads/${id}/heard`, { heard: h.key, code: h.code.trim() || null, detail: h.detail.trim() || null });
+      onSaved(r.linked ? 'Saved, and matched to the code they saw' : 'Saved');
+    } catch (e) { setError(friendlyError(e)); setBusy(false); }
+  };
+  return (
+    <div className="ld-ask" role="group" aria-labelledby={`ld-ask-${id}`}>
+      <strong id={`ld-ask-${id}`}>Ask them: how did you hear about us?</strong>
+      <HeardPicker value={h} onChange={setH} />
+      {h.key && <button type="button" className="crm-btn is-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save answer'}</button>}
+      {error && <div className="crm-error" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+const TOUCH_KIND: Record<string, string> = { asked: 'Told the desk', post: 'Post', ref: 'Link', code: 'Code', ad: 'Ad', broadcast: 'Broadcast reply', story: 'Story', comment: 'Comment', page: 'Website page', partner: 'Partner', camp: 'Camp', desk: 'Told the desk', topic: 'Topic' };
 const TOUCH_CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', web: 'Website', form: 'Form', call: 'Call', walk_in: 'Walk-in', camp: 'Camp', partner: 'Partner' };
-function touchLabel(t: { channel: string; kind: string; content?: string | null; code?: string | null; broadcast?: string | null; ref?: string | null }) {
-  const what = t.content ? `${t.content}${t.code ? ` (${t.code})` : ''}` : t.broadcast ?? t.ref ?? '';
+function touchLabel(t: { channel: string; kind: string; content?: string | null; code?: string | null; broadcast?: string | null; ref?: string | null; detail?: string | null; heard?: string | null }) {
+  const what = t.kind === 'asked'
+    ? [t.heard ?? t.ref, t.content ? `${t.content}${t.code ? ` (${t.code})` : ''}` : null, t.detail].filter(Boolean).join(' · ')
+    : t.content ? `${t.content}${t.code ? ` (${t.code})` : ''}` : t.broadcast ?? t.detail ?? t.ref ?? '';
   return `${TOUCH_CHANNEL[t.channel] ?? t.channel} · ${TOUCH_KIND[t.kind] ?? t.kind}${what ? `: ${what}` : ''}`;
 }

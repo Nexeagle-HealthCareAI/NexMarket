@@ -18,6 +18,33 @@ namespace SeemanchalOutreach.Api.Services
         public static readonly string[] Kinds = { "place", "reel", "post", "story", "ad", "template", "page", "poster", "video" };
         public static readonly string[] Channels = { "whatsapp", "instagram", "facebook", "web", "form", "call", "walk_in", "camp", "partner" };
 
+        /// <summary>
+        /// What the desk asks a caller or walk-in: "How did you hear about us?". Saved as a touch of kind "asked" with the
+        /// answer's key in Ref, so people who never clicked anything still count toward the poster, the hoarding or the friend.
+        /// </summary>
+        public static readonly (string Key, string Label)[] Heard =
+        {
+            ("friend", "Friend or family"), ("patient", "An old patient"), ("doctor", "A doctor"), ("partner", "Partner or ASHA"),
+            ("camp", "Health camp"), ("facebook", "Facebook"), ("instagram", "Instagram"), ("youtube", "YouTube"), ("whatsapp", "WhatsApp"),
+            ("google", "Google search"), ("hoarding", "Hoarding"), ("poster", "Poster or pamphlet"), ("newspaper", "Newspaper or radio"), ("other", "Something else"),
+        };
+
+        public static string? HeardLabel(string? key) => Heard.FirstOrDefault(h => h.Key == key).Label;
+
+        /// <summary>The touch for an answer to "How did you hear?". A code they remember (off a poster, say) ties it to that content.</summary>
+        public static async Task<LeadTouch?> AskedAsync(IMarketingDbContext db, Lead lead, string heard, string? code, string? detail, CancellationToken ct)
+        {
+            var dayAgo = DateTime.UtcNow.AddDays(-1);
+            if (db.LeadTouches.Local.Any(t => t.LeadId == lead.Id && t.Kind == "asked" && t.Ref == heard && t.At >= dayAgo)
+                || await db.LeadTouches.AnyAsync(t => t.LeadId == lead.Id && t.Kind == "asked" && t.Ref == heard && t.At >= dayAgo, ct)) return null;
+            var link = await ByCodeAsync(db, code, ct);
+            var channel = lead.Source is "walk_in" ? "walk_in" : "call";
+            return await TouchAsync(db, lead.Id, channel, "asked", ct, link: link, @ref: heard, detail: string.IsNullOrWhiteSpace(detail) ? null : detail.Trim());
+        }
+
+        /// <summary>Leads the desk should still ask: they phoned or walked in and nobody has recorded where they heard of us.</summary>
+        public static bool ShouldAsk(Lead lead) => lead.Source is "desk" or "walk_in" or "missed_call";
+
         /// <summary>Code prefix for a kind of content: reel RL, post PS, story ST, ad AD, template TP, page WB, poster PST, video VD.</summary>
         public static string? Prefix(string kind) => kind switch
         {

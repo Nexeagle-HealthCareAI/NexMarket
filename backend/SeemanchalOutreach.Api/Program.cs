@@ -57,6 +57,7 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleConversions>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordPlannerService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.GoogleSyncScheduler>();
+builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SocialPostsScheduler>();
 // Reminders for leads nobody has contacted, and lead stages reported back to Meta.
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.LeadSignals>();
 builder.Services.Configure<SeemanchalOutreach.Api.Services.LeaveSettings>(builder.Configuration.GetSection("Leave"));

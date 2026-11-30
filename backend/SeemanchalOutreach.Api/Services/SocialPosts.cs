@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SeemanchalOutreach.Application.Interfaces;
 using SeemanchalOutreach.Domain.Entities;
@@ -144,9 +146,36 @@ namespace SeemanchalOutreach.Api.Services
             }
 
             await _db.SaveChangesAsync(ct);
+            await LinkContentAsync(ct);
             await _settings.SetAsync(new Dictionary<string, string?> { [SyncedAtKey] = DateTime.UtcNow.ToString("o") }, Array.Empty<string>(), "meta", ct);
             if (problems.Count > 0) _log.LogWarning("Social post sync: {Problems}", string.Join("; ", problems));
             return new SyncResult(added, updated - Math.Min(updated, added), problems);
+        }
+
+        /// <summary>
+        /// Ties each tracked reel, post or video to the Instagram or Facebook post it went out as, so its views, reach and
+        /// saves sit beside the leads it brought: a post whose caption carries the link's code (RL-STONE-03) is that link's post.
+        /// Links already tied by hand are left alone. Returns how many were tied.
+        /// </summary>
+        public async Task<int> LinkContentAsync(CancellationToken ct)
+        {
+            var open = await _db.TrackedLinks.Where(l => l.MediaId == null && (l.Kind == "reel" || l.Kind == "post" || l.Kind == "story" || l.Kind == "video")).ToListAsync(ct);
+            if (open.Count == 0) return 0;
+            var taken = (await _db.TrackedLinks.AsNoTracking().Where(l => l.MediaId != null).Select(l => l.MediaId!).ToListAsync(ct)).ToHashSet();
+            var posts = await _db.SocialPosts.AsNoTracking().Where(p => p.ExternalId != null && p.Text != null && p.Status == "active")
+                .OrderByDescending(p => p.PostedAt).Select(p => new { p.ExternalId, p.Text, p.Channel }).Take(2000).ToListAsync(ct);
+            var n = 0;
+            foreach (var l in open)
+            {
+                var rx = new System.Text.RegularExpressions.Regex($@"(?<![A-Z0-9-]){System.Text.RegularExpressions.Regex.Escape(l.Code)}(?![A-Z0-9])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                // Prefer the channel the link was made for; Instagram first for reels.
+                var hit = posts.Where(p => !taken.Contains(p.ExternalId!) && rx.IsMatch(p.Text!))
+                    .OrderBy(p => p.Channel == l.Channel ? 0 : p.Channel == "instagram" ? 1 : 2).FirstOrDefault();
+                if (hit == null) continue;
+                l.MediaId = hit.ExternalId; taken.Add(hit.ExternalId!); n++;
+            }
+            if (n > 0) await _db.SaveChangesAsync(ct);
+            return n;
         }
 
         /// <summary>Asks for all metrics at once; if Meta refuses (one isn't available for this post), asks one by one.</summary>
@@ -206,6 +235,46 @@ namespace SeemanchalOutreach.Api.Services
             if (t.Contains("diwali") || t.Contains("eid") || t.Contains("chhath") || t.Contains("holi") || t.Contains("दीपावली") || t.Contains("ईद") || t.Contains("छठ") || t.Contains("होली")) return "Festival or greeting";
             if (t.Contains("ayushman") || t.Contains("package") || t.Contains("free ") || t.Contains("discount") || t.Contains("आयुष्मान")) return "Offer or package";
             return null;
+        }
+    }
+}
+
+namespace SeemanchalOutreach.Api.Services
+{
+    /// <summary>
+    /// Fetches the Page's and Instagram's posts with fresh views, reach and saves once a day (after 6am IST), so the
+    /// Content report shows how each reel did without anyone pressing Fetch.
+    /// </summary>
+    public class SocialPostsScheduler : BackgroundService
+    {
+        private readonly IServiceScopeFactory _scopes;
+        private readonly ILogger<SocialPostsScheduler> _log;
+        private readonly OrgDirectory _orgs;
+        public SocialPostsScheduler(IServiceScopeFactory scopes, ILogger<SocialPostsScheduler> log, OrgDirectory orgs) { _scopes = scopes; _log = log; _orgs = orgs; }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            try { await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken); } catch (OperationCanceledException) { return; }
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await _orgs.ForEachAsync(async _ =>
+                    {
+                        using var scope = _scopes.CreateScope();
+                        var sp = scope.ServiceProvider;
+                        var settings = sp.GetRequiredService<IAppSettings>();
+                        if (!MetaConfig.Load(settings).PageConnected) return;
+                        var last = DateTime.TryParse(settings.Get(SocialPostsService.SyncedAtKey), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : (DateTime?)null;
+                        var due = last == null || IstClock.StartOfDayUtc(last.Value) < IstClock.TodayStartUtc;
+                        if (due && IstClock.NowIst.Hour >= 6)
+                            await sp.GetRequiredService<SocialPostsService>().SyncAsync(stoppingToken);
+                    });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Daily social post fetch failed"); }
+                try { await Task.Delay(TimeSpan.FromMinutes(45), stoppingToken); }
+                catch (OperationCanceledException) { break; }
+            }
         }
     }
 }
