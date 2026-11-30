@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -84,7 +84,13 @@ namespace SeemanchalOutreach.Api.Controllers
             var c = Cfg;
             object? lastSync = null;
             if (c.SyncResult != null)
-                try { lastSync = JsonSerializer.Deserialize<JsonElement>(c.SyncResult); } catch (JsonException) { /* old value */ }
+                try
+                {
+                    // Saved with camelCase names; results saved before that used Source/Label/Ok/Rows/Error, which the page can't read.
+                    var rows = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(c.SyncResult) ?? new();
+                    lastSync = rows.Select(r => r.ToDictionary(kv => char.ToLowerInvariant(kv.Key[0]) + kv.Key[1..], kv => kv.Value)).ToList();
+                }
+                catch (JsonException) { /* old value */ }
             return Ok(new
             {
                 clientId = c.ClientId,

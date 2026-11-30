@@ -195,7 +195,7 @@ namespace SeemanchalOutreach.Api.Services
         private Task SaveResultAsync(Result r, string by, CancellationToken ct) => GoogleConfig.SaveAsync(_settings, new()
         {
             ["convSentAt"] = DateTime.UtcNow.ToString("o"),
-            ["convResult"] = JsonSerializer.Serialize(new { r.Ok, r.Sent, r.Failed, r.Error }),
+            ["convResult"] = JsonSerializer.Serialize(new { ok = r.Ok, sent = r.Sent, failed = r.Failed, error = r.Error }),
         }, by, ct);
 
         /// <summary>For Setup: how many are waiting, sent, and refused.</summary>

@@ -391,7 +391,7 @@ namespace SeemanchalOutreach.Api.Services
             await GoogleConfig.SaveAsync(_settings, new()
             {
                 ["syncedAt"] = at.ToString("o"),
-                ["syncResult"] = JsonSerializer.Serialize(results.Select(r => new { r.Source, r.Label, r.Ok, r.Rows, r.Error })),
+                ["syncResult"] = JsonSerializer.Serialize(results.Select(r => new { source = r.Source, label = r.Label, ok = r.Ok, rows = r.Rows, error = r.Error })),
             }, by, ct);
             return new SyncResult(at, to.AddDays(-9), to, results);
         }
