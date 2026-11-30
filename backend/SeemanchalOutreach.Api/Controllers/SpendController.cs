@@ -158,6 +158,41 @@ namespace SeemanchalOutreach.Api.Controllers
         }
 
         /// <summary>
+        /// What the spending brought: patients who came from leads that started in the dates (so all spending in the dates
+        /// divided by them is the cost of a patient), and, over the last 90 days, what a patient cost through each paid route
+        /// NexMarket can follow to its leads (Google Ads, Meta ads, posters and hoardings, health camps).
+        /// </summary>
+        [HttpGet("brought")]
+        public async Task<IActionResult> Brought([FromQuery] string? from, [FromQuery] string? to, [FromServices] KeywordPlannerService planner, CancellationToken ct)
+        {
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            var end = DateOnly.TryParse(to, out var t) ? t : today;
+            var start = DateOnly.TryParse(from, out var f) ? f : new DateOnly(end.Year, end.Month, 1);
+            if (start > end) (start, end) = (end, start);
+            var span = end.DayNumber - start.DayNumber + 1;
+            var prevStart = start.AddDays(-span); var prevEnd = start.AddDays(-1);
+            async Task<(decimal Spent, int Leads, int Came)> Of(DateOnly a, DateOnly b)
+            {
+                var spent = await _db.MarketingExpenses.AsNoTracking().Where(e => !e.Removed && e.Status == "approved" && e.SpentOn >= a && e.SpentOn <= b).SumAsync(e => e.Amount, ct);
+                var fromUtc = IstClock.StartOfIstDayUtc(a);
+                var toUtc = IstClock.StartOfIstDayUtc(b.AddDays(1));
+                var statuses = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= fromUtc && l.CreatedAt < toUtc).Select(l => l.Status).ToListAsync(ct);
+                return (spent, statuses.Count, statuses.Count(s => s is "arrived" or "admitted"));
+            }
+            var now = await Of(start, end);
+            var before = await Of(prevStart, prevEnd);
+            List<object> routes;
+            try { routes = await planner.CostPerPatientAsync(ct); } catch (Exception) { routes = new(); }
+            return Ok(new
+            {
+                spent = now.Spent, leads = now.Leads, came = now.Came,
+                perPatient = now.Came > 0 && now.Spent > 0 ? Math.Round(now.Spent / now.Came) : (decimal?)null,
+                prevPerPatient = before.Came > 0 && before.Spent > 0 ? Math.Round(before.Spent / before.Came) : (decimal?)null,
+                routes,
+            });
+        }
+
+        /// <summary>
         /// Everything the page shows for a range of days (31 days by default, a year at most): entries, waiting approvals,
         /// balances, and the analytics (constant and variable, by project, against the days before, and the things to note).
         /// </summary>
@@ -175,7 +210,9 @@ namespace SeemanchalOutreach.Api.Controllers
             var kinds = await KindsAsync(ct);
             var inRange = await _db.MarketingExpenses.AsNoTracking().Where(e => !e.Removed && e.SpentOn >= start && e.SpentOn <= end)
                 .OrderByDescending(e => e.SpentOn).ThenByDescending(e => e.CreatedAt).Take(5000).ToListAsync(ct);
-            var prevTotal = await _db.MarketingExpenses.AsNoTracking().Where(e => !e.Removed && e.Status == "approved" && e.SpentOn >= prevStart && e.SpentOn <= prevEnd).SumAsync(e => e.Amount, ct);
+            var prevByCat = (await _db.MarketingExpenses.AsNoTracking().Where(e => !e.Removed && e.Status == "approved" && e.SpentOn >= prevStart && e.SpentOn <= prevEnd)
+                .GroupBy(e => e.Category).Select(g => new { g.Key, Sum = g.Sum(e => e.Amount) }).ToListAsync(ct)).ToDictionary(x => x.Key, x => x.Sum);
+            var prevTotal = prevByCat.Values.Sum();
             // Waiting entries are shown whatever their day, so none is missed because of the dates picked.
             var waiting = await _db.MarketingExpenses.AsNoTracking().Where(e => !e.Removed && e.Status == "pending")
                 .OrderBy(e => e.CreatedAt).Take(500).ToListAsync(ct);
@@ -282,6 +319,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 fundsIn = fundsInRange.Sum(f => f.Amount),
                 funds = fundsInRange.OrderByDescending(f => f.On).Select(FundShape),
                 byCategory = byCat,
+                prevByCategory = prevByCat,
                 days = days.Select(d => new
                 {
                     date = d.Date.ToString("yyyy-MM-dd"), total = d.Total, byCategory = d.ByCategory,

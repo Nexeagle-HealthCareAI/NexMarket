@@ -192,7 +192,6 @@ export function FundForm({ data, projectId, onClose, onSaved }: { data: Data; pr
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const managers = data.staff.filter((s) => data.managers.includes(s.agentId));
   const save = async () => {
     const n = money(amount);
     if (n == null) { setErr('Write the amount received.'); return; }
@@ -223,11 +222,8 @@ export function FundForm({ data, projectId, onClose, onSaved }: { data: Data; pr
           </select>
         </label>
         <label className="crm-field">Who holds it now
-          <select className="crm-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={data.me.isManager && !data.me.canSetup}>
-            <option value="">The organisation&apos;s account</option>
-            {managers.map((s) => <option key={s.agentId} value={s.agentId}>{s.name} (money manager)</option>)}
-          </select>
-          <span className="crm-sub" style={{ fontWeight: 400 }}>When a money manager receives it, it counts in what they hold, and what they give the team comes out of it.</span>
+          <HolderOptions data={data} value={who} onChange={setWho} />
+          <span className="crm-sub" style={{ fontWeight: 400 }}>When a person receives it, it counts in the money they hold, and what they spend or give the team comes out of it.</span>
         </label>
         <fieldset className="ms-set"><legend>How</legend>
           <div className="crm-chips">{data.modes.map((m) => <button key={m} type="button" className="crm-chip" aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE[m] ?? m}</button>)}</div>
@@ -239,3 +235,23 @@ export function FundForm({ data, projectId, onClose, onSaved }: { data: Data; pr
   );
 }
 
+
+/**
+ * Who holds money received: the organisation's account, a money manager, or anyone else on the team (a field agent
+ * handed cash for a camp, say). Whoever holds it sees it in what they hold. A money manager who can't set up spend
+ * records only what they received themselves.
+ */
+export function HolderOptions({ data, value, onChange, id }: { data: Data; value: string; onChange: (v: string) => void; id?: string }) {
+  const locked = data.me.isManager && !data.me.canSetup;
+  const managers = data.staff.filter((s) => data.managers.includes(s.agentId));
+  const others = data.staff.filter((s) => !data.managers.includes(s.agentId)).sort((a, b) => a.name.localeCompare(b.name));
+  const known = value === '' || data.staff.some((s) => s.agentId === value);
+  return (
+    <select id={id} className="crm-input" value={value} onChange={(e) => onChange(e.target.value)} disabled={locked}>
+      <option value="">The organisation&apos;s account</option>
+      {managers.length > 0 && <optgroup label="Money managers">{managers.map((s) => <option key={s.agentId} value={s.agentId}>{s.name}</option>)}</optgroup>}
+      {others.length > 0 && <optgroup label="Someone on the team">{others.map((s) => <option key={s.agentId} value={s.agentId}>{s.name}{s.role ? ` · ${s.role}` : ''}{s.block ? `, ${s.block}` : ''}</option>)}</optgroup>}
+      {!known && <option value={value}>{data.people.find((p) => p.agentId === value)?.name ?? 'Someone no longer on the team'}</option>}
+    </select>
+  );
+}

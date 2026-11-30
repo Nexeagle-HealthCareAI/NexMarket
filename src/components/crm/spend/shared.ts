@@ -35,7 +35,7 @@ export interface Data {
   from: string; to: string; today: string; me: { agentId: string; canHandle: boolean; isManager: boolean; canSetup: boolean };
   categories: Kind[]; modes: string[];
   total: number; prevTotal: number; prevFrom: string; prevTo: string; constant: number; variable: number; fundsIn: number; funds: Fund[];
-  byCategory: Record<string, number>; days: { date: string; total: number; constant: number; variable: number; byCategory: Record<string, number> }[];
+  byCategory: Record<string, number>; prevByCategory?: Record<string, number>; days: { date: string; total: number; constant: number; variable: number; byCategory: Record<string, number> }[];
   byPerson: { agentId: string; name: string; total: number; byCategory: Record<string, number> }[];
   byProject: ByProject[]; commitments: Commitments; notes: Note[]; projects: ProjectLite[];
   items: Expense[]; waiting: Expense[]; people: Person[]; held: number; heldByManagers: number; owed: number; staff: Staff[]; managers: string[];

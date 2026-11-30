@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, FileImage, Lock, Pencil, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Modal, Pill, Skeleton } from '@/components/crm/ui';
-import { ProjectForm, type ProjectRow } from './Projects';
+import { HolderOptions, ProjectForm, type ProjectRow } from './Projects';
 import { ProjectCampsBand, type ProjectCamps } from './ProjectCamps';
 import { dayText, errText, MODE, money, monthText, NATURE, rs, type Data, type Expense, type Fund, type Kind } from './shared';
 
@@ -304,7 +304,6 @@ function RejectInline({ onCancel, onReject }: { onCancel: () => void; onReject: 
 
 /** Money received for this project. Stays open after saving, ready for the next one. */
 function InForm({ data, projectId, edit, sources, onSaved }: { data: Data; projectId: string; edit?: Fund; sources: string[]; onSaved: (m: string, more: boolean) => Promise<void> }) {
-  const managers = data.staff.filter((s) => data.managers.includes(s.agentId));
   const recent = useMemo(() => {
     const all = [...sources, ...data.funds.map((f) => f.source), 'Hospital management'];
     return [...new Set(all.map((s) => s.trim()).filter(Boolean))].slice(0, 5);
@@ -345,10 +344,7 @@ function InForm({ data, projectId, edit, sources, onSaved }: { data: Data; proje
           <div className="crm-chips">{data.modes.map((m) => <button key={m} type="button" className="crm-chip" aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE[m] ?? m}</button>)}</div>
         </fieldset>
         <label className="crm-field">Who holds it now
-          <select className="crm-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={data.me.isManager && !data.me.canSetup}>
-            <option value="">The organisation’s account</option>
-            {managers.map((s) => <option key={s.agentId} value={s.agentId}>{s.name} (money manager)</option>)}
-          </select>
+          <HolderOptions data={data} value={who} onChange={setWho} />
         </label>
       </div>
       <label className="crm-field">Note (optional)<input className="crm-input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. first part of the budget" /></label>

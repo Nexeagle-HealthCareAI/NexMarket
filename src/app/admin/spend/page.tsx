@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, HandCoins, Plus, Settings2, Wallet } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, Modal, PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
-import { Analytics } from '@/components/crm/spend/Analytics';
+import { Overview } from '@/components/crm/spend/Overview';
+import { ExpensesTab } from '@/components/crm/spend/ExpensesTab';
+import { PeopleTab } from '@/components/crm/spend/PeopleTab';
 import { ConstantTab } from '@/components/crm/spend/Constant';
 import { FundForm, ProjectsTab } from '@/components/crm/spend/Projects';
 import { ProjectDesk } from '@/components/crm/spend/ProjectDesk';
@@ -34,17 +36,20 @@ function BalanceText({ b }: { b: Balance }) {
   return <Pill tone="ok">Settled</Pill>;
 }
 
-type Tab = 'work' | 'projects' | 'constant' | 'team' | 'analytics' | 'setup';
+type Tab = 'overview' | 'expenses' | 'people' | 'projects' | 'team' | 'fixed' | 'setup';
 type Range = 'today' | 'week' | 'month' | 'last30' | 'quarter' | 'custom';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'work', label: 'Expenses and approvals' }, { key: 'projects', label: 'Projects' }, { key: 'constant', label: 'Constant payments' },
-  { key: 'team', label: 'Salaries' }, { key: 'analytics', label: 'Analytics' }, { key: 'setup', label: 'Setup' },
+const TABS: { key: Exclude<Tab, 'setup'>; label: string }[] = [
+  { key: 'overview', label: 'Overview' }, { key: 'expenses', label: 'Expenses' }, { key: 'people', label: 'People and cash' },
+  { key: 'projects', label: 'Projects' }, { key: 'team', label: 'Team and salaries' }, { key: 'fixed', label: 'Fixed costs' },
 ];
+/** Tab names used before the reorganisation, still sent by notes and older links. */
+const OLD_TAB: Record<string, Tab> = { work: 'expenses', constant: 'fixed', analytics: 'overview' };
+const RANGES: [Range, string][] = [['today', 'Today'], ['week', 'Last 7 days'], ['month', 'This month'], ['last30', 'Last 30 days'], ['quarter', 'Last 90 days'], ['custom', 'Pick dates']];
 
 /**
- * Marketing spend: what was spent each day and on what, organised by the team's own kinds (constant or variable) and by
- * project; funds received; constant payments due every month; salaries; who holds the money (money managers and the
- * team); and Analytics that puts what needs attention first.
+ * Marketing spend, in the order people use it: an overview (how much, what it brought, what needs someone now), the
+ * expenses, who holds the money, projects, the team's salaries and the fixed costs. Kinds of spend and money managers sit
+ * behind Settings.
  */
 export default function SpendPage() {
   const [range, setRange] = useState<Range>('month');
@@ -52,24 +57,28 @@ export default function SpendPage() {
   const [to, setTo] = useState('');
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('work');
-  const [cat, setCat] = useState('');
-  const [nature, setNature] = useState<'' | 'constant' | 'variable'>('');
-  const [proj, setProj] = useState('');
+  const [tab, setTabState] = useState<Tab>('overview');
+  const setTab = (t: string) => setTabState(OLD_TAB[t] ?? (t as Tab));
+  const [noBill, setNoBill] = useState(false);
   const [toast, showToast] = useToast();
   const [form, setForm] = useState<{ edit?: Expense; day?: string; projectId?: string } | null>(null);
   const [move, setMove] = useState<{ agentId?: string; kind?: 'given' | 'returned'; amount?: number } | null>(null);
   const [fund, setFund] = useState<{ projectId?: string } | null>(null);
+  const [moneyOpen, setMoneyOpen] = useState(false);
   const [reject, setReject] = useState<Expense | null>(null);
   const [bill, setBill] = useState<Expense | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [project, setProjectState] = useState<{ id: string; mode?: 'in' | 'out' } | null>(null);
-  const setProject = (id: string | null, mode?: 'in' | 'out') => { setProjectState(id ? { id, mode } : null); if (id) { setTab('projects'); window.scrollTo({ top: 0 }); } };
-  // Opened from a health camp (?project=…): go straight to that project.
+  const setProject = (id: string | null, mode?: 'in' | 'out') => { setProjectState(id ? { id, mode } : null); if (id) { setTabState('projects'); window.scrollTo({ top: 0 }); } };
+  // Opened from a health camp (?project=…): go straight to that project. ?tab=… opens a tab.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('project');
-    if (!id) return;
-    const t = setTimeout(() => { setProjectState({ id }); setTab('projects'); }, 0);
+    const sp = new URLSearchParams(window.location.search);
+    const id = sp.get('project');
+    const t0 = sp.get('tab');
+    const t = setTimeout(() => {
+      if (id) { setProjectState({ id }); setTabState('projects'); }
+      else if (t0) setTabState(OLD_TAB[t0] ?? (t0 as Tab));
+    }, 0);
     return () => clearTimeout(t);
   }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -85,21 +94,16 @@ export default function SpendPage() {
     if (range === 'quarter') { const s = new Date(now); s.setDate(s.getDate() - 89); return { f: iso(s), t: iso(now) }; }
     return { f: from, t: to };
   }, [range, from, to]);
-
   const load = useCallback(async () => {
     if (!span.f || !span.t) return;
     try { setData(await crm.get<Data>(`/api/v1/spend?from=${span.f}&to=${span.t}`)); setError(null); } catch (e) { setError(friendlyError(e)); }
   }, [span.f, span.t]);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
-
-  const kindOf = useMemo(() => Object.fromEntries((data?.categories ?? []).map((c) => [c.key, c])) as Record<string, Data['categories'][number]>, [data]);
   const label = useMemo(() => Object.fromEntries((data?.categories ?? []).map((c) => [c.key, c.label])) as Record<string, string>, [data]);
-  const projName = useMemo(() => Object.fromEntries((data?.projects ?? []).map((p) => [p.id, p])) as Record<string, Data['projects'][number]>, [data]);
   const done = (msg: string) => { showToast(msg); setForm(null); setMove(null); setReject(null); setFund(null); setTeamKey((k) => k + 1); void load(); };
-
   const decide = async (e: Expense, approve: boolean, reason?: string) => {
     setBusyId(e.id);
-    try { await crm.post(`/api/v1/spend/${e.id}/decide`, { approve, reason }); done(approve ? `Approved ${rs(e.amount)} for ${e.agentName ?? 'them'}.` : `Not approved. ${e.agentName ?? 'They'} will see the reason.`); }
+    try { await crm.post(`/api/v1/spend/${e.id}/decide`, { approve, reason }); done(approve ? `Approved ${rs(e.amount)} for ${e.agentName ?? 'them'}.` : `Not approved. ${e.agentName ?? 'They'} will see why.`); }
     catch (err) { showToast(errText(err)); } finally { setBusyId(null); }
   };
   const remove = async (e: Expense) => {
@@ -107,181 +111,76 @@ export default function SpendPage() {
     setBusyId(e.id);
     try { await crm.post(`/api/v1/spend/${e.id}/remove`); done('Taken out of the totals.'); } catch (err) { showToast(errText(err)); } finally { setBusyId(null); }
   };
-
   if (error && !data) return <main className="crm-page"><PageHead title="Marketing spend" /><ErrorBox message={error} onRetry={load} /></main>;
   if (!data) return <main className="crm-page"><PageHead title="Marketing spend" /><Skeleton h={520} /></main>;
-
   const editable = data.me.canHandle;
-  const cats = data.categories.filter((c) => !c.archived || data.byCategory[c.key]);
-  const entries = data.items.filter((e) => (!cat || e.category === cat) && (!nature || (kindOf[e.category]?.nature ?? 'variable') === nature) && (!proj || (proj === '-' ? !e.projectId : e.projectId === proj)));
-  const entriesSum = entries.filter((e) => e.status === 'approved').reduce((s, e) => s + e.amount, 0);
-  const bad = data.notes.filter((n) => n.tone === 'bad').length;
-  const showsRange = tab === 'work' || tab === 'analytics';
-  const projectsUsed = data.projects.filter((p) => data.items.some((e) => e.projectId === p.id));
-
+  const showsRange = tab === 'overview' || tab === 'expenses' || tab === 'people';
+  const badge = (t: Tab) => t === 'expenses' && data.waiting.length > 0 ? <span className="an-count" aria-label={`${data.waiting.length} waiting for approval`}>{data.waiting.length}</span>
+    : t === 'fixed' && data.commitments.overdueCount > 0 ? <span className="an-count is-bad" aria-label={`${data.commitments.overdueCount} overdue`}>{data.commitments.overdueCount}</span>
+    : t === 'team' && (data.commitments.salaryLeftEarlier > 0) ? <span className="an-count is-bad" aria-label="Salaries owed from earlier months">!</span> : null;
   return (
     <main className="crm-page">
       <PageHead title="Marketing spend" sub={data.me.isManager
-        ? 'You are a money manager: record funds received, give the team money, approve what they spend and pay the regular costs.'
-        : 'What marketing costs, constant and variable, by project and by person. Funds received, money in people’s hands, salaries and regular payments, all in one place.'}>
-        {editable && <button type="button" className="crm-btn is-secondary" onClick={() => setFund({})}><HandCoins size={16} aria-hidden /> Money received</button>}
-        {editable && <button type="button" className="crm-btn is-secondary" onClick={() => setMove({})}><Wallet size={16} aria-hidden /> Give or take back</button>}
+        ? 'You are a money manager: record money received, give the team money, approve what they spend and pay the regular costs.'
+        : 'What marketing costs, who holds the money, and what it brought.'}>
+        {editable && <button type="button" className="crm-btn is-secondary" onClick={() => setMoneyOpen(true)}><HandCoins size={16} aria-hidden /> Record money in or out</button>}
         {editable && <button type="button" className="crm-btn" onClick={() => setForm({})}><Plus size={16} aria-hidden /> Add expense</button>}
+        {data.me.canSetup && <button type="button" className="crm-btn is-secondary sp2-gear" aria-label="Settings: kinds of spend and money managers" title="Kinds of spend and money managers" aria-pressed={tab === 'setup'} onClick={() => setTabState('setup')}><Settings2 size={16} aria-hidden /></button>}
       </PageHead>
-
-      <div className="crm-tabs ms-tabs" role="tablist" aria-label="Marketing spend views">
-        {TABS.map((t) => (
-          <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); if (t.key === 'projects') setProjectState(null); }}>
-            {t.label}
-            {t.key === 'work' && data.waiting.length > 0 && <span className="an-count">{data.waiting.length}</span>}
-            {t.key === 'analytics' && bad > 0 && <span className="an-count is-bad" aria-label={`${bad} things need attention`}>{bad}</span>}
-            {t.key === 'constant' && data.commitments.overdueCount > 0 && <span className="an-count is-bad" aria-label={`${data.commitments.overdueCount} overdue`}>{data.commitments.overdueCount}</span>}
-          </button>
-        ))}
-      </div>
-
-      {showsRange && (
-        <div className="ms-range">
-          <div className="crm-chips" role="group" aria-label="Days shown">
-            {([['today', 'Today'], ['week', 'Last 7 days'], ['month', 'This month'], ['last30', 'Last 30 days'], ['quarter', 'Last 90 days'], ['custom', 'Pick dates']] as [Range, string][]).map(([k, l]) => (
-              <button key={k} type="button" className="crm-chip" aria-pressed={range === k} onClick={() => { if (k === 'custom') { setFrom(data.from); setTo(data.to); } setRange(k); }}>{l}</button>
+      <div className="sp2-bar">
+        {tab === 'setup' ? (
+          <button type="button" className="wa-link" onClick={() => setTabState('overview')}><ArrowLeft size={14} aria-hidden /> Back to Marketing spend</button>
+        ) : (
+          <div className="crm-tabs ms-tabs" role="tablist" aria-label="Marketing spend views">
+            {TABS.map((t) => (
+              <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => { setTabState(t.key); setNoBill(false); if (t.key === 'projects') setProjectState(null); }}>
+                {t.label}{badge(t.key)}
+              </button>
             ))}
           </div>
-          {range === 'custom' && (
-            <span className="ms-dates">
-              <label className="crm-sr" htmlFor="ms-from">From</label>
-              <input id="ms-from" className="crm-input" type="date" value={from} max={to || data.today} onChange={(e) => setFrom(e.target.value)} />
-              <span aria-hidden>to</span>
-              <label className="crm-sr" htmlFor="ms-to">To</label>
-              <input id="ms-to" className="crm-input" type="date" value={to} min={from} max={data.today} onChange={(e) => setTo(e.target.value)} />
-            </span>
-          )}
-          <span className="crm-sub">{dayText(data.from, true)} to {dayText(data.to, true)}</span>
-        </div>
-      )}
-
-      {tab === 'work' && (
-        <>
-          {data.waiting.length === 0 && <section className="crm-card so-card"><p className="ms-allclear" style={{ margin: 0 }}><Check size={16} aria-hidden /> Nothing is waiting for approval.</p></section>}
-          {data.waiting.length > 0 && (
-            <section className="crm-card so-card">
-              <h2 className="crm-h2" style={{ margin: 0 }}>Waiting for approval <span className="crm-sub">· sent from the app; they count only once approved</span></h2>
-              <ul className="ms-waiting">
-                {data.waiting.map((e) => (
-                  <li key={e.id}>
-                    <div className="ms-w-main">
-                      <strong>{rs(e.amount)} · {label[e.category] ?? e.category}</strong>
-                      <span className="crm-sub">{e.agentName} · {dayText(e.spentOn, true)}{e.projectId && projName[e.projectId] ? ` · ${projName[e.projectId].name}` : ''}{e.note ? ` · ${e.note}` : ''}</span>
-                    </div>
-                    <span className="sp-actions">
-                      {e.hasBill ? <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setBill(e)}><Receipt size={14} aria-hidden /> Bill</button> : <span className="crm-sub">No bill photo</span>}
-                      {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ edit: e })}><Pencil size={14} aria-hidden /> Correct</button>}
-                      {editable && <button type="button" className="crm-btn is-secondary is-sm" disabled={busyId === e.id} onClick={() => setReject(e)}><X size={14} aria-hidden /> Reject</button>}
-                      {editable && <button type="button" className="crm-btn is-sm" disabled={busyId === e.id} onClick={() => void decide(e, true)}><Check size={14} aria-hidden /> Approve</button>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <h2 className="crm-h2 ms-h">People and balances <span className="crm-sub">· {rs(data.held)} in people&apos;s hands{data.heldByManagers ? ` (${rs(data.heldByManagers)} with money managers)` : ''} · we owe {rs(data.owed)}</span></h2>
-          <section className="crm-card">
-            {data.people.length === 0 ? (
-              <Empty title="Nobody holds money yet"><span className="crm-sub">Give a person an advance, record funds a money manager received, or approve an expense someone added: they appear here with their balance.</span>{editable && <button type="button" className="crm-btn is-sm" onClick={() => setMove({ kind: 'given' })}>Give money</button>}</Empty>
-            ) : (
-              <div className="crm-table-wrap">
-                <table className="crm-table">
-                  <thead><tr><th scope="col">Person</th><th scope="col" className="wb-num">Got</th><th scope="col" className="wb-num">Handed on</th><th scope="col" className="wb-num">Returned</th><th scope="col" className="wb-num">Spent</th><th scope="col" className="wb-num">Waiting</th><th scope="col">Balance</th>{editable && <th scope="col"><span className="crm-sr">Actions</span></th>}</tr></thead>
-                  <tbody>
-                    {data.people.map((p) => {
-                      const got = p.balance.given + (p.balance.received ?? 0) + (p.balance.handedBack ?? 0);
-                      return (
-                        <tr key={p.agentId}>
-                          <td><button type="button" className="wa-link" onClick={() => setPerson(p.agentId)}>{p.name}</button>{p.manager && <> <Pill tone="info">Money manager</Pill></>}<span className="crm-cell-sub" style={{ display: 'block' }}>{p.agentId}</span></td>
-                          <td className="wb-num">{rs(got)}{(p.balance.received ?? 0) > 0 && <span className="crm-cell-sub" style={{ display: 'block' }}>{rs(p.balance.received)} as funds</span>}</td>
-                          <td className="wb-num">{p.balance.handedOut ? rs(p.balance.handedOut) : <span className="crm-sub">—</span>}</td>
-                          <td className="wb-num">{rs(p.balance.returned)}</td>
-                          <td className="wb-num">{rs(p.balance.spent)}</td>
-                          <td className="wb-num">{p.balance.pending ? rs(p.balance.pending) : <span className="crm-sub">—</span>}</td>
-                          <td><BalanceText b={p.balance} /></td>
-                          {editable && <td><span className="sp-actions" style={{ justifyContent: 'flex-end' }}>
-                            {p.balance.net < 0 && <button type="button" className="crm-btn is-sm" onClick={() => setMove({ agentId: p.agentId, kind: 'given', amount: p.balance.owed })}>Settle {rs(p.balance.owed)}</button>}
-                            {p.balance.net > 0 && !p.manager && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setMove({ agentId: p.agentId, kind: 'returned', amount: p.balance.holds })}><Undo2 size={14} aria-hidden /> Took back {rs(p.balance.holds)}</button>}
-                            {p.agentId !== data.me.agentId && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setMove({ agentId: p.agentId, kind: 'given' })}>Give money</button>}
-                          </span></td>}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-          <h2 className="crm-h2 ms-h">Entries <span className="crm-sub">· {dayText(data.from)} to {dayText(data.to)} · {rs(entriesSum)} shown</span></h2>
-          <section className="crm-card">
-            <div className="ms-filters">
-              <div className="crm-chips" role="group" aria-label="Constant or variable">
-                <button type="button" className="crm-chip" aria-pressed={!nature} onClick={() => setNature('')}>All</button>
-                <button type="button" className="crm-chip" aria-pressed={nature === 'constant'} onClick={() => { setNature('constant'); setCat(''); }}><i className="ms-dot" style={{ background: NATURE.constant.color }} aria-hidden />Constant</button>
-                <button type="button" className="crm-chip" aria-pressed={nature === 'variable'} onClick={() => { setNature('variable'); setCat(''); }}><i className="ms-dot" style={{ background: NATURE.variable.color }} aria-hidden />Variable</button>
-              </div>
-              <label className="crm-sr" htmlFor="ms-kind">Kind</label>
-              <select id="ms-kind" className="crm-input ms-sel" value={cat} onChange={(e) => setCat(e.target.value)}>
-                <option value="">Every kind</option>
-                {cats.filter((c) => !nature || c.nature === nature).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+        )}
+        {showsRange && (
+          <div className="sp2-range">
+            <label className="sp2-range-l">Showing
+              <select className="crm-input ms-sel" value={range} onChange={(e) => { const k = e.target.value as Range; if (k === 'custom') { setFrom(data.from); setTo(data.to); } setRange(k); }}>
+                {RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
-              {data.projects.length > 0 && <>
-                <label className="crm-sr" htmlFor="ms-proj">Project</label>
-                <select id="ms-proj" className="crm-input ms-sel" value={proj} onChange={(e) => setProj(e.target.value)}>
-                  <option value="">Every project</option><option value="-">Not in a project</option>
-                  {(projectsUsed.length ? projectsUsed : data.projects).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </>}
-              {(cat || nature || proj) && <button type="button" className="wa-link" onClick={() => { setCat(''); setNature(''); setProj(''); }}>Clear</button>}
-            </div>
-            {entries.length === 0 ? <Empty title="No entries here" /> : (
-              <div className="crm-table-wrap">
-                <table className="crm-table">
-                  <thead><tr><th scope="col">Day</th><th scope="col">Kind</th><th scope="col">For</th><th scope="col">Paid by</th><th scope="col" className="wb-num">Amount</th><th scope="col">Bill</th>{editable && <th scope="col"><span className="crm-sr">Actions</span></th>}</tr></thead>
-                  <tbody>
-                    {entries.map((e) => {
-                      const k = kindOf[e.category];
-                      const pj = e.projectId ? projName[e.projectId] : undefined;
-                      return (
-                        <tr key={e.id} className={e.status === 'rejected' ? 'ms-rejected' : undefined}>
-                          <td style={{ whiteSpace: 'nowrap' }}>{dayText(e.spentOn)}</td>
-                          <td><span className="ms-cat-name"><i style={{ background: k?.color ?? COLOR[e.category] ?? '#6b7280' }} aria-hidden />{k?.label ?? e.category}</span><span className="crm-cell-sub" style={{ display: 'block' }}>{k ? NATURE[k.nature].label : ''}</span></td>
-                          <td>{e.salaryMonth ? `Salary · ${monthText(e.salaryMonth)}${e.note ? ` · ${e.note}` : ''}` : e.note || <span className="crm-sub">—</span>}
-                            {pj && <span className="crm-cell-sub" style={{ display: 'block' }}><button type="button" className="wa-link" onClick={() => setProject(pj.id)}><i className="ms-dot" style={{ background: pj.color }} aria-hidden />{pj.name}</button></span>}
-                            {e.forAgentId && (e.paidBy === 'office') && <span className="crm-cell-sub" style={{ display: 'block' }}>for <button type="button" className="wa-link" onClick={() => setMember(e.forAgentId!)}>{e.forAgentName}</button></span>}
-                            {e.status === 'rejected' && <span className="crm-cell-sub" style={{ display: 'block' }}>Not approved: {e.rejectReason}</span>}</td>
-                          <td>{e.paidBy === 'person' ? <button type="button" className="wa-link" onClick={() => setPerson(e.agentId!)}>{e.agentName}</button> : 'Organisation'}<span className="crm-cell-sub" style={{ display: 'block' }}>entered by {e.createdByName}</span></td>
-                          <td className="wb-num">{e.status === 'rejected' ? <s>{rs(e.amount)}</s> : <strong>{rs(e.amount)}</strong>}</td>
-                          <td>{e.hasBill ? <button type="button" className="wa-link" onClick={() => setBill(e)}>See bill</button> : <span className="crm-sub">—</span>}</td>
-                          {editable && <td><span className="sp-actions" style={{ justifyContent: 'flex-end' }}>
-                            <button type="button" className="crm-btn is-secondary is-sm" aria-label={`Change ${rs(e.amount)} ${label[e.category] ?? ''}`} onClick={() => setForm({ edit: e })}><Pencil size={14} aria-hidden /></button>
-                            <button type="button" className="crm-btn is-secondary is-sm" aria-label={`Take out ${rs(e.amount)} ${label[e.category] ?? ''}`} disabled={busyId === e.id} onClick={() => void remove(e)}><Trash2 size={14} aria-hidden /></button>
-                          </span></td>}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </>
-      )}
+            </label>
+            {range === 'custom' ? (
+              <span className="ms-dates">
+                <label className="crm-sr" htmlFor="ms-from">From</label>
+                <input id="ms-from" className="crm-input" type="date" value={from} max={to || data.today} onChange={(e) => setFrom(e.target.value)} />
+                <span aria-hidden>to</span>
+                <label className="crm-sr" htmlFor="ms-to">To</label>
+                <input id="ms-to" className="crm-input" type="date" value={to} min={from} max={data.today} onChange={(e) => setTo(e.target.value)} />
+              </span>
+            ) : <span className="crm-sub">{dayText(data.from)} – {dayText(data.to)}</span>}
+          </div>
+        )}
+      </div>
 
-      {tab === 'analytics' && <Analytics data={data} go={(t) => setTab(t as Tab)} openProject={(id: string) => setProject(id)} openPerson={setMember} />}
+      {tab === 'overview' && <Overview data={data} go={setTab} openProject={(id) => setProject(id)} openMember={setMember}
+        onSettle={(p) => setMove({ agentId: p.agentId, kind: 'given', amount: p.balance.owed })} onNoBill={() => { setNoBill(true); setTabState('expenses'); }} />}
+      {tab === 'expenses' && <ExpensesTab key={noBill ? 'nobill' : 'all'} data={data} editable={editable} busyId={busyId} noBillStart={noBill}
+        onApprove={(e) => void decide(e, true)} onReject={setReject} onCorrect={(e) => setForm({ edit: e })} onRemove={(e) => void remove(e)} onBill={setBill}
+        onProject={(id) => setProject(id)} onPerson={setPerson} onMember={setMember} />}
+      {tab === 'people' && <PeopleTab data={data} editable={editable} onPerson={setPerson} onMove={setMove} />}
       {tab === 'projects' && (project
         ? <ProjectDesk key={`${project.id}-${project.mode ?? ''}`} id={project.id} startMode={project.mode} data={data} canHandle={editable} onBack={() => setProject(null)}
             onChanged={() => { setTeamKey((k) => k + 1); void load(); }} toast={showToast} onBill={setBill} />
         : <ProjectsTab data={data} canHandle={editable} onOpen={(id, mode) => setProject(id, mode)} onAddFund={(id) => setFund({ projectId: id })} toast={showToast} refreshKey={teamKey} />)}
-      {tab === 'constant' && <ConstantTab data={data} canHandle={editable} toast={showToast} onChanged={() => void load()} refreshKey={teamKey} />}
+      {tab === 'fixed' && <ConstantTab data={data} canHandle={editable} toast={showToast} onChanged={() => void load()} refreshKey={teamKey} />}
       {tab === 'team' && <PayrollTab key={teamKey} editable={editable} modes={data.modes} onOpen={setMember} toast={showToast} onChanged={() => void load()} />}
       {tab === 'setup' && <SetupTab data={data} toast={showToast} onChanged={() => void load()} />}
 
+      {moneyOpen && (
+        <Modal title="Record money in or out" onClose={() => setMoneyOpen(false)}>
+          <div className="sp2-choose">
+            <button type="button" onClick={() => { setMoneyOpen(false); setFund({}); }}><HandCoins size={20} aria-hidden /><strong>Money received</strong><span>From the hospital, a sponsor or a partner, into the organisation&apos;s account or to a person.</span></button>
+            <button type="button" onClick={() => { setMoneyOpen(false); setMove({}); }}><Wallet size={20} aria-hidden /><strong>Give money or take it back</strong><span>An advance to someone on the team, or what they return.</span></button>
+          </div>
+        </Modal>
+      )}
       {member && <MemberView agentId={member} editable={editable} modes={data.modes} onClose={() => setMember(null)} toast={showToast} onChanged={() => { setTeamKey((k) => k + 1); void load(); }} onBill={setBill} />}
       {form && <ExpenseForm data={data} edit={form.edit} day={form.day} projectId={form.projectId} onClose={() => setForm(null)} onSaved={done} />}
       {move && <MoveForm data={data} start={move} onClose={() => setMove(null)} onSaved={done} />}
