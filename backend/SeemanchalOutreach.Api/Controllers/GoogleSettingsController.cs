@@ -24,6 +24,8 @@ namespace SeemanchalOutreach.Api.Controllers
     {
         /// <summary>The CRM's own address (window.location.origin), so Google can send the admin back to it.</summary>
         public string? ReturnTo { get; set; }
+        /// <summary>"youtube" to connect a separate Google account for the YouTube channel only.</summary>
+        public string? For { get; set; }
     }
 
     public class GooglePickDto
@@ -114,6 +116,8 @@ namespace SeemanchalOutreach.Api.Controllers
                     youtube = c.YtChannel == null ? null : new { id = c.YtChannel, name = c.YtName },
                     ads = c.AdsCustomer == null ? null : new { id = c.AdsCustomer, login = c.AdsLoginCustomer, name = c.AdsName, currency = c.AdsCurrency },
                 },
+                // A separate Google account used for the YouTube channel only (the doctor's own, say).
+                youtubeAccount = c.YtRefreshToken == null ? null : new { email = c.YtEmail, connectedAt = c.YtConnectedAt },
                 syncedAt = c.SyncedAt,
                 lastSync,
             });
@@ -162,8 +166,19 @@ namespace SeemanchalOutreach.Api.Controllers
             if (returnTo == null || !(allowed.Contains(returnTo, StringComparer.OrdinalIgnoreCase) || returnTo.StartsWith("http://localhost")))
                 returnTo = allowed.FirstOrDefault() ?? "";
             var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-            await SaveAsync(new() { ["oauthState"] = state, ["oauthStateAt"] = DateTime.UtcNow.ToString("o"), ["returnTo"] = returnTo }, ct);
-            return Ok(new { url = GoogleApi.AuthUrl(c, RedirectUri(Request), state) });
+            var youtube = string.Equals(dto.For, "youtube", StringComparison.OrdinalIgnoreCase);
+            await SaveAsync(new() { ["oauthState"] = state, ["oauthStateAt"] = DateTime.UtcNow.ToString("o"), ["returnTo"] = returnTo, ["oauthFor"] = youtube ? "youtube" : null }, ct);
+            return Ok(new { url = GoogleApi.AuthUrl(c, RedirectUri(Request), state, youtube) });
+        }
+
+        /// <summary>Removes the separate YouTube account; YouTube then uses the hospital's main Google account again.</summary>
+        [HttpPost("disconnect-youtube")]
+        public async Task<IActionResult> DisconnectYoutube(CancellationToken ct)
+        {
+            var c = Cfg;
+            if (c.YtRefreshToken != null) await _api.RevokeAsync(c.YtRefreshToken, ct);
+            await SaveAsync(new() { ["ytRefreshToken"] = null, ["ytEmail"] = null, ["ytConnectedAt"] = null, ["ytChannel"] = null, ["ytName"] = null }, ct);
+            return Get();
         }
 
         [HttpPost("disconnect")]
@@ -188,9 +203,9 @@ namespace SeemanchalOutreach.Api.Controllers
                 try { return new { items = await f(), error = (string?)null }; }
                 catch (GoogleFail e) { return new { items = new List<object>(), error = e.Message }; }
             }
-            async Task<JsonDocument> Fetch(string url, IDictionary<string, string>? h = null)
+            async Task<JsonDocument> Fetch(string url, IDictionary<string, string>? h = null, GoogleConfig? with = null)
             {
-                var r = await _api.GetAsync(c, url, ct, h);
+                var r = await _api.GetAsync(with ?? c, url, ct, h);
                 if (!r.Ok || r.Doc == null) throw new GoogleFail(r.Error ?? "Google didn't answer.");
                 return r.Doc;
             }
@@ -235,7 +250,7 @@ namespace SeemanchalOutreach.Api.Controllers
             });
             var yt = Part(async () =>
             {
-                using var d = await Fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true");
+                using var d = await Fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", null, c.ForYoutube());
                 return d.RootElement.TryGetProperty("items", out var items)
                     ? items.EnumerateArray().Select(x => (object)new { id = GoogleApi.Str(x, "id"), name = x.TryGetProperty("snippet", out var sn) ? GoogleApi.Str(sn, "title") : null, detail = (string?)null }).ToList()
                     : new List<object>();
@@ -369,6 +384,17 @@ namespace SeemanchalOutreach.Api.Controllers
 
             var (refresh, email, scopes, problem) = await _api.ExchangeCodeAsync(c, code, GoogleSettingsController.RedirectUri(Request), ct);
             if (refresh == null) return Done(problem ?? "Google sign-in didn't finish.");
+            if (c.OauthFor == "youtube")
+            {
+                // A separate account for the YouTube channel only; the channel is picked again from what it can see.
+                if (c.YtRefreshToken != null && c.YtRefreshToken != refresh) await _api.RevokeAsync(c.YtRefreshToken, ct);
+                await GoogleConfig.SaveAsync(_settings, new()
+                {
+                    ["ytRefreshToken"] = refresh, ["ytEmail"] = email, ["ytConnectedAt"] = DateTime.UtcNow.ToString("o"), ["oauthFor"] = null,
+                    ["ytChannel"] = null, ["ytName"] = null,
+                }, email ?? "google", ct);
+                return Done(null);
+            }
             await GoogleConfig.SaveAsync(_settings, new()
             {
                 ["refreshToken"] = refresh, ["email"] = email, ["scopes"] = scopes, ["connectedAt"] = DateTime.UtcNow.ToString("o"),

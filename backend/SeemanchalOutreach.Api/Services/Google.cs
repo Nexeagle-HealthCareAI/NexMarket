@@ -29,6 +29,7 @@ namespace SeemanchalOutreach.Api.Services
             ("ytChannel", false), ("ytName", false), ("adsDeveloperToken", true), ("adsCustomer", false), ("adsLoginCustomer", false),
             ("adsName", false), ("adsCurrency", false), ("adsVersion", false), ("syncedAt", false), ("syncResult", false),
             ("convArrived", false), ("convAdmitted", false), ("convSentAt", false), ("convResult", false),
+            ("oauthFor", false), ("ytRefreshToken", true), ("ytEmail", false), ("ytConnectedAt", false),
         };
         public static ICollection<string> SecretKeys => Fields.Where(f => f.Secret).Select(f => Prefix + f.Key).ToList();
 
@@ -45,6 +46,18 @@ namespace SeemanchalOutreach.Api.Services
             ("https://www.googleapis.com/auth/youtube.readonly", "YouTube: which channel"),
             ("https://www.googleapis.com/auth/adwords", "Google Ads: spend, clicks, calls and conversions (read only in NexMarket)"),
             ("https://www.googleapis.com/auth/datamanager", "Google Ads: tell Google which ad clicks became patients (only the click ID and the time)"),
+        };
+
+        /// <summary>
+        /// For a YouTube channel owned by another Google account (the doctor's own, say): that account signs in once with
+        /// only these, and its key is used for YouTube alone.
+        /// </summary>
+        public static readonly (string Scope, string For)[] YoutubeScopes =
+        {
+            ("openid", "Your sign-in"),
+            ("email", "Which Google account is connected"),
+            ("https://www.googleapis.com/auth/yt-analytics.readonly", "YouTube: views and watch time"),
+            ("https://www.googleapis.com/auth/youtube.readonly", "YouTube: which channel"),
         };
 
         public string? ClientId { get; set; }
@@ -82,6 +95,20 @@ namespace SeemanchalOutreach.Api.Services
         public string? ConvResult { get; set; }
         public string? SyncedAt { get; set; }
         public string? SyncResult { get; set; }
+        /// <summary>What the sign-in in progress is for: null for the hospital's main account, "youtube" for a separate YouTube one.</summary>
+        public string? OauthFor { get; set; }
+        public string? YtRefreshToken { get; set; }
+        public string? YtEmail { get; set; }
+        public string? YtConnectedAt { get; set; }
+
+        /// <summary>The settings to use for YouTube calls: the separate YouTube account's key when one is connected.</summary>
+        public GoogleConfig ForYoutube()
+        {
+            if (string.IsNullOrWhiteSpace(YtRefreshToken)) return this;
+            var c = (GoogleConfig)MemberwiseClone();
+            c.RefreshToken = YtRefreshToken;
+            return c;
+        }
 
         public bool HasClient => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret);
         public bool Connected => HasClient && !string.IsNullOrWhiteSpace(RefreshToken);
@@ -100,6 +127,7 @@ namespace SeemanchalOutreach.Api.Services
                 AdsName = g("adsName"), AdsCurrency = g("adsCurrency"), AdsVersion = g("adsVersion") ?? "v25",
                 ConvArrived = g("convArrived"), ConvAdmitted = g("convAdmitted"), ConvSentAt = g("convSentAt"), ConvResult = g("convResult"),
                 SyncedAt = g("syncedAt"), SyncResult = g("syncResult"),
+                OauthFor = g("oauthFor"), YtRefreshToken = g("ytRefreshToken"), YtEmail = g("ytEmail"), YtConnectedAt = g("ytConnectedAt"),
             };
         }
 
@@ -119,16 +147,17 @@ namespace SeemanchalOutreach.Api.Services
 
         public GoogleApi(IHttpClientFactory http, ILogger<GoogleApi> log) { _http = http; _log = log; }
 
-        public static string AuthUrl(GoogleConfig cfg, string redirectUri, string state) =>
+        public static string AuthUrl(GoogleConfig cfg, string redirectUri, string state, bool youtubeOnly = false) =>
             "https://accounts.google.com/o/oauth2/v2/auth?" + string.Join("&", new[]
             {
                 "client_id=" + Uri.EscapeDataString(cfg.ClientId ?? ""),
                 "redirect_uri=" + Uri.EscapeDataString(redirectUri),
                 "response_type=code",
-                "scope=" + Uri.EscapeDataString(string.Join(' ', GoogleConfig.Scopes.Select(s => s.Scope))),
+                "scope=" + Uri.EscapeDataString(string.Join(' ', (youtubeOnly ? GoogleConfig.YoutubeScopes : GoogleConfig.Scopes).Select(s => s.Scope))),
                 "access_type=offline",
-                "prompt=consent",
-                "include_granted_scopes=true",
+                // A separate YouTube sign-in always asks which account (and which channel, for a Brand Account) to use.
+                youtubeOnly ? "prompt=" + Uri.EscapeDataString("consent select_account") : "prompt=consent",
+                youtubeOnly ? "include_granted_scopes=false" : "include_granted_scopes=true",
                 "state=" + Uri.EscapeDataString(state),
             });
 
@@ -364,7 +393,7 @@ namespace SeemanchalOutreach.Api.Services
             }
             if (cfg.GscSite != null) { var from = await FromFor("gsc"); results.Add(await RunAsync("gsc", cfg.GscSite, () => GscAsync(cfg, from, to, ct), ct)); }
             if (cfg.Ga4Property != null) { var from = await FromFor("ga4"); results.Add(await RunAsync("ga4", cfg.Ga4Property, () => Ga4Async(cfg, from, to, ct), ct)); }
-            if (cfg.YtChannel != null) { var from = await FromFor("youtube"); results.Add(await RunAsync("youtube", cfg.YtChannel, () => YoutubeAsync(cfg, from, to, ct), ct)); }
+            if (cfg.YtChannel != null) { var from = await FromFor("youtube"); results.Add(await RunAsync("youtube", cfg.YtChannel, () => YoutubeAsync(cfg.ForYoutube(), from, to, ct), ct)); }
             if (cfg.AdsCustomer != null) { var from = await FromFor("google_ads"); results.Add(await RunAsync("google_ads", cfg.AdsCustomer, () => AdsAsync(cfg, from, to, ct), ct)); }
 
             if (cfg.AdsCustomer != null && (cfg.ConvArrived != null || cfg.ConvAdmitted != null))

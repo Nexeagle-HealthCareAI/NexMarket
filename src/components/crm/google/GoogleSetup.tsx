@@ -15,6 +15,8 @@ interface Data {
   adsDeveloperToken?: string | null; adsVersion: string;
   picked: { gbp?: Picked | null; gsc?: Picked | null; ga4?: Picked | null; youtube?: Picked | null; ads?: Picked | null };
   syncedAt?: string | null; lastSync?: SourceRun[] | null;
+  /** A separate Google account used for YouTube only, when the channel belongs to another email. */
+  youtubeAccount?: { email?: string | null; connectedAt?: string | null } | null;
 }
 interface Opt { id: string; name?: string | null; detail?: string | null; account?: string | null; currency?: string | null; manager?: boolean }
 interface Part { items: Opt[]; error?: string | null }
@@ -83,12 +85,17 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
     } catch (e) { toast(friendlyError(e)); } finally { setSaving(false); }
   };
 
-  const connect = async () => {
+  const connect = async (forYoutube = false) => {
     setConnecting(true);
     try {
-      const r = await crm.post<{ url: string }>('/api/v1/settings/google/connect', { returnTo: window.location.origin });
+      const r = await crm.post<{ url: string }>('/api/v1/settings/google/connect', { returnTo: window.location.origin, for: forYoutube ? 'youtube' : undefined });
       window.location.assign(r.url);
     } catch (e) { toast(friendlyError(e)); setConnecting(false); }
+  };
+
+  const disconnectYoutube = async () => {
+    if (!window.confirm('Stop using the separate YouTube account? YouTube numbers already fetched stay; the channel will need picking again.')) return;
+    try { setData(await crm.post<Data>('/api/v1/settings/google/disconnect-youtube')); void loadOptions(); onSaved(); toast('YouTube account removed.'); } catch (e) { toast(friendlyError(e)); }
   };
 
   const disconnect = async () => {
@@ -203,6 +210,24 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
                       {part.items.map((x) => <option key={x.id} value={x.id}>{x.name ?? x.id}{x.detail ? ` · ${x.detail}` : ''}</option>)}
                     </select>
                     {part.error && <span className="gg-err"><XCircle size={13} aria-hidden /> {part.error}</span>}
+                    {k.key === 'youtube' && (
+                      <span className="gg-yt">
+                        {data.youtubeAccount ? (
+                          <>
+                            <span className="crm-sub">Read with <strong>{data.youtubeAccount.email ?? 'a separate Google account'}</strong>, which owns the channel.</span>
+                            <span className="gg-yt-actions">
+                              <button type="button" className="crm-btn is-secondary is-sm" disabled={connecting} onClick={(e) => { e.preventDefault(); void connect(true); }}><LogIn size={14} aria-hidden /> Use another account</button>
+                              <button type="button" className="crm-btn is-ghost is-sm" onClick={(e) => { e.preventDefault(); void disconnectYoutube(); }}>Stop using it</button>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="crm-sub">Channel on another email (the doctor&apos;s own, say)? Sign in with that Google account for YouTube only. If it asks for a channel, pick yours.</span>
+                            <button type="button" className="crm-btn is-secondary is-sm" disabled={connecting} onClick={(e) => { e.preventDefault(); void connect(true); }}><LogIn size={14} aria-hidden /> Sign in with the channel&apos;s Google account</button>
+                          </>
+                        )}
+                      </span>
+                    )}
                   </label>
                 );
               })}
