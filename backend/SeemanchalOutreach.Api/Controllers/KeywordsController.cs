@@ -71,8 +71,56 @@ namespace SeemanchalOutreach.Api.Controllers
         private readonly IMarketingDbContext _db;
         private readonly IAppSettings _settings;
         private readonly KeywordService _kw;
+        private readonly KeywordPlannerService _planner;
 
-        public KeywordsController(IMarketingDbContext db, IAppSettings settings, KeywordService kw) { _db = db; _settings = settings; _kw = kw; }
+        public KeywordsController(IMarketingDbContext db, IAppSettings settings, KeywordService kw, KeywordPlannerService planner) { _db = db; _settings = settings; _kw = kw; _planner = planner; }
+
+        // ─── Keyword Planner on demand (Google → Keyword Planner) ────────────────────────────────────────────────
+
+        /// <summary>What the planner form needs: whether Keyword Planner can be used, the districts, departments and topics, and recent look-ups.</summary>
+        [HttpGet("planner/options")]
+        public async Task<IActionResult> PlannerOptions(CancellationToken ct)
+        {
+            var (ready, why, cfg) = _planner.Readiness();
+            var topics = await _db.KwTopics.AsNoTracking().Where(t => t.Status != "dismissed").OrderBy(t => t.Department).ThenBy(t => t.Name)
+                .Select(t => new { t.Id, t.Name, t.Department }).ToListAsync(ct);
+            var since = DateTime.UtcNow.AddDays(-KeywordPlannerService.KeepDays);
+            var recent = await _db.KwLookups.AsNoTracking().Where(l => l.Kind == "ideas" && l.CreatedAt >= since).OrderByDescending(l => l.CreatedAt).Take(8)
+                .Select(l => new { l.Query, l.Count, l.CreatedAt }).ToListAsync(ct);
+            return Ok(new
+            {
+                ready, why, currency = cfg.AdsCurrency ?? "INR", siteUrl = SiteConfig.Load(_settings).SiteUrl,
+                districts = await _planner.DistrictsAsync(ct),
+                departments = topics.Select(t => t.Department).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct().ToList(),
+                topics = topics.Select(t => new { id = t.Id, name = t.Name, department = t.Department }),
+                recent = recent.Select(r => new { query = JsonSerializer.Deserialize<JsonElement>(r.Query), count = r.Count, at = r.CreatedAt }),
+            });
+        }
+
+        [HttpPost("planner/ideas")]
+        public async Task<IActionResult> PlannerIdeas([FromBody] PlannerAsk ask, CancellationToken ct)
+        {
+            var r = await _planner.IdeasAsync(ask, User.AgentIdOf(), ct);
+            return r.Error != null ? BadRequest(new { message = r.Error }) : Ok(r.Body);
+        }
+
+        [HttpGet("planner/idea")]
+        public async Task<IActionResult> PlannerIdea([FromQuery] string? text, [FromQuery] string? lang, CancellationToken ct)
+        {
+            var r = await _planner.IdeaAsync(text, lang, User.AgentIdOf(), ct);
+            return r.Error != null ? BadRequest(new { message = r.Error }) : Ok(r.Body);
+        }
+
+        [HttpPost("planner/forecast")]
+        public async Task<IActionResult> PlannerForecast([FromBody] ForecastAsk ask, CancellationToken ct)
+        {
+            var r = await _planner.ForecastAsync(ask, User.AgentIdOf(), ct);
+            return r.Error != null ? BadRequest(new { message = r.Error }) : Ok(r.Body);
+        }
+
+        /// <summary>When each department is searched most, per calendar month, for Bihar or one district (Keywords → Plan).</summary>
+        [HttpGet("seasonality")]
+        public async Task<IActionResult> Seasonality([FromQuery] string? district, CancellationToken ct) => Ok(await _planner.SeasonalityAsync(district, ct));
 
         /// <summary>Searches a month for a keyword: Keyword Planner's figure, else an estimate from what Google showed us.</summary>
         public static int DemandOf(int? volume, int impressions, int gbpViews) => volume ?? Math.Max(impressions / 3, gbpViews / 3);

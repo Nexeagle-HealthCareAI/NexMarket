@@ -10,6 +10,7 @@ import { Opportunities } from '@/components/crm/keywords/Opportunities';
 import { TopicView } from '@/components/crm/keywords/TopicView';
 import { Areas } from '@/components/crm/keywords/Areas';
 import { Plan } from '@/components/crm/keywords/Plan';
+import { Seasonality } from '@/components/crm/keywords/Seasonality';
 import { KeywordList } from '@/components/crm/keywords/KeywordList';
 import { KwSetup } from '@/components/crm/keywords/KwSetup';
 import type { KwStatus, OppRes, Person } from '@/components/crm/keywords/shared';
@@ -49,6 +50,7 @@ function Keywords() {
   const [topics, setTopics] = useState<{ id: string; name: string }[]>([]);
   const [running, setRunning] = useState<'' | 'quick' | 'planner'>('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [planKey, setPlanKey] = useState(0);
 
   const loadStatus = useCallback(async () => {
     try { setStatus(await crm.get<KwStatus>('/api/v1/keywords/status')); } catch { /* the tabs show their own errors */ }
@@ -105,7 +107,12 @@ function Keywords() {
         {topic ? <TopicView id={topic} people={people} editable={editable} topics={topics} onBack={() => go({ topic: null })} toast={showToast} />
           : tab === 'opportunities' ? <Opportunities people={people} editable={editable} onOpen={open} toast={showToast} />
             : tab === 'areas' ? <Areas onOpen={open} onPlanCamp={() => router.push('/admin/camps')} />
-              : tab === 'plan' ? <Plan people={people} editable={editable} onOpen={open} toast={showToast} />
+              : tab === 'plan' ? (
+                <div className="kw-stack">
+                  <Seasonality editable={editable} onOpen={open} onBrief={() => setPlanKey((k) => k + 1)} toast={showToast} />
+                  <Plan key={planKey} people={people} editable={editable} onOpen={open} toast={showToast} />
+                </div>
+              )
                 : tab === 'keywords' ? <KeywordList editable={editable} toast={showToast} />
                   : <KwSetup status={status} people={people} editable={editable} onChanged={() => setReloadKey((k) => k + 1)} onOpen={open} toast={showToast} />}
       </div>

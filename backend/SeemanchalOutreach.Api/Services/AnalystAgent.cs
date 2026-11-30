@@ -565,9 +565,12 @@ namespace SeemanchalOutreach.Api.Services
         private string _scope = "business";
         private readonly MetaService _meta;
 
-        public AnalystAgent(IMarketingDbContext db, BusinessData data, GroqClient groq, IOptions<AnalystSettings> settings, ILogger<AnalystAgent> logger, MetaService meta)
+        private readonly KeywordPlannerService? _planner;
+
+        public AnalystAgent(IMarketingDbContext db, BusinessData data, GroqClient groq, IOptions<AnalystSettings> settings, ILogger<AnalystAgent> logger, MetaService meta, KeywordPlannerService? planner = null)
         {
             _meta = meta;
+            _planner = planner;
             _db = db;
             _data = data;
             _groq = groq;
@@ -587,6 +590,7 @@ namespace SeemanchalOutreach.Api.Services
             "questions about local illnesses, missing specialists, where patients go today, who decides, how families pay and transport. " +
             "People also contact the hospital directly as leads (WhatsApp, Facebook and Instagram forms and messages, partner QR codes, missed calls, health camps); " +
             "the get_leads tool covers them. The hospital's Google listing, website, YouTube and Google Ads are covered by get_google_numbers. " +
+            "How many people search for something on Google, in which months, how much an ad click costs, and whether the hospital already shows for it: get_keyword_ideas (Google Keyword Planner). " +
             "Admissions are what the business cares about most, then arrival rate, then active partners, then field coverage. " +
             "Rules: use only numbers you were given or looked up with the tools; never invent figures; quote the numbers behind every point; " +
             "say plainly when the data is too thin to judge; write short, plain sentences a hospital marketing manager in India can act on; " +
@@ -612,6 +616,7 @@ namespace SeemanchalOutreach.Api.Services
           {"type":"function","function":{"name":"get_google_numbers","description":"The hospital's Google presence for the last N days against the previous N days, read from Google by NexMarket: Google listing (calls, direction requests, website clicks, times shown), Google Search clicks to the website and top search terms, website visits, YouTube views, Google Ads spend and calls, Google reviews (rating, unanswered, low ratings; no reviewer names), and leads from Google with how many arrived.","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_social_numbers","description":"Facebook and Instagram for the last N days against the previous N days: posts by channel with reach and engagement, which topics, formats and weekdays work best, top and weakest posts, Lead Ads forms by campaign with how many leads came to the hospital, ad spend and cost per patient per campaign, and Messenger/Instagram conversations with reply speed and how many became leads.","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
           {"type":"function","function":{"name":"get_whatsapp_numbers","description":"WhatsApp for the last N days against the previous N days: new conversations, messages in and out, first-reply time, conversations left unanswered, busiest hours, opt-outs, WhatsApp and partner-QR leads with arrivals, and broadcasts by kind with delivered, read and reply rates (no phone numbers or names).","parameters":{"type":"object","properties":{"days":{"type":"integer"}},"required":["days"]}}},
+          {"type":"function","function":{"name":"get_keyword_ideas","description":"Google Keyword Planner for search terms around some words: average monthly searches, busiest months, ad competition and the top-of-page bid range, in all of Bihar or chosen districts, with whether the hospital already ranks on Google, runs ads or shows its listing for each. Use it to judge demand for a service, time content or camps, or size an ad budget. Answers are kept 30 days.","parameters":{"type":"object","properties":{"words":{"type":"string","description":"A few search words separated by commas, e.g. 'kidney stone, pathri'"},"districts":{"type":"string","description":"District names separated by commas, or empty for all of Bihar"},"lang":{"type":"string","enum":["both","hi","en"]}},"required":["words"]}}},
           {"type":"function","function":{"name":"get_tracked_items","description":"Issues, opportunities and planned actions already being tracked, with owner, due date and status.","parameters":{"type":"object","properties":{"status":{"type":"string","enum":["open","in_progress","done","dismissed","all"]}},"required":[]}}}
         ]
         """)!.AsArray();
@@ -677,6 +682,9 @@ namespace SeemanchalOutreach.Api.Services
                 case "get_whatsapp_numbers":
                     result = await WhatsAppPackAsync(Math.Clamp((int?)Int(args["days"]) ?? 30, 7, 365), ct);
                     break;
+                case "get_keyword_ideas":
+                    result = await KeywordIdeasAsync(Str(args["words"]), Str(args["districts"]), Str(args["lang"]), ct);
+                    break;
                 case "get_tracked_items":
                     var st = Str(args["status"]) ?? "open";
                     var q = _db.AiItems.AsNoTracking();
@@ -693,6 +701,34 @@ namespace SeemanchalOutreach.Api.Services
             }
             var text = JsonSerializer.Serialize(result, Json);
             return text.Length > 6000 ? text[..6000] + "…(cut)" : text;
+        }
+
+        private static readonly string[] MonthShort = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+
+        /// <summary>Keyword Planner ideas for the analyst, cut to the 25 most searched, in plain fields.</summary>
+        private async Task<object> KeywordIdeasAsync(string? words, string? districts, string? lang, CancellationToken ct)
+        {
+            if (_planner == null) return new { note = "Keyword Planner is not available here." };
+            try
+            {
+                var ask = new PlannerAsk { Mode = "words", Words = words, Lang = lang, Places = (districts ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() };
+                var r = await _planner.IdeasAsync(ask, "analyst", ct);
+                if (r.Error != null) return new { note = r.Error };
+                var node = JsonSerializer.SerializeToNode(r.Body)!.AsObject();
+                var ideas = node["ideas"]!.AsArray().Take(25).Select(i => new
+                {
+                    term = (string?)i!["text"], monthlySearches = (long?)i["searches"], competition = (string?)i["competition"],
+                    bid = i["bidLow"] == null ? null : $"{i["bidLow"]}–{i["bidHigh"]}",
+                    busiestMonths = string.Join(", ", (i["peaks"]?.AsArray() ?? new JsonArray()).Select(p => MonthShort[Math.Clamp((int)p! - 1, 0, 11)])),
+                    googlePosition = (double?)i["position"], adClicks90d = (int?)i["adClicks"], listingViews = (int?)i["gbpViews"], topic = (string?)i["topic"]?["name"],
+                }).ToList();
+                return new { places = node["places"], lang = (string?)node["lang"], currency = (string?)node["currency"], totalIdeas = (int?)node["total"], ideas, note = "Monthly searches are Google's 12-month average; bids are the top-of-page range in the currency given. googlePosition null means the hospital doesn't show for it." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Keyword ideas for the analyst failed");
+                return new { note = "Keyword Planner could not be read this time." };
+            }
         }
 
         private sealed record LeadRow(string Source, string Status, string? Department, string? LostReason, DateTime CreatedAt, DateTime? FirstResponseAt);

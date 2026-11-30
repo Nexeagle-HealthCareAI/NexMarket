@@ -115,6 +115,7 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<KwTopic> KwTopics { get; }
         DbSet<KwKeyword> KwKeywords { get; }
         DbSet<KwAreaVolume> KwAreaVolumes { get; }
+        DbSet<KwLookup> KwLookups { get; }
         DbSet<KwAction> KwActions { get; }
 
         ChangeTracker ChangeTracker { get; }

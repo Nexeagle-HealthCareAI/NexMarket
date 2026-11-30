@@ -2001,7 +2001,29 @@ namespace SeemanchalOutreach.Domain.Entities
         public Guid KeywordId { get; set; }
         public string District { get; set; } = string.Empty;
         public int Volume { get; set; }
+        /// <summary>Last 12 months' searches in this district, oldest first: [{"m":"2026-01","v":88},…]</summary>
+        public string? VolumeJson { get; set; }
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// One Keyword Planner look-up made from NexMarket (ideas for some words, a page or a department; one idea per district;
+    /// a budget forecast), kept for 30 days so the same question doesn't spend Google's quota again.
+    /// </summary>
+    public class KwLookup
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        /// <summary>Hash of the kind and the question, so the same question finds the same row.</summary>
+        public string Key { get; set; } = string.Empty;
+        /// <summary>ideas | idea | forecast</summary>
+        public string Kind { get; set; } = "ideas";
+        /// <summary>The question as JSON (seeds, places, language…).</summary>
+        public string Query { get; set; } = string.Empty;
+        /// <summary>Google's answer, trimmed, as JSON.</summary>
+        public string Result { get; set; } = string.Empty;
+        public int Count { get; set; }
+        public string? CreatedBy { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 
     /// <summary>Something done for a topic: a website page, a Business Profile post, an ad group, a camp, a broadcast.</summary>

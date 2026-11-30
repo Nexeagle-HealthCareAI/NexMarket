@@ -118,6 +118,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<KwTopic> KwTopics => Set<KwTopic>();
         public DbSet<KwKeyword> KwKeywords => Set<KwKeyword>();
         public DbSet<KwAreaVolume> KwAreaVolumes => Set<KwAreaVolume>();
+        public DbSet<KwLookup> KwLookups => Set<KwLookup>();
         public DbSet<KwAction> KwActions => Set<KwAction>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -675,6 +676,13 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.ToTable("kw_area_volumes");
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.KeywordId, e.District }).IsUnique();
+            });
+            modelBuilder.Entity<KwLookup>(entity =>
+            {
+                entity.ToTable("kw_lookups");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.Key);
+                entity.HasIndex(e => e.CreatedAt);
             });
             modelBuilder.Entity<KwAction>(entity =>
             {

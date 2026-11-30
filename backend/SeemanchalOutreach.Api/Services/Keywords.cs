@@ -133,6 +133,7 @@ namespace SeemanchalOutreach.Api.Services
             ["Saharsa"] = new[] { "saharsa", "सहरसा" },
             ["Supaul"] = new[] { "supaul", "सुपौल" },
             ["Bhagalpur"] = new[] { "bhagalpur", "भागलपुर" },
+            ["Uttar Dinajpur"] = new[] { "uttar dinajpur", "raiganj", "dalkhola", "उत्तर दिनाजपुर" },
         };
 
         /// <summary>The district a phrase names, by district or block name; null when it names none.</summary>
@@ -433,7 +434,8 @@ namespace SeemanchalOutreach.Api.Services
                         if (term == null || saved.ContainsKey(term) || !s.TryGetProperty("geoTargetConstant", out var g)) continue;
                         var canonical = GoogleApi.Str(g, "canonicalName") ?? "";
                         var res = GoogleApi.Str(g, "resourceName");
-                        if (res != null && canonical.Contains("Bihar", StringComparison.OrdinalIgnoreCase) && canonical.Contains("India", StringComparison.OrdinalIgnoreCase))
+                        if (res != null && canonical.Contains("India", StringComparison.OrdinalIgnoreCase)
+                            && (canonical.Contains("Bihar", StringComparison.OrdinalIgnoreCase) || canonical.Contains("West Bengal", StringComparison.OrdinalIgnoreCase)))
                             saved[term] = res;
                     }
             await _settings.SetAsync(new Dictionary<string, string?> { [GeoKey] = JsonSerializer.Serialize(saved) }, Array.Empty<string>(), "keywords", ct);
@@ -498,6 +500,7 @@ namespace SeemanchalOutreach.Api.Services
                             var row = existing.FirstOrDefault(a => a.KeywordId == k.Id && a.District == d);
                             if (row == null) { row = new KwAreaVolume { KeywordId = k.Id, District = d }; _db.KwAreaVolumes.Add(row); existing.Add(row); }
                             row.Volume = vol;
+                            row.VolumeJson = MonthsJsonOf(m) ?? row.VolumeJson;
                             row.UpdatedAt = DateTime.UtcNow;
                         }
             }
@@ -512,20 +515,30 @@ namespace SeemanchalOutreach.Api.Services
             var high = GoogleApi.Num(m, "highTopOfPageBidMicros");
             k.BidLowMicros = low > 0 ? (long)low : null;
             k.BidHighMicros = high > 0 ? (long)high : null;
-            if (m.TryGetProperty("monthlySearchVolumes", out var mv) && mv.ValueKind == JsonValueKind.Array)
-            {
-                var months = new List<object>();
-                foreach (var e in mv.EnumerateArray())
-                {
-                    var name = GoogleApi.Str(e, "month") ?? "";
-                    var mi = Array.IndexOf(MonthNames, name) + 1;
-                    var y = (int)GoogleApi.Num(e, "year");
-                    if (mi <= 0 || y < 2000) continue;
-                    months.Add(new { m = $"{y:D4}-{mi:D2}", v = (long)GoogleApi.Num(e, "monthlySearches") });
-                }
-                if (months.Count > 0) k.VolumeJson = JsonSerializer.Serialize(months);
-            }
+            if (MonthsJsonOf(m) is string json) k.VolumeJson = json;
             k.VolumeAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Keyword Planner's monthlySearchVolumes as [{"m":"2026-01","v":880},…], oldest first; null when there are none.</summary>
+        public static string? MonthsJsonOf(JsonElement m)
+        {
+            var months = MonthlyOf(m);
+            return months.Count == 0 ? null : JsonSerializer.Serialize(months.Select(x => new { m = x.Month, v = x.Searches }));
+        }
+
+        /// <summary>Keyword Planner's monthlySearchVolumes as ("2026-01", 880)…, oldest first.</summary>
+        public static List<(string Month, long Searches)> MonthlyOf(JsonElement m)
+        {
+            var list = new List<(string, long)>();
+            if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("monthlySearchVolumes", out var mv) || mv.ValueKind != JsonValueKind.Array) return list;
+            foreach (var e in mv.EnumerateArray())
+            {
+                var mi = Array.IndexOf(MonthNames, GoogleApi.Str(e, "month") ?? "") + 1;
+                var y = (int)GoogleApi.Num(e, "year");
+                if (mi <= 0 || y < 2000) continue;
+                list.Add(($"{y:D4}-{mi:D2}", (long)GoogleApi.Num(e, "monthlySearches")));
+            }
+            return list.OrderBy(x => x.Item1, StringComparer.Ordinal).ToList();
         }
 
         /// <summary>Weekly Keyword Planner run is due.</summary>

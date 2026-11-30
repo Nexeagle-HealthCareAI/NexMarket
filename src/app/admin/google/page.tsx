@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, Globe, LayoutDashboard, MapPin, Megaphone, PlaySquare, Search, Settings2, Star } from 'lucide-react';
+import { Bot, Globe, LayoutDashboard, Lightbulb, MapPin, Megaphone, PlaySquare, Search, Settings2, Star } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, canView, useAccess, place } from '@/lib/crm/access';
 import AnalystPanel from '@/components/crm/AnalystPanel';
@@ -13,6 +13,7 @@ import { GoogleReviews } from '@/components/crm/google/GoogleReviews';
 import { AdsTab, ListingTab, SearchTab, WebsiteTab, YoutubeTab } from '@/components/crm/google/GoogleTabs';
 import { SOURCE_COLOR } from '@/components/crm/google/shared';
 import { GoogleSetup } from '@/components/crm/google/GoogleSetup';
+import { KeywordPlanner } from '@/components/crm/google/KeywordPlanner';
 
 /** One tab per Google account, each with its own numbers and breakdowns, around an overview, the reviews, the analyst and setup. */
 const TABS = [
@@ -23,6 +24,7 @@ const TABS = [
   { key: 'reviews', label: 'Reviews', icon: Star, admin: false, dates: false, source: null },
   { key: 'youtube', label: 'YouTube', icon: PlaySquare, admin: false, dates: true, source: 'youtube' },
   { key: 'ads', label: 'Google Ads', icon: Megaphone, admin: false, dates: true, source: 'google_ads' },
+  { key: 'planner', label: 'Keyword Planner', icon: Lightbulb, admin: false, dates: false, source: null },
   { key: 'ai', label: 'AI analyst', icon: Bot, admin: false, dates: false, source: null },
   { key: 'setup', label: 'Setup', icon: Settings2, admin: true, dates: false, source: null },
 ] as const;
@@ -48,7 +50,8 @@ function GooglePage() {
   const params = useSearchParams();
   const router = useRouter();
   const { access } = useAccess();
-  const tabs = TABS.filter((t) => (!t.admin || !!access?.isAdmin) && (t.key !== 'ai' || canView(access, 'analytics')));
+  const tabs = TABS.filter((t) => (!t.admin || !!access?.isAdmin) && (t.key !== 'ai' || canView(access, 'analytics'))
+    && (t.key !== 'planner' || canView(access, 'social') || canView(access, 'analytics')));
   const raw = params.get('tab') ?? 'overview';
   const asked = OLD[raw] ?? raw;
   const tab = (access && !tabs.some((t) => t.key === asked) ? 'overview' : asked) as typeof TABS[number]['key'];
@@ -116,6 +119,7 @@ function GooglePage() {
       {tab === 'reviews' && <GoogleReviews canReply={canEdit(access, 'social')} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'youtube' && <YoutubeTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ads' && <AdsTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'planner' && <KeywordPlanner editable={canEdit(access, 'social') || canEdit(access, 'analytics')} isAdmin={!!access?.isAdmin} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ai' && (
         <AnalystPanel scope="google"
           intro="The analyst reads the Google numbers NexMarket fetches (listing calls and directions, search terms, website visits, YouTube, Google Ads and reviews, totals only, no reviewer names) next to the leads Google brought and admissions by department, and turns them into actions for the marketing team. It writes a new briefing every week."

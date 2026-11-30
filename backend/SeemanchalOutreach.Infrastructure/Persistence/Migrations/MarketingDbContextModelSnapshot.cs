@@ -2825,12 +2825,55 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<int>("Volume")
                         .HasColumnType("integer");
 
+                    b.Property<string>("VolumeJson")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeywordId", "District")
                         .IsUnique();
 
                     b.ToTable("kw_area_volumes", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwLookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Key");
+
+                    b.ToTable("kw_lookups", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwKeyword", b =>
