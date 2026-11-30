@@ -333,8 +333,8 @@ function LinkEditor({ link, channels, onClose, onSaved }: { link: LinkItem | nul
           {kind !== 'place' && <label className="crm-field">Goes out on<input className="crm-input" type="date" value={publishedOn} onChange={(e) => setPublishedOn(e.target.value)} /></label>}
         </div>
         {social && (
-          <label className="crm-field">Instagram or Facebook post ID (optional)
-            <input className="crm-input" value={mediaId} onChange={(e) => setMediaId(e.target.value.replace(/[^\d_]/g, ''))} inputMode="numeric" placeholder="Add after it is published" />
+          <label className="crm-field">Instagram or Facebook post link (optional)
+            <input className="crm-input" value={mediaId} onChange={(e) => setMediaId(e.target.value.trim())} inputMode="url" placeholder="Paste the post’s link after it is published" />
           </label>
         )}
         {(social || kind === 'ad') && (

@@ -5,7 +5,7 @@ import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, rupees, Skeleton, useLoader } from '@/components/crm/ui';
 
 interface ContentRow {
-  id: string; code?: string | null; name: string; kind: string; channel: string; topic?: string | null; publishedOn?: string | null; broadcast: boolean;
+  id: string; code?: string | null; name: string; kind: string; channel: string; topic?: string | null; publishedOn?: string | null; broadcast: boolean; isActive?: boolean;
   leads: number; firstTouch: number; came: number; admitted: number; cost?: number | null; perLead?: number | null; perPatient?: number | null;
   /** The Instagram or Facebook post it went out as, with its numbers from Meta (fetched every morning). */
   post?: { channel: string; views?: number | null; reach?: number | null; saves?: number | null; shares?: number | null; likes?: number | null; comments?: number | null; permalink?: string | null; at?: string | null; perThousand?: number | null } | null;
@@ -30,7 +30,8 @@ export function ContentReport({ days }: { days: number }) {
   const data = useLoader(() => crm.get<ContentRes>(`/api/v1/lead-sources/content?days=${days}`), [days]);
   const [sort, setSort] = useState<typeof SORTS[number]['key']>('came');
   const d = data.data;
-  const rows = d ? [...d.rows].filter((r) => r.leads > 0).sort((a, b) => sort === 'perPatient'
+  // Reels and posts tied to their post show even with no leads yet: their views say whether anyone saw them.
+  const rows = d ? [...d.rows].filter((r) => r.leads > 0 || r.post != null || (r.isActive && SOCIAL.has(r.kind))).sort((a, b) => sort === 'perPatient'
     ? (a.perPatient ?? Number.MAX_SAFE_INTEGER) - (b.perPatient ?? Number.MAX_SAFE_INTEGER)
     : sort === 'views' ? ((b.post?.views ?? b.post?.reach ?? -1) - (a.post?.views ?? a.post?.reach ?? -1)) || (b.leads - a.leads)
     : (b[sort] - a[sort]) || (b.leads - a.leads)) : [];
@@ -51,7 +52,7 @@ export function ContentReport({ days }: { days: number }) {
         </div>
         {data.error && <div style={{ padding: '0 22px 16px' }}><ErrorBox message={data.error} onRetry={data.reload} /></div>}
         {!d ? <div style={{ padding: '0 22px 16px' }}><Skeleton h={160} /></div> : rows.length === 0 ? (
-          <Empty title="No content has brought leads in this period yet"><span className="crm-sub">Add reels, posts and ads above before they go out, and use their links and caption line.</span></Empty>
+          <Empty title="No content in this period yet"><span className="crm-sub">Add reels, posts and ads above before they go out, and use their links and caption line.</span></Empty>
         ) : (
           <div className="crm-table-wrap">
             <table className="crm-table" style={{ minWidth: 960 }}>
@@ -67,7 +68,7 @@ export function ContentReport({ days }: { days: number }) {
                           {r.post.reach != null && <>{n(r.post.reach)} reached · </>}{r.post.saves != null && <>{n(r.post.saves)} saves · </>}{r.post.shares != null && <>{n(r.post.shares)} shares · </>}
                           {r.post.permalink ? <a href={r.post.permalink} target="_blank" rel="noopener noreferrer">Open on {r.post.channel === 'instagram' ? 'Instagram' : 'Facebook'}</a> : (r.post.channel === 'instagram' ? 'Instagram' : 'Facebook')}
                         </div>
-                      ) : SOCIAL.has(r.kind) && !r.broadcast ? <div className="crm-cell-sub">{r.tied ? 'Numbers come with the next morning’s fetch' : 'Not matched to a post yet: put the code in its caption'}</div> : null}
+                      ) : SOCIAL.has(r.kind) && !r.broadcast && (r.channel === 'instagram' || r.channel === 'facebook') ? <div className="crm-cell-sub">{r.tied ? 'That post isn’t among the fetched posts: check its link' : 'Not matched to a post yet: put the code in its caption, or paste the post’s link on it'}</div> : null}
                     </td>
                     <td className="num">{n(r.post?.views ?? r.post?.reach)}</td>
                     <td className="num">{r.post?.perThousand != null ? r.post.perThousand : '–'}</td>

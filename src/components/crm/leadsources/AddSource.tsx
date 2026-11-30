@@ -186,8 +186,9 @@ export function AddSource({ channels, start, onClose, onAdded, copy, onQr }: {
                 <summary>More: post ID and Meta ad ID</summary>
                 <div className="ls-form">
                   {social && (
-                    <label className="crm-field">Instagram or Facebook post ID
-                      <input className="crm-input" value={mediaId} onChange={(e) => setMediaId(e.target.value.replace(/[^\d_]/g, ''))} inputMode="numeric" placeholder="Add after it is published" />
+                    <label className="crm-field">Instagram or Facebook post link
+                      <input className="crm-input" value={mediaId} onChange={(e) => setMediaId(e.target.value.trim())} inputMode="url" placeholder="Paste the post’s link after it is published" />
+                      <span className="crm-sub lsa-help">Ties its views, reach and saves to the leads it brings. Not needed when the caption carries the code.</span>
                     </label>
                   )}
                   <label className="crm-field">Meta ad ID, if it runs as an ad

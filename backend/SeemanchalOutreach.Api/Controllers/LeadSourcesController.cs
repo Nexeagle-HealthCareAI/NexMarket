@@ -220,7 +220,17 @@ namespace SeemanchalOutreach.Api.Controllers
             if (d.MediaId != null)
             {
                 var v = d.MediaId.Trim();
-                if (v.Length > 0 && !Regex.IsMatch(v, @"^[0-9_]{5,60}$")) return "The Instagram or Facebook post ID is a long number (from the post's insights or its link).";
+                // The post's link (instagram.com/reel/…, facebook.com/…) works too, once the post has been fetched into Social.
+                if (v.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    static string Bare(string u) => u.Split('?', '#')[0].TrimEnd('/').ToLowerInvariant().Replace("://m.", "://www.").Replace("://instagram.com", "://www.instagram.com");
+                    var want = Bare(v);
+                    var posts = await _db.SocialPosts.AsNoTracking().Where(p => p.ExternalId != null && p.Permalink != null).Select(p => new { p.ExternalId, p.Permalink }).ToListAsync(ct);
+                    var hit = posts.FirstOrDefault(p => Bare(p.Permalink!) == want);
+                    if (hit == null) return "That post isn't in NexMarket yet. Fetch posts in Social (it also happens every morning), then paste its link again.";
+                    v = hit.ExternalId!;
+                }
+                if (v.Length > 0 && !Regex.IsMatch(v, @"^[0-9_]{5,60}$")) return "Paste the post's link, or its ID (a long number).";
                 l.MediaId = v.Length == 0 ? null : v;
             }
             if (d.AdId != null)
