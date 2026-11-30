@@ -10,7 +10,7 @@ import {
   type ActionKind, type KwActionRow, type Person,
 } from './shared';
 
-interface TopicRes {
+export interface TopicRes {
   topic: {
     id: string; name: string; department?: string | null; intent: string; status: string; ownerId?: string | null; ownerName?: string | null;
     matchTerms: string; note?: string | null; score: number; demand: number; valuePct: number; gapPct: number; bestPosition?: number | null;
@@ -67,7 +67,7 @@ export function TopicView({ id, people, editable, topics, onBack, toast }: {
   return (
     <div className="kw-stack">
       <div className="kw-topic-head">
-        <button type="button" className="wa-link kw-back" onClick={onBack}><ArrowLeft size={14} aria-hidden /> All opportunities</button>
+        <button type="button" className="wa-link kw-back" onClick={onBack}><ArrowLeft size={14} aria-hidden /> Back</button>
         <div className="kw-topic-title">
           <div>
             <h2 className="kw-h1">{t.name}</h2>

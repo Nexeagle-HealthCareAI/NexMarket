@@ -617,7 +617,7 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var actions = await _db.KwActions.AsNoTracking().OrderBy(a => a.DueOn ?? DateOnly.MaxValue).ThenByDescending(a => a.UpdatedAt).Take(500).ToListAsync(ct);
             var topicIds = actions.Select(a => a.TopicId).Distinct().ToList();
-            var topics = await _db.KwTopics.AsNoTracking().Where(t => topicIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => new { t.Name, t.Score, t.Demand }, ct);
+            var topics = await _db.KwTopics.AsNoTracking().Where(t => topicIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => new { t.Name, t.Score, t.Demand, t.Department }, ct);
             var names = await NamesAsync(actions.Select(a => a.OwnerId), ct);
             var leads = (await LeadsAsync(365, ct)).Select(l => (l.Text, l.SourceRef, l.LandingPage, l.Status)).ToList();
             return Ok(new
@@ -626,7 +626,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 items = actions.Select(a => new
                 {
                     action = ActionRow(a, names, leads),
-                    topic = topics.TryGetValue(a.TopicId, out var t) ? new { id = a.TopicId, t.Name, t.Score, t.Demand } : null,
+                    topic = topics.TryGetValue(a.TopicId, out var t) ? new { id = a.TopicId, t.Name, t.Score, t.Demand, t.Department } : null,
                 }),
             });
         }
