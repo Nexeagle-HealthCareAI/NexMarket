@@ -133,7 +133,7 @@ export function AllAreas({ onOpen }: { onOpen: (id: string) => void }) {
                 </span>
                 <span className="crm-sub">{place(a)} · {a.assigned ? `${a.submitted} of ${a.assigned} done` : 'nobody given yet'}</span>
                 <span className="fa-bar" aria-hidden><i style={{ width: `${pct}%`, background: COLOR[a.state] }} /></span>
-                <span className="fa-row-foot"><span>{a.km} km · {a.spots} spots</span><span className={l.warn ? 'is-bad' : undefined}>{l.text}</span></span>
+                <span className="fa-row-foot"><span>{a.km} km · {a.spots} {a.spots === 1 ? 'spot' : 'spots'}</span><span className={l.warn ? 'is-bad' : undefined}>{l.text}</span></span>
               </button>
             );
           })}
@@ -152,6 +152,7 @@ export function AllAreas({ onOpen }: { onOpen: (id: string) => void }) {
             <span><i className="is-draft" />Draft</span>
             <span><b className="is-main" />Main road walked</span>
             <span><b className="is-village" />Village road walked</span>
+            <span><b className="is-unset" />Road type not set</span>
             <span><em className="is-out" />Spot outside its area</span>
           </div>
           {sel && (
@@ -206,8 +207,9 @@ function AreasMap({ data, ids, picked, onPick, layers }: { data: MapRes; ids: Se
       map.addLayer({ id: 'fa-area-line', type: 'line', source: 'fa-areas', filter: ['!', ['in', ['get', 'state'], ['literal', ['late', 'draft']]]], paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['==', ['get', 'picked'], 1], 4, 2.5] } });
       map.addLayer({ id: 'fa-area-dash', type: 'line', source: 'fa-areas', filter: ['in', ['get', 'state'], ['literal', ['late', 'draft']]], paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['==', ['get', 'picked'], 1], 4, 2.5], 'line-dasharray': [2.5, 1.5] } });
       map.addLayer({ id: 'fa-track-casing', type: 'line', source: 'fa-tracks', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5 } });
-      map.addLayer({ id: 'fa-track-main', type: 'line', source: 'fa-tracks', filter: ['==', ['get', 'main'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0a4e94', 'line-width': 3 } });
-      map.addLayer({ id: 'fa-track-village', type: 'line', source: 'fa-tracks', filter: ['!=', ['get', 'main'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#d9822b', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
+      map.addLayer({ id: 'fa-track-main', type: 'line', source: 'fa-tracks', filter: ['==', ['get', 'kind'], 'main'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0a4e94', 'line-width': 3 } });
+      map.addLayer({ id: 'fa-track-village', type: 'line', source: 'fa-tracks', filter: ['==', ['get', 'kind'], 'village'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#d9822b', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
+      map.addLayer({ id: 'fa-track-unset', type: 'line', source: 'fa-tracks', filter: ['==', ['get', 'kind'], 'unset'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#6b7280', 'line-width': 3 } });
       map.addLayer({ id: 'fa-hoard', type: 'circle', source: 'fa-hoard', paint: { 'circle-radius': 5, 'circle-color': '#7b3fe4', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
       map.addLayer({ id: 'fa-spots', type: 'circle', source: 'fa-spots', paint: { 'circle-radius': ['case', ['get', 'inside'], 4.5, 5.5], 'circle-color': ['case', ['get', 'inside'], '#ffffff', '#d9822b'], 'circle-stroke-color': ['case', ['get', 'inside'], '#0f172a', '#ffffff'], 'circle-stroke-width': 1.5 } });
       map.on('click', 'fa-area-fill', (e) => { const id = e.features?.[0]?.properties?.id as string | undefined; if (id) onPickRef.current(id); });
@@ -223,7 +225,10 @@ function AreasMap({ data, ids, picked, onPick, layers }: { data: MapRes; ids: Se
     map.on('style.load', add);
     map.on('load', add);
     if (map.isStyleLoaded()) add();
-    return () => { map.remove(); mapRef.current = null; };
+    // The box can change size after the map is made (the page settling, the list wrapping above it on a narrow screen).
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(box.current);
+    return () => { ro.disconnect(); map.remove(); mapRef.current = null; };
   }, []);
 
   // Areas, routes, spots and hoardings.
@@ -236,7 +241,7 @@ function AreasMap({ data, ids, picked, onPick, layers }: { data: MapRes; ids: Se
       geometry: { type: 'Polygon', coordinates: [[...a.area, a.area[0]]] },
     })) });
     set('fa-tracks', layers.routes ? { type: 'FeatureCollection', features: data.tracks.filter((t) => ids.has(t.surveyId) && t.points.length > 1).map((t) => ({
-      type: 'Feature', properties: { main: t.main }, geometry: { type: 'LineString', coordinates: t.points.map(([lat, lng]) => [lng, lat]) },
+      type: 'Feature', properties: { kind: t.main ? 'main' : t.roadType ? 'village' : 'unset' }, geometry: { type: 'LineString', coordinates: t.points.map(([lat, lng]) => [lng, lat]) },
     })) } : EMPTY);
     set('fa-spots', layers.spots ? { type: 'FeatureCollection', features: data.spots.filter((s) => ids.has(s.surveyId)).map((s) => ({
       type: 'Feature', properties: { inside: s.inside, type: s.type, name: s.name ?? '', person: s.person }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] },

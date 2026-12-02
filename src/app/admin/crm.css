@@ -5525,10 +5525,10 @@ a.crm-btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .fa-pill.is-done { color: var(--ok-ink); background: var(--ok-soft); }
 .fa-pill.is-draft { color: var(--text-2); background: var(--grey-soft); }
 .fa-mapwrap { flex: 999 1 520px; min-width: 0; position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; min-height: 620px; background: #e9eef3; }
-.fa-map { position: absolute; inset: 0; }
+.fa-map, .fa-map.maplibregl-map { position: absolute; inset: 0; }
 .fa-layers { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 80px); }
-.fa-layers .crm-chip { box-shadow: 0 2px 6px rgba(15, 23, 42, .1); background: var(--card); }
-.fa-layers .crm-chip[aria-pressed="true"] { background: var(--accent-soft); }
+.fa-layers .crm-chip { box-shadow: 0 2px 6px rgba(15, 23, 42, .1); }
+.fa-layers .crm-chip[aria-pressed="false"] { background: var(--card); }
 .fa-legend { position: absolute; left: 12px; bottom: 28px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
 .fa-legend strong { color: var(--text); }
 .fa-legend span { display: flex; gap: 6px; align-items: center; }
@@ -5539,6 +5539,7 @@ a.crm-btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .fa-legend i.is-draft { border-color: #8a94a6; border-style: dashed; }
 .fa-legend b { width: 16px; height: 0; border-top: 3px solid #0a4e94; }
 .fa-legend b.is-village { border-top: 3px dashed #d9822b; }
+.fa-legend b.is-unset { border-top: 3px solid #6b7280; }
 .fa-legend em { width: 10px; height: 10px; border-radius: 50%; background: #d9822b; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #d9822b; }
 .fa-card { position: absolute; top: 12px; right: 52px; width: min(330px, calc(100% - 24px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 28px rgba(15, 23, 42, .16); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .fa-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
