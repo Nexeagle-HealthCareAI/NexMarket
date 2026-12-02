@@ -295,6 +295,20 @@ namespace SeemanchalOutreach.Api.Controllers
             var listing = await _db.ChannelMetrics.AsNoTracking()
                 .Where(m => m.Source == "gbp" && m.Metric == "keyword_views" && m.Date >= m0 && m.Date <= r.To)
                 .Select(m => new { m.Dimension, m.Value, m.Label, m.Date }).ToListAsync(ct);
+            // Google releases a month's terms only after the month ends, so a recent range (the last 7 or 30 days)
+            // often has none yet: show the latest month Google has given instead, and say so.
+            var latestOnly = false;
+            if (listing.Count == 0)
+            {
+                var last = await _db.ChannelMetrics.AsNoTracking().Where(m => m.Source == "gbp" && m.Metric == "keyword_views" && m.Date <= r.To)
+                    .OrderByDescending(m => m.Date).Select(m => (DateOnly?)m.Date).FirstOrDefaultAsync(ct);
+                if (last != null)
+                {
+                    listing = await _db.ChannelMetrics.AsNoTracking().Where(m => m.Source == "gbp" && m.Metric == "keyword_views" && m.Date == last.Value)
+                        .Select(m => new { m.Dimension, m.Value, m.Label, m.Date }).ToListAsync(ct);
+                    latestOnly = true;
+                }
+            }
             var months = listing.Select(x => x.Date).Distinct().OrderBy(d => d).ToList();
             var keywords = listing.GroupBy(x => x.Dimension)
                 .Select(g => new { term = g.Key[8..], views = g.Sum(x => x.Value), under = g.All(x => x.Label == "under") })
@@ -306,7 +320,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 range = new { from = r.From, to = r.To },
                 status = Status(),
                 queries,
-                listing = new { months = months.Select(d => d.ToString("yyyy-MM")), keywords },
+                listing = new { months = months.Select(d => d.ToString("yyyy-MM")), keywords, latestOnly },
             });
         }
 

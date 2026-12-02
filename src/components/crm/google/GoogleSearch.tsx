@@ -11,7 +11,7 @@ import { place } from '@/lib/crm/access';
 interface Res {
   status: GoogleStatus;
   queries: { term: string; clicks: number; impressions: number; ctr: number; position?: number | null }[];
-  listing: { months: string[]; keywords: { term: string; views: number; under: boolean }[] };
+  listing: { months: string[]; keywords: { term: string; views: number; under: boolean }[]; latestOnly?: boolean };
 }
 
 const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -48,7 +48,12 @@ export function GoogleSearch({ range, only }: { range: DateRangeValue; only?: 'l
           <h2 className="crm-h2" style={{ margin: 0 }}>Searches that showed the Google listing</h2>
           {only && <label className="crm-search gs-find"><Search size={15} aria-hidden /><span className="crm-sr">Find a search term</span><input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a word" /></label>}
           </div>
-          <p className="crm-sub" style={{ margin: 0 }}>What people typed into Google Search or Maps when the {place()}&apos;s listing appeared{months.length ? ` (${months.length === 1 ? months[0] : `${months[0]} – ${months[months.length - 1]}`}; Google gives these by month)` : ''}.</p>
+          <p className="crm-sub" style={{ margin: 0 }}>
+            What people typed into Google Search or Maps when the {place()}&apos;s listing appeared
+            {data.listing.latestOnly && months.length
+              ? `. Google gives these a few days after each month ends, so this is ${months[0]}, the latest month it has released.`
+              : months.length ? ` (${months.length === 1 ? months[0] : `${months[0]} – ${months[months.length - 1]}`}; Google gives these by month).` : '.'}
+          </p>
           {!data.status.sources.gbp ? <p className="crm-sub">Pick the Business Profile in Setup to see these.</p> : data.listing.keywords.length === 0 ? <Empty title={qd ? 'No term matches' : 'Nothing yet'} /> : (
             <div className="crm-table-wrap">
               <table className="crm-table">
