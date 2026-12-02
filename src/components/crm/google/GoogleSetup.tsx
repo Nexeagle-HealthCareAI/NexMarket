@@ -147,7 +147,7 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
               <span className="gg-copy"><code>{data.redirectUri}</code><button type="button" className="crm-btn is-secondary is-sm" onClick={() => void copy(data.redirectUri)}><Copy size={13} aria-hidden /> Copy</button></span>
               Create, then copy the <strong>Client ID</strong> and <strong>Client secret</strong> into the boxes below.</li>
             <li><strong>Business Profile only:</strong> Google gives these APIs zero quota until it approves the project. Fill in Google&apos;s <a href="https://developers.google.com/my-business/content/prereqs" target="_blank" rel="noreferrer">Business Profile API access request <ExternalLink size={12} aria-hidden /></a> with the project number; approval usually takes a few days. Everything else works straight away.</li>
-            <li><strong>Google Ads only:</strong> in Google Ads → Tools → <strong>API Center</strong>, apply for a developer token (Basic access is enough) and paste it below.</li>
+            <li><strong>Google Ads only:</strong> in Google Cloud open <a href="https://console.cloud.google.com/apis/api/googleads.googleapis.com/overview" target="_blank" rel="noreferrer">Google Ads API → Overview <ExternalLink size={12} aria-hidden /></a> and request <strong>Explorer</strong> access (enough to read spend, clicks and calls). Keyword Planner needs <strong>Basic</strong> access, which first asks Google to verify the project&apos;s brand. Since September 2026 no developer token is needed.</li>
           </ol>
         )}
         <div className="gg-form">
@@ -157,9 +157,11 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
           <label className="crm-field">Client secret {data.clientSecret && <span className="crm-sub">saved {data.clientSecret}</span>}
             <input className="crm-input" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={data.clientSecret ? 'Leave empty to keep the saved one' : 'GOCSPX-…'} autoComplete="new-password" spellCheck={false} />
           </label>
-          <label className="crm-field">Google Ads developer token <span className="crm-sub">(optional){data.adsDeveloperToken ? ` · saved ${data.adsDeveloperToken}` : ''}</span>
-            <input className="crm-input" type="password" value={devToken} onChange={(e) => setDevToken(e.target.value)} placeholder={data.adsDeveloperToken ? 'Leave empty to keep the saved one' : `Only if the ${place()} runs Google ads`} autoComplete="new-password" spellCheck={false} />
-          </label>
+          {data.adsDeveloperToken && (
+            <label className="crm-field">Google Ads developer token <span className="crm-sub">saved {data.adsDeveloperToken} · no longer needed; Google ignores it</span>
+              <input className="crm-input" type="password" value={devToken} onChange={(e) => setDevToken(e.target.value)} placeholder="Leave empty to keep the saved one" autoComplete="new-password" spellCheck={false} />
+            </label>
+          )}
           <label className="crm-field">Google Ads API version
             <input className="crm-input" value={adsVersion} onChange={(e) => setAdsVersion(e.target.value)} style={{ maxWidth: 120 }} />
             <span className="crm-sub">Google retires old versions about once a year; if Ads stops working, raise this (v25 → v26…).</span>

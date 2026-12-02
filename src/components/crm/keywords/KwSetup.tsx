@@ -48,7 +48,7 @@ export function KwSetup({ status, people, editable, onChanged, onOpen, toast }: 
             </li>
           ))}
         </ul>
-        {g && (!g.gsc || !g.gbp || !g.ads) && <p className="crm-sub" style={{ margin: 0 }}>Connect the missing ones in <Link className="wa-link" href="/admin/google?tab=setup">Google → Setup</Link>. Keyword Planner uses the same Google Ads account and developer token.</p>}
+        {g && (!g.gsc || !g.gbp || !g.ads) && <p className="crm-sub" style={{ margin: 0 }}>Connect the missing ones in <Link className="wa-link" href="/admin/google?tab=setup">Google → Setup</Link>. Keyword Planner uses the same Google Ads account, and needs Basic access on the Google Cloud project.</p>}
         <p className="crm-sub" style={{ margin: 0 }}>
           Last refresh {when(status?.runAt)} (every morning with the Google fetch). Keyword Planner last ran {when(status?.plannerAt)}
           {status?.plannerResult && status.plannerResult !== 'ok' ? <>: <span className="kw-warn">{status.plannerResult}</span></> : '.'}

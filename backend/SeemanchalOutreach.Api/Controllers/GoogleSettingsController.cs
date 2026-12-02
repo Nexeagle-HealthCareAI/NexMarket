@@ -249,7 +249,6 @@ namespace SeemanchalOutreach.Api.Controllers
             });
             var ads = Part(async () =>
             {
-                if (string.IsNullOrWhiteSpace(c.AdsDeveloperToken)) throw new GoogleFail("Add the Google Ads developer token above to see ad accounts.");
                 using var d = await Fetch($"https://googleads.googleapis.com/{c.AdsVersion}/customers:listAccessibleCustomers", GoogleSyncService.AdsHeaders(c, ""));
                 var list = new List<object>();
                 if (!d.RootElement.TryGetProperty("resourceNames", out var names)) return list;

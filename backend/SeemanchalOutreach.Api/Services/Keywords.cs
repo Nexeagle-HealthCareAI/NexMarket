@@ -446,7 +446,6 @@ namespace SeemanchalOutreach.Api.Services
             Dictionary<string, string> places, Func<string, string, KwKeyword> get, CancellationToken ct)
         {
             if (!cfg.Connected || string.IsNullOrWhiteSpace(cfg.AdsCustomer)) return (false, "Connect Google Ads in Google → Setup to get search volumes.");
-            if (string.IsNullOrWhiteSpace(cfg.AdsDeveloperToken)) return (false, "Add the Google Ads developer token in Google → Setup to get search volumes.");
             var districts = places.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var (geo, geoErr) = await GeoAsync(cfg, districts, ct);
             if (!geo.TryGetValue("Bihar", out var bihar)) return (false, geoErr ?? "Google didn't find Bihar for Keyword Planner.");

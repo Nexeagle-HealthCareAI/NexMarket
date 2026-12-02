@@ -157,7 +157,6 @@ namespace SeemanchalOutreach.Api.Services
             var cfg = GoogleConfig.Load(_settings);
             if (!cfg.Connected) return (false, "Connect Google in Google → Setup first.", cfg);
             if (string.IsNullOrWhiteSpace(cfg.AdsCustomer)) return (false, "Keyword Planner works through a Google Ads account. Pick the ad account in Google → Setup (it can stay paused, with no spend).", cfg);
-            if (string.IsNullOrWhiteSpace(cfg.AdsDeveloperToken)) return (false, "Add the Google Ads developer token in Google → Setup (Google Ads → Tools → API Center).", cfg);
             return (true, null, cfg);
         }
 

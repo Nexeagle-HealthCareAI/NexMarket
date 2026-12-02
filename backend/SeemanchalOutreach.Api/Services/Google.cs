@@ -322,12 +322,21 @@ namespace SeemanchalOutreach.Api.Services
                             if (Str(x, "reason") is string r) reason = r;
                             // Google Ads puts its real error deep inside.
                             if (x.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array)
-                                foreach (var ae in errs.EnumerateArray()) if (Str(ae, "message") is string am) { msg = am; break; }
+                                foreach (var ae in errs.EnumerateArray())
+                                {
+                                    if (ae.TryGetProperty("errorCode", out var code) && code.ValueKind == JsonValueKind.Object)
+                                        foreach (var c in code.EnumerateObject()) if (c.Value.ValueKind == JsonValueKind.String) reason = c.Value.GetString();
+                                    if (Str(ae, "message") is string am) { msg = am; break; }
+                                }
                         }
                 }
             }
             if (reason == "SERVICE_DISABLED" || (msg?.Contains("has not been used in project") ?? false))
                 return "This Google API is switched off in the hospital's Google Cloud project. Turn it on in Google Cloud → APIs & Services → Library, wait a few minutes, then try again.";
+            if (reason is "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION" or "DEVELOPER_TOKEN_NOT_APPROVED" or "ACTION_NOT_PERMITTED")
+                return "The hospital's Google Cloud project can only reach test ad accounts so far. In Google Cloud → Google Ads API → Overview, request Explorer or Basic access for this project, then try again.";
+            if (reason is "USER_PERMISSION_DENIED")
+                return "The Google account connected to NexMarket can't open this ad account. Add it as a user on the ad account, or pick the ad account through its manager account.";
             if (status == 429 && (msg?.Contains("Quota", StringComparison.OrdinalIgnoreCase) ?? false))
                 return "Google gives this API no quota yet. For Business Profile, the project must be approved by Google first (Google → Setup explains how).";
             if (status == 403 && msg == null) return "Google says this account doesn't have access.";
@@ -802,7 +811,6 @@ namespace SeemanchalOutreach.Api.Services
         private async Task<(List<Point>, string?)> AdsAsync(GoogleConfig cfg, DateOnly from, DateOnly to, CancellationToken ct)
         {
             var points = new List<Point>();
-            if (string.IsNullOrWhiteSpace(cfg.AdsDeveloperToken)) return (points, "Add the Google Ads developer token in Setup.");
             var query = "SELECT segments.date, campaign.id, campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.phone_calls "
                 + $"FROM campaign WHERE segments.date BETWEEN '{D(from)}' AND '{D(to)}' AND metrics.impressions > 0";
             string? token = null;
@@ -868,9 +876,14 @@ namespace SeemanchalOutreach.Api.Services
             return (points, null);
         }
 
+        /// <summary>
+        /// Since September 2026 Google Ads API access belongs to the Google Cloud project (Google Cloud → Google Ads API →
+        /// Overview), and the developer token is ignored and soon refused. It is sent only when an older setup saved one.
+        /// </summary>
         public static Dictionary<string, string> AdsHeaders(GoogleConfig cfg, string? loginCustomer = null)
         {
-            var h = new Dictionary<string, string> { ["developer-token"] = cfg.AdsDeveloperToken ?? "" };
+            var h = new Dictionary<string, string>();
+            if (!string.IsNullOrWhiteSpace(cfg.AdsDeveloperToken)) h["developer-token"] = cfg.AdsDeveloperToken!;
             var login = loginCustomer ?? cfg.AdsLoginCustomer;
             if (!string.IsNullOrWhiteSpace(login)) h["login-customer-id"] = login;
             return h;

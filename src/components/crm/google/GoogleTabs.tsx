@@ -129,7 +129,7 @@ export function AdsTab({ range, onTab, toast }: Props) {
   ];
   return (
     <SourceTab source="google_ads" title="Google Ads" kpis={kpis} range={range} onTab={onTab}
-      setupHint="Pick the Google Ads account in Google → Setup (it needs the developer token from Google Ads → API Center).">
+      setupHint="Pick the Google Ads account in Google → Setup (the Google Cloud project needs Google Ads API access: Explorer or Basic).">
       <GoogleWebsite range={range} toast={toast} only="ads" />
       <Breakdown source="google_ads" dim="term" range={range} title="What people searched before an ad showed" keyLabel="Search term" search="Find a search term" take={20}
         sub="Words with spend but no leads are candidates for negative keywords; words that bring patients deserve their own ad group."

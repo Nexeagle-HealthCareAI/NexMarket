@@ -209,7 +209,7 @@ namespace SeemanchalOutreach.Api.Controllers
             try { if (_settings.Get(KeywordService.GeoKey) is { Length: > 0 } j) geo = JsonSerializer.Deserialize<Dictionary<string, string>>(j); } catch (JsonException) { }
             return Ok(new
             {
-                google = new { connected = cfg.Connected, gsc = cfg.GscSite != null, gbp = cfg.GbpLocation != null, ads = cfg.AdsCustomer != null, developerToken = !string.IsNullOrWhiteSpace(cfg.AdsDeveloperToken) },
+                google = new { connected = cfg.Connected, gsc = cfg.GscSite != null, gbp = cfg.GbpLocation != null, ads = cfg.AdsCustomer != null, developerToken = cfg.AdsCustomer != null },
                 runAt = _settings.Get(KeywordService.RunAtKey),
                 plannerAt = _settings.Get(KeywordService.PlannerAtKey),
                 plannerResult = _settings.Get(KeywordService.PlannerResultKey),
