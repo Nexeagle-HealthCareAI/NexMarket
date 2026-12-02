@@ -1964,6 +1964,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SurveyId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ZoneJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ZoneName")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AgentId");
@@ -2030,6 +2036,24 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("HoardingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewState")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 

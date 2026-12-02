@@ -11,7 +11,7 @@ import { takePhoto } from '../lib/photo';
 import { quickPosition } from '../lib/location';
 import { uuid, nowIso } from '../lib/util';
 import {
-  addPoint, areaLatLng, colorOf, fieldSurvey, lastRoadType, localAnswers, localKm, localLines, localSpots, recording, removeSpot,
+  addPoint, areaLatLng, arrowTo, colorOf, fieldSurvey, lastRoadType, whatsLeft, localAnswers, localKm, localLines, localSpots, recording, removeSpot,
   saveAnswers, saveSpot, startRecording, stopRecording, switchRoad, syncFieldSurveys, waitingToSend,
 } from '../lib/fieldSurvey';
 import { C } from '../theme';
@@ -68,21 +68,28 @@ export default function FieldSurveyScreen() {
   }, []);
 
   const c = item?.config;
+  const left = useMemo(() => whatsLeft(item, lines, me), [item, lines, me]);
   const data: MapData = useMemo(() => ({
     stops: [],
     me: me ? { lat: me.lat, lng: me.lng } : null,
     nav: follow && me ? { follow: true, heading: me.heading } : null,
     area: c ? areaLatLng(c.area) : [],
+    zone: item?.zone ? areaLatLng(item.zone.area) : undefined,
+    gaps: left?.gaps, next: left?.nextSquare ?? null,
     lines: lines.map((l) => ({ color: colorOf(c?.roadTypes ?? [], l.roadType), points: l.points })),
     marks: spots.map((s) => ({ id: s.clientId, lat: s.lat, lng: s.lng, color: colorOf(c?.spotTypes ?? [], s.type) })),
     pick, keepView: true,
-  }), [me, follow, c, lines, spots, pick]);
+  }), [me, follow, c, item, left, lines, spots, pick]);
 
   if (!c) {
     return <Screen header={<TopBar title={t('fsTitle')} />}><Empty text={t('fsListEmpty')} icon="route" /></Screen>;
   }
   const closed = c.status === 'closed';
   const outside = me ? !inside(c.area, me.lat, me.lng) : false;
+  const zone = item?.zone && item.zone.area.length >= 3 ? item.zone : null;
+  const outsideZone = !outside && !!me && !!zone && !inside(zone.area, me.lat, me.lng);
+  const askRoad = recordingHere && !road && c.roadTypes.length > 0;
+  const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 
   const toggleRec = async () => {
     if (recordingHere) { await stopRecording(); return; }
@@ -140,14 +147,41 @@ export default function FieldSurveyScreen() {
             <Btn label={t('fsCancel')} small kind="secondary" onPress={() => setPick(false)} />
           </View>
         )}
-        {outside && !pick && (
-          <View style={{ position: 'absolute', left: 12, top: 12, backgroundColor: '#fff4e0', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginRight: 70 }}>
-            <T style={{ color: '#8a5100', fontSize: 13, fontWeight: '600' }}>{t('fsOutside')}</T>
+        {!pick && (
+          <View style={{ position: 'absolute', left: 12, right: 70, top: 12, gap: 8 }}>
+            {(outside || outsideZone) && (
+              <View style={{ alignSelf: 'flex-start', backgroundColor: '#fff4e0', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 }}>
+                <T style={{ color: '#8a5100', fontSize: 13, fontWeight: '600' }}>{outside ? t('fsOutside') : t('fsOutsideZone', { zone: zone?.name ?? '' })}</T>
+              </View>
+            )}
+            {!closed && left?.next && me && (
+              <Pressable accessibilityRole="button" onPress={() => setFollow(false)} style={{ backgroundColor: C.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, borderLeftWidth: 4, borderLeftColor: '#d9822b' }}>
+                <T style={{ fontWeight: '700', fontSize: 14 }}>{t('fsNextGap', { arrow: arrowTo(me, left.next), d: far(left.next.m) })}</T>
+                <T style={{ color: C.text2, fontSize: 12.5 }}>{t('fsNextGapSub')}</T>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
 
       <View style={{ backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom, gap: 10, borderTopWidth: 1, borderColor: C.border }}>
+        {left && (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T style={{ fontWeight: '700' }}>{t('fsWalkedPct', { pct: left.pct, zone: zone?.name ?? t('fsTheArea') })}</T>
+              <T style={{ color: C.text2, fontSize: 12.5 }}>{left.left ? t('fsSquaresLeft', { n: left.left }) : t('fsAllWalked')}</T>
+            </View>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: '#eef0f4', overflow: 'hidden' }}>
+              <View style={{ width: `${left.pct}%`, height: 8, backgroundColor: '#0b6b4a' }} />
+            </View>
+          </View>
+        )}
+        {askRoad && (
+          <View style={{ backgroundColor: '#fff8f0', borderColor: '#f2c9a0', borderWidth: 1, borderRadius: 12, padding: 10 }}>
+            <T style={{ fontWeight: '700', fontSize: 14 }}>{t('fsRoadAsk')}</T>
+            <T style={{ color: C.text2, fontSize: 12.5 }}>{t('fsRoadAskSub')}</T>
+          </View>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: recordingHere ? '#d03b3b' : C.text3 }} />
           <T style={{ fontWeight: '700', flex: 1 }}>{recordingHere ? t('fsRecording') : t('fsPaused')}</T>

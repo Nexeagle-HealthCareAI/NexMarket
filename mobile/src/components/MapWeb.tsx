@@ -18,6 +18,11 @@ export interface MapData {
   pick?: boolean;
   /** Field mapping: keep the view where the agent left it (only fit once). */
   keepView?: boolean;
+  /** Field mapping: my own zone inside the area ([lat,lng] corners). */
+  zone?: [number, number][];
+  /** Field mapping: squares nobody has walked yet ([lat,lng] corners each); `next` is the nearest one. */
+  gaps?: [number, number][][];
+  next?: [number, number][] | null;
 }
 
 /**
@@ -53,6 +58,8 @@ function meHtml(d){return d.nav?'<div class="arrow" style="transform:rotate('+(d
 function destEl(){var e=document.createElement('div');e.className='dest';e.style.position='relative';return e}
 function fc(f){return{type:'FeatureCollection',features:f}}
 function areaFc(a){if(!a||a.length<3)return fc([]);var r=a.map(function(p){return[p[1],p[0]]});r.push(r[0]);return fc([{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[r]}}])}
+function sqFc(g,n){var f=(g||[]).map(function(r){var c=r.map(function(p){return[p[1],p[0]]});c.push(c[0]);return{type:'Feature',properties:{next:0},geometry:{type:'Polygon',coordinates:[c]}}});
+ if(n&&n.length>2){var c=n.map(function(p){return[p[1],p[0]]});c.push(c[0]);f.push({type:'Feature',properties:{next:1},geometry:{type:'Polygon',coordinates:[c]}})}return fc(f)}
 function linesFc(ls){return fc((ls||[]).filter(function(l){return l.points.length>1}).map(function(l){return{type:'Feature',properties:{color:l.color},geometry:{type:'LineString',coordinates:l.points.map(function(p){return[p[1],p[0]]})}}}))}
 var PICK=false;
 function pinClass(s){return 'pin'+(s.done?' done':'')+(s.approx?' approx':'')+(s.next?' next':'')}
@@ -74,6 +81,10 @@ function startLibre(){
     map.addSource('area',{type:'geojson',data:fc([])});
     map.addLayer({id:'area-fill',type:'fill',source:'area',paint:{'fill-color':'#0a72d6','fill-opacity':.07}});
     map.addLayer({id:'area-line',type:'line',source:'area',paint:{'line-color':'#0a72d6','line-width':2.5,'line-dasharray':[2,1.5]}});
+    map.addSource('gaps',{type:'geojson',data:fc([])});
+    map.addLayer({id:'gaps',type:'fill',source:'gaps',paint:{'fill-color':['case',['==',['get','next'],1],'#d9822b','#b42318'],'fill-opacity':['case',['==',['get','next'],1],.45,.16]}});
+    map.addSource('zone',{type:'geojson',data:fc([])});
+    map.addLayer({id:'zone-line',type:'line',source:'zone',paint:{'line-color':'#7b3fe4','line-width':3.5}});
     map.addSource('lines',{type:'geojson',data:fc([])});
     map.addLayer({id:'lines-casing',type:'line',source:'lines',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':8}});
     map.addLayer({id:'lines',type:'line',source:'lines',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':5}});
@@ -92,6 +103,7 @@ function startLibre(){
      if(d.dest){destMarker=new maplibregl.Marker({element:destEl(),anchor:'bottom'}).setLngLat([d.dest.lng,d.dest.lat]).addTo(map);b.extend([d.dest.lng,d.dest.lat]);any=true}
      PICK=!!d.pick;document.body.className=PICK?'pick':'';
      map.getSource('area').setData(areaFc(d.area));map.getSource('lines').setData(linesFc(d.lines));
+     map.getSource('zone').setData(areaFc(d.zone));map.getSource('gaps').setData(sqFc(d.gaps,d.next));
      mks.forEach(function(m){m.remove()});mks=[];
      (d.marks||[]).forEach(function(k){var el=document.createElement('div');el.className='mk';el.style.background=k.color;
       el.onclick=function(ev){ev.stopPropagation();post({type:'select',id:k.id})};
@@ -123,6 +135,9 @@ function startLeaflet(){
     layer.clearLayers();var pts=[];
     PICK=!!d.pick;document.body.className=PICK?'pick':'';
     if(d.area&&d.area.length>2){L.polygon(d.area,{color:'#0a72d6',weight:2.5,dashArray:'6 5',fillOpacity:.07,interactive:false}).addTo(layer);d.area.forEach(function(p){pts.push(p)})}
+    (d.gaps||[]).forEach(function(r){L.polygon(r,{stroke:false,fillColor:'#b42318',fillOpacity:.16,interactive:false}).addTo(layer)});
+    if(d.next&&d.next.length>2)L.polygon(d.next,{stroke:false,fillColor:'#d9822b',fillOpacity:.45,interactive:false}).addTo(layer);
+    if(d.zone&&d.zone.length>2)L.polygon(d.zone,{color:'#7b3fe4',weight:3.5,fill:false,interactive:false}).addTo(layer);
     (d.lines||[]).forEach(function(l){if(l.points.length>1){L.polyline(l.points,{color:'#fff',weight:8,interactive:false}).addTo(layer);L.polyline(l.points,{color:l.color,weight:5,interactive:false}).addTo(layer)}});
     (d.marks||[]).forEach(function(k){var m=L.marker([k.lat,k.lng],{icon:L.divIcon({className:'lf-icon',html:'<div class="mk" style="background:'+k.color+'"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(layer);
      m.on('click',function(){post({type:'select',id:k.id})});if(!d.keepView)pts.push([k.lat,k.lng])});

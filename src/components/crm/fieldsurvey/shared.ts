@@ -2,7 +2,7 @@
 
 export type QType = 'text' | 'number' | 'yesno' | 'choice' | 'multi';
 export interface FQuestion { id: string; text: string; type: QType; options?: string[] | null; required: boolean }
-export interface Person { agentId: string; name: string; role: string; block?: string | null }
+export interface Person { agentId: string; name: string; role: string; block?: string | null; openAreas?: number; busyUntil?: string | null; kmWeek?: number }
 export interface Defaults { spotTypes: string[]; roadTypes: string[]; questionTypes: QType[]; people: Person[] }
 
 export const Q_LABEL: Record<QType, string> = { text: 'Written answer', number: 'Number', yesno: 'Yes / No', choice: 'Pick one', multi: 'Pick any' };

@@ -1001,6 +1001,9 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime? LastSyncAt { get; set; }
         public string? AnswersJson { get; set; }                   // { questionId: answer }
         public DateTime? AnswersAt { get; set; }
+        /// <summary>This person's own part of the area ("North zone"), when the area is split between people.</summary>
+        public string? ZoneName { get; set; }
+        public string? ZoneJson { get; set; }                      // [[lng,lat], …] ring inside the survey's area
     }
 
     /// <summary>A stretch of route traced in the app on one road type (a new stretch starts when the road type changes or after a pause).</summary>
@@ -1039,6 +1042,15 @@ namespace SeemanchalOutreach.Domain.Entities
         public bool Removed { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+        /// <summary>Office check: ok (looked at and fine) | distinct (looked like a duplicate, but isn't).</summary>
+        public string? ReviewState { get; set; }
+        public string? ReviewedBy { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        /// <summary>Set when the office merged this spot into another one (the same place marked twice); hidden from then on.</summary>
+        public Guid? MergedIntoId { get; set; }
+        /// <summary>The hoarding place or partner made from this spot.</summary>
+        public Guid? HoardingId { get; set; }
+        public Guid? ContactId { get; set; }
     }
 
     /// <summary>A card on the team board: a piece of work the office team plans, does and finishes.</summary>

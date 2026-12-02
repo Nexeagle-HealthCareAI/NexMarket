@@ -17,7 +17,14 @@ export interface FsConfig {
   /** [[lng, lat], …] as drawn in the CRM. */
   area: [number, number][]; spotTypes: string[]; roadTypes: string[]; questions: FsQuestion[];
 }
-export interface FsItem { config: FsConfig; myStatus: string; startedAt?: string | null; submittedAt?: string | null; answers?: Record<string, unknown> | null; km: number; spots: number }
+/** The area (or my zone) cut into squares of about 250 m: the squares nobody had walked when the list was last fetched. */
+export interface FsCover { lat0: number; lng0: number; dLat: number; dLng: number; total: number; missed: [number, number][] }
+export interface FsItem {
+  config: FsConfig; myStatus: string; startedAt?: string | null; submittedAt?: string | null; answers?: Record<string, unknown> | null; km: number; spots: number;
+  /** My own part of the area, when the office split it between people. [[lng, lat], …] */
+  zone?: { name?: string | null; area: [number, number][] } | null;
+  cover?: FsCover | null;
+}
 export interface FsSpot {
   clientId: string; surveyId: string; type: string; name: string | null; roadType: string | null; lat: number; lng: number; acc: number | null;
   note: string | null; photoUri: string | null; takenAt: string; removed: number; synced: number; photoSynced: number;
@@ -81,7 +88,11 @@ export function addPoint(lat: number, lng: number, acc: number | null, t: number
   }
   x.runSync('INSERT INTO fs_points (segId, surveyId, lat, lng, acc, t) VALUES (?, ?, ?, ?, ?, ?)', r.segId, r.surveyId, lat, lng, acc, t);
   notifyChange();
+  // Send now and then while walking, so the office sees where people are and what is covered.
+  if (Date.now() - lastPush > PUSH_MS) { lastPush = Date.now(); void syncFieldSurveys().catch(() => undefined); }
 }
+let lastPush = 0;
+const PUSH_MS = 3 * 60 * 1000;
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(FIELD_TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return;
@@ -276,3 +287,40 @@ export const colorOf = (list: string[], v?: string | null) => {
   const i = v ? list.findIndex((x) => x.toLowerCase() === v.toLowerCase()) : -1;
   return i < 0 ? '#8a93a6' : PALETTE[i % PALETTE.length];
 };
+
+/** The squares of a cover grid as [lat, lng] corners. */
+export const squareOf = (c: FsCover, [r, k]: [number, number]): [number, number][] => {
+  const lat = c.lat0 + r * c.dLat, lng = c.lng0 + k * c.dLng;
+  return [[lat, lng], [lat, lng + c.dLng], [lat + c.dLat, lng + c.dLng], [lat + c.dLat, lng]];
+};
+
+/** An arrow pointing from a to b (↑ is north). */
+export function arrowTo(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const deg = (Math.atan2((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
+  return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][Math.round(((deg + 360) % 360) / 45) % 8];
+}
+
+/**
+ * What is left to walk: the squares nobody had walked (less the ones this phone has walked since), how much is done,
+ * the nearest square left (from where I stand), and the squares near me to draw on the map.
+ */
+export function whatsLeft(item: FsItem | null, lines: { points: [number, number][] }[], me: { lat: number; lng: number } | null) {
+  const c = item?.cover;
+  if (!c || !c.total) return null;
+  const hit = new Set<string>();
+  for (const l of lines) for (const [lat, lng] of l.points) hit.add(`${Math.floor((lat - c.lat0) / c.dLat)},${Math.floor((lng - c.lng0) / c.dLng)}`);
+  const missed = c.missed.filter(([r, k]) => !hit.has(`${r},${k}`));
+  const pct = Math.round((100 * (c.total - missed.length)) / c.total);
+  const mid = ([r, k]: [number, number]) => ({ lat: c.lat0 + (r + 0.5) * c.dLat, lng: c.lng0 + (k + 0.5) * c.dLng });
+  let next: { cell: [number, number]; lat: number; lng: number; m: number } | null = null;
+  const near: [number, number][][] = [];
+  if (me) {
+    for (const cell of missed) {
+      const p = mid(cell);
+      const m = haversineM(me, p);
+      if (!next || m < next.m) next = { cell, ...p, m };
+      if (m < 1500 && near.length < 400) near.push(squareOf(c, cell));
+    }
+  } else missed.slice(0, 400).forEach((cell) => near.push(squareOf(c, cell)));
+  return { pct, left: missed.length, total: c.total, next, gaps: near, nextSquare: next ? squareOf(c, next.cell) : null };
+}

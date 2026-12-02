@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Search, Trash2, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Skeleton } from '@/components/crm/ui';
-import FieldMap from './FieldMap';
+import { AreaDrawer, type Zone } from './AreaDrawer';
 import { newId, Q_LABEL, roleLabel, type Defaults, type FQuestion, type QType } from './shared';
 import { place } from '@/lib/crm/access';
 
 export interface EditorValue {
   title: string; instructions: string; dueDate: string; area: [number, number][];
-  spotTypes: string[]; roadTypes: string[]; questions: FQuestion[]; assignees: string[];
+  spotTypes: string[]; roadTypes: string[]; questions: FQuestion[]; assignees: string[]; zones: Zone[];
 }
 
 /** A list of short names the admin can add to and remove from (spot types, road types, answer options). */
@@ -48,10 +48,11 @@ export function SurveyEditor({ id, onDone, onCancel, toast }: { id: string | nul
     (async () => {
       try {
         const d = await crm.get<Defaults>('/api/v1/field-surveys/defaults');
-        let val: EditorValue = { title: '', instructions: '', dueDate: '', area: [], spotTypes: d.spotTypes, roadTypes: d.roadTypes, questions: [], assignees: [] };
+        let val: EditorValue = { title: '', instructions: '', dueDate: '', area: [], spotTypes: d.spotTypes, roadTypes: d.roadTypes, questions: [], assignees: [], zones: [] };
         if (id) {
-          const r = await crm.get<{ survey: { title: string; instructions?: string | null; dueDate?: string | null; area: [number, number][]; spotTypes: string[]; roadTypes: string[]; questions: FQuestion[] }; people: { agentId: string }[] }>(`/api/v1/field-surveys/${id}`);
-          val = { title: r.survey.title, instructions: r.survey.instructions ?? '', dueDate: r.survey.dueDate ?? '', area: r.survey.area, spotTypes: r.survey.spotTypes, roadTypes: r.survey.roadTypes, questions: r.survey.questions, assignees: r.people.map((p) => p.agentId) };
+          const r = await crm.get<{ survey: { title: string; instructions?: string | null; dueDate?: string | null; area: [number, number][]; spotTypes: string[]; roadTypes: string[]; questions: FQuestion[] }; people: { agentId: string; zoneName?: string | null; zone?: [number, number][] | null }[] }>(`/api/v1/field-surveys/${id}`);
+          val = { title: r.survey.title, instructions: r.survey.instructions ?? '', dueDate: r.survey.dueDate ?? '', area: r.survey.area, spotTypes: r.survey.spotTypes, roadTypes: r.survey.roadTypes, questions: r.survey.questions, assignees: r.people.map((p) => p.agentId),
+            zones: r.people.filter((p) => p.zone && p.zone.length >= 3).map((p) => ({ agentId: p.agentId, name: p.zoneName ?? 'Zone', ring: p.zone! })) };
         }
         if (live) { setDefaults(d); setV(val); }
       } catch (e) { if (live) setError(friendlyError(e)); }
@@ -67,14 +68,15 @@ export function SurveyEditor({ id, onDone, onCancel, toast }: { id: string | nul
 
   if (error) return <ErrorBox message={error} />;
   if (!v || !defaults) return <Skeleton h={600} />;
-  const set = (patch: Partial<EditorValue>) => setV({ ...v, ...patch });
+  const set = (patch: Partial<EditorValue>) => setV((cur) => (cur ? { ...cur, ...patch } : cur));
   const setQn = (i: number, patch: Partial<FQuestion>) => set({ questions: v.questions.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const move = (i: number, d: -1 | 1) => { const qs = [...v.questions]; const [x] = qs.splice(i, 1); qs.splice(i + d, 0, x); set({ questions: qs }); };
 
   const save = async (status: 'active' | 'draft') => {
     setBusy(true);
     try {
-      const body = { title: v.title, instructions: v.instructions, dueDate: v.dueDate || null, area: v.area, spotTypes: v.spotTypes, roadTypes: v.roadTypes, questions: v.questions, assignees: v.assignees, status };
+      const body = { title: v.title, instructions: v.instructions, dueDate: v.dueDate || null, area: v.area, spotTypes: v.spotTypes, roadTypes: v.roadTypes, questions: v.questions, assignees: v.assignees, status,
+        zones: v.zones.filter((z) => z.agentId && v.assignees.includes(z.agentId)).map((z) => ({ agentId: z.agentId, name: z.name, area: z.ring })) };
       const r = id ? await crm.put<{ id: string }>(`/api/v1/field-surveys/${id}`, body) : await crm.post<{ id: string }>('/api/v1/field-surveys', body);
       toast(status === 'active' ? `Saved. ${v.assignees.length} ${v.assignees.length === 1 ? 'person sees' : 'people see'} it in the app.` : 'Saved as a draft. Nobody sees it in the app yet.');
       onDone(r.id);
@@ -96,15 +98,9 @@ export function SurveyEditor({ id, onDone, onCancel, toast }: { id: string | nul
       </section>
 
       <section className="crm-card so-card">
-        <div className="sp-bar">
-          <h2 className="crm-h2" style={{ margin: 0 }}>Area</h2>
-          <span className="sp-actions">
-            <button type="button" className="crm-btn is-secondary is-sm" disabled={!v.area.length} onClick={() => set({ area: v.area.slice(0, -1) })}><Undo2 size={14} aria-hidden /> Undo last corner</button>
-            <button type="button" className="crm-btn is-secondary is-sm" disabled={!v.area.length} onClick={() => set({ area: [] })}><Trash2 size={14} aria-hidden /> Start again</button>
-          </span>
-        </div>
-        <p className="crm-sub" style={{ margin: 0 }}>Click on the map to place the corners of the area, one after another; drag a corner to move it. Switch to Satellite to see roads and chowks. {v.area.length >= 3 ? `${v.area.length} corners.` : `At least 3 corners (${v.area.length} so far).`}</p>
-        <FieldMap area={v.area} onArea={(a) => set({ area: a })} height={460} fitKey={id ?? 'new'} />
+        <h2 className="crm-h2" style={{ margin: 0 }}>Area</h2>
+        <p className="crm-sub" style={{ margin: 0 }}>Draw by hand, or use a rectangle, a circle around a place, picked panchayats, a strip along a road, or a KML / GeoJSON file. Drag a corner to move it; click the small dot between two corners to add one. Switch to Satellite to see roads and chowks, or go full screen. {v.area.length >= 3 ? `${v.area.length} corners.` : `At least 3 corners (${v.area.length} so far).`}</p>
+        <AreaDrawer area={v.area} onArea={(a) => set({ area: a })} zones={v.zones} onZones={(z) => set({ zones: z })} people={defaults.people} assignees={v.assignees} surveyId={id} fitKey={id ?? 'new'} />
       </section>
 
       <section className="crm-card so-card">
@@ -163,7 +159,7 @@ export function SurveyEditor({ id, onDone, onCancel, toast }: { id: string | nul
               <li key={p.agentId}>
                 <label className={`fs-person${on ? ' is-on' : ''}`}>
                   <input type="checkbox" checked={on} onChange={() => set({ assignees: on ? v.assignees.filter((x) => x !== p.agentId) : [...v.assignees, p.agentId] })} />
-                  <span><strong>{p.name}</strong><span className="crm-sub">{roleLabel(p.role)}{p.block ? ` · ${p.block}` : ''} · {p.agentId}</span></span>
+                  <span><strong>{p.name}</strong><span className="crm-sub">{roleLabel(p.role)}{p.block ? ` · ${p.block}` : ''} · {p.agentId}{p.openAreas ? ` · ${p.openAreas} open ${p.openAreas === 1 ? 'area' : 'areas'}` : ''}{p.kmWeek ? ` · ${p.kmWeek} km this week` : ''}</span></span>
                 </label>
               </li>
             );

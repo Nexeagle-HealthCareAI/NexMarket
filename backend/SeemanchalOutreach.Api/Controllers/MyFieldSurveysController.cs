@@ -67,15 +67,24 @@ namespace SeemanchalOutreach.Api.Controllers
             var surveys = await _db.FieldSurveys.AsNoTracking()
                 .Where(s => ids.Contains(s.Id) && (s.Status == "active" || (s.Status == "closed" && s.ClosedAt > since))).OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
             var km = await _db.FieldSurveyTracks.AsNoTracking().Where(t => ids.Contains(t.SurveyId) && t.AgentId == me).GroupBy(t => t.SurveyId).Select(g => new { g.Key, m = g.Sum(x => x.DistanceM) }).ToListAsync(ct);
-            var spots = await _db.FieldSurveySpots.AsNoTracking().Where(x => ids.Contains(x.SurveyId) && x.AgentId == me && !x.Removed).GroupBy(x => x.SurveyId).Select(g => new { g.Key, n = g.Count() }).ToListAsync(ct);
+            var spots = await _db.FieldSurveySpots.AsNoTracking().Where(x => ids.Contains(x.SurveyId) && x.AgentId == me && !x.Removed && x.MergedIntoId == null).GroupBy(x => x.SurveyId).Select(g => new { g.Key, n = g.Count() }).ToListAsync(ct);
+            // How much of my zone (or the whole area) anyone has walked, and the squares still missing, for "what's left".
+            var openIds = surveys.Where(s => s.Status == "active").Select(s => s.Id).ToList();
+            var routes = (await _db.FieldSurveyTracks.AsNoTracking().Where(t => openIds.Contains(t.SurveyId)).Select(t => new { t.SurveyId, t.PointsJson }).ToListAsync(ct))
+                .GroupBy(t => t.SurveyId).ToDictionary(g => g.Key, g => g.Select(t => FieldSurveys.Points(t.PointsJson)).ToList());
             return Ok(new
             {
                 items = surveys.Select(s =>
                 {
                     var a = mine.First(x => x.SurveyId == s.Id);
+                    var zone = FieldSurveys.Area(a.ZoneJson);
+                    var ring = zone.Count >= 3 ? zone : FieldSurveys.Area(s.AreaJson);
+                    var grid = s.Status == "active" ? FieldSurveys.Coverage(ring, routes.TryGetValue(s.Id, out var r) ? r : new()) : null;
                     return new
                     {
                         config = FieldSurveys.Config(s),
+                        zone = zone.Count >= 3 ? new { name = a.ZoneName, area = zone } : null,
+                        cover = grid == null ? null : new { lat0 = grid.Lat0, lng0 = grid.Lng0, dLat = grid.DLat, dLng = grid.DLng, total = grid.Total, missed = grid.Missed },
                         myStatus = a.Status, startedAt = a.StartedAt, submittedAt = a.SubmittedAt,
                         answers = a.AnswersJson == null ? null : FieldSurveys.Answers(a.AnswersJson),
                         km = Math.Round((km.FirstOrDefault(x => x.Key == s.Id)?.m ?? 0) / 1000, 2),
