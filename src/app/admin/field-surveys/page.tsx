@@ -2,7 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, List, Map as MapIcon, Plus } from 'lucide-react';
+import { PageTabs, usePageTab } from '@/components/crm/PageTabs';
+import { AllAreas } from '@/components/crm/fieldsurvey/AllAreas';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { Empty, ErrorBox, friendlyError, PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
@@ -33,6 +35,7 @@ function FieldSurveysPage() {
   const editable = canEdit(access, 'field');
   const id = params.get('id');
   const edit = params.get('edit');
+  const [tab, setTab] = usePageTab(['areas', 'list'] as const, 'areas');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, showToast] = useToast();
@@ -41,19 +44,28 @@ function FieldSurveysPage() {
   const load = useCallback(async () => {
     try { setRows((await crm.get<{ items: Row[] }>('/api/v1/field-surveys')).items); setError(null); } catch (e) { setError(friendlyError(e)); }
   }, []);
-  useEffect(() => { if (id || edit) return; const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load, id, edit]);
+  useEffect(() => { if (id || edit || tab !== 'list') return; const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load, id, edit, tab]);
 
   return (
     <main className="crm-page">
-      <PageHead title="Field mapping" sub="Occasional surveys: draw an area, give it to the people who should go, and see their routes (by road type), the chowks, crossroads and banner places they mark, and their answers." >
-        {!id && !edit && editable && <button type="button" className="crm-btn" onClick={() => go('?edit=new')}><Plus size={16} aria-hidden /> New field survey</button>}
+      <PageHead title="Field mapping" sub={!id && !edit && tab === 'areas' ? 'Every area you have marked, with the routes walked and the spots found inside it.' : 'Occasional surveys: draw an area, give it to the people who should go, and see their routes (by road type), the chowks, crossroads and banner places they mark, and their answers.'}>
+        {!id && !edit && editable && <button type="button" className="crm-btn" onClick={() => go('?edit=new')}><Plus size={16} aria-hidden /> Mark a new area</button>}
       </PageHead>
       {(id || edit) && <button type="button" className="wa-link fs-back" onClick={() => go(edit && edit !== 'new' ? `?id=${edit}` : '')}><ArrowLeft size={15} aria-hidden /> {edit && edit !== 'new' ? 'Back to results' : 'All field surveys'}</button>}
+
+      {!id && !edit && (
+        <PageTabs label="Field mapping views" value={tab} onChange={setTab} tabs={[
+          { key: 'areas', label: 'All areas', icon: MapIcon },
+          { key: 'list', label: 'Surveys list', icon: List },
+        ]} />
+      )}
 
       {edit && editable ? (
         <SurveyEditor id={edit === 'new' ? null : edit} toast={showToast} onCancel={() => go(edit !== 'new' ? `?id=${edit}` : '')} onDone={(nid) => go(`?id=${nid}`)} />
       ) : id ? (
         <SurveyResults id={id} editable={editable} toast={showToast} onEdit={() => go(`?edit=${id}`)} />
+      ) : tab === 'areas' ? (
+        <AllAreas onOpen={(sid) => go(`?id=${sid}`)} />
       ) : error && !rows ? <ErrorBox message={error} onRetry={load} /> : !rows ? <Skeleton h={400} /> : rows.length === 0 ? (
         <section className="crm-card"><Empty title="No field surveys yet">
           <span className="crm-sub">Make one when you need an area mapped: draw it on the map, pick what to mark and who goes. It appears in their app under Field mapping, and works without internet.</span>

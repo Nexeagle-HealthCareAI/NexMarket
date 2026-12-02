@@ -75,6 +75,125 @@ namespace SeemanchalOutreach.Api.Controllers
             });
         }
 
+        /// <summary>Road types counted as main roads; the rest are village roads and tracks.</summary>
+        private static readonly string[] MainRoads = { "Highway (NH / SH)", "District road" };
+
+        /// <summary>
+        /// Every marked area at once, for the All areas map: each survey's boundary with its progress, the routes walked and
+        /// the spots marked inside them, and running hoardings for reference. <paramref name="agent"/> keeps one person's
+        /// areas and work; <paramref name="from"/>/<paramref name="to"/> keep routes and spots from those days.
+        /// </summary>
+        [HttpGet("map")]
+        public async Task<IActionResult> Map([FromQuery] string? agent, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
+        {
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            var fromUtc = from != null ? IstClock.StartOfIstDayUtc(from.Value) : (DateTime?)null;
+            var toUtc = to != null ? IstClock.StartOfIstDayUtc(to.Value.AddDays(1)) : (DateTime?)null;
+            var todayUtc = IstClock.StartOfIstDayUtc(today);
+            var people = await PeopleAsync(ct);
+            string Name(string a) => people.TryGetValue(a, out var p) ? p.Name : a;
+
+            var surveys = await _db.FieldSurveys.AsNoTracking().OrderByDescending(s => s.CreatedAt).Take(300).ToListAsync(ct);
+            var ids = surveys.Select(s => s.Id).ToList();
+            var asg = await _db.FieldSurveyAssignees.AsNoTracking().Where(a => ids.Contains(a.SurveyId)).ToListAsync(ct);
+            if (!string.IsNullOrEmpty(agent))
+            {
+                var mine = asg.Where(a => a.AgentId == agent).Select(a => a.SurveyId).ToHashSet();
+                surveys = surveys.Where(s => mine.Contains(s.Id)).ToList();
+                ids = surveys.Select(s => s.Id).ToList();
+            }
+            var tq = _db.FieldSurveyTracks.AsNoTracking().Where(t => ids.Contains(t.SurveyId));
+            var sq = _db.FieldSurveySpots.AsNoTracking().Where(x => ids.Contains(x.SurveyId) && !x.Removed);
+            if (!string.IsNullOrEmpty(agent)) { tq = tq.Where(t => t.AgentId == agent); sq = sq.Where(x => x.AgentId == agent); }
+            if (fromUtc != null) { tq = tq.Where(t => (t.EndedAt ?? t.UpdatedAt) >= fromUtc); sq = sq.Where(x => x.TakenAt >= fromUtc); }
+            if (toUtc != null) { tq = tq.Where(t => t.StartedAt < toUtc); sq = sq.Where(x => x.TakenAt < toUtc); }
+            var tracks = await tq.ToListAsync(ct);
+            var spots = await sq.Select(x => new { x.SurveyId, x.AgentId, x.Type, x.Name, x.Lat, x.Lng, x.TakenAt }).ToListAsync(ct);
+
+            // The place an area sits in: the panchayat nearest its middle.
+            var pans = await _db.Panchayats.AsNoTracking()
+                .Select(p => new { p.Name, p.Block, p.District, Lat = p.ManualLat ?? p.CentroidLat, Lng = p.ManualLng ?? p.CentroidLng })
+                .Where(p => p.Lat != null && p.Lng != null).ToListAsync(ct);
+            (string? Pan, string? Block, string? District) PlaceOf(List<double[]> ring)
+            {
+                if (ring.Count == 0 || pans.Count == 0) return (null, null, null);
+                double lng = ring.Average(c => c[0]), lat = ring.Average(c => c[1]);
+                var n = pans.OrderBy(p => Math.Pow(p.Lat!.Value - lat, 2) + Math.Pow((p.Lng!.Value - lng) * Math.Cos(lat * Math.PI / 180), 2)).First();
+                return (n.Name, n.Block, n.District);
+            }
+
+            var areas = surveys.Select(s =>
+            {
+                var ring = FieldSurveys.Area(s.AreaJson);
+                var a = asg.Where(x => x.SurveyId == s.Id).ToList();
+                var t = tracks.Where(x => x.SurveyId == s.Id).ToList();
+                var sp = spots.Where(x => x.SurveyId == s.Id).ToList();
+                var lastTrack = t.Select(x => (At: x.EndedAt ?? x.UpdatedAt, x.AgentId)).ToList();
+                var last = lastTrack.Concat(sp.Select(x => (At: x.TakenAt, x.AgentId))).OrderByDescending(x => x.At).FirstOrDefault();
+                var submitted = a.Count(x => x.Status == "submitted");
+                var started = a.Count(x => x.Status != "assigned");
+                var overdue = s.Status == "active" && s.DueDate != null && s.DueDate < today && submitted < a.Count ? today.DayNumber - s.DueDate.Value.DayNumber : 0;
+                var quiet = last.At == default ? (int?)null : (int)(DateTime.UtcNow - last.At).TotalDays;
+                var state = s.Status == "draft" ? "draft" : s.Status == "closed" || (a.Count > 0 && submitted == a.Count) ? "done" : overdue > 0 ? "late" : "active";
+                var notStartedDays = state == "active" && a.Count > 0 && started == 0 ? (int)(DateTime.UtcNow - a.Min(x => x.AssignedAt)).TotalDays : (int?)null;
+                var needs = state == "late" || (notStartedDays ?? 0) >= 2 || (state == "active" && started > 0 && (quiet ?? 0) >= 5);
+                var (pan, block, district) = PlaceOf(ring);
+                return new
+                {
+                    id = s.Id, title = s.Title, status = s.Status, state, dueDate = s.DueDate, overdueDays = overdue, createdBy = Name(s.CreatedBy),
+                    createdAt = s.CreatedAt, closedAt = s.ClosedAt, area = ring, panchayat = pan, block, district,
+                    assigned = a.Count, started, submitted, notStartedDays, needs,
+                    people = a.OrderBy(x => Name(x.AgentId)).Select(x => new { agentId = x.AgentId, name = Name(x.AgentId), status = x.Status, lastSyncAt = x.LastSyncAt }),
+                    km = Math.Round(t.Sum(x => x.DistanceM) / 1000, 1),
+                    spots = sp.Count,
+                    outside = sp.Count(x => !FieldSurveys.Inside(ring, x.Lat, x.Lng)),
+                    spotsByType = sp.GroupBy(x => x.Type).Select(g => new { type = g.Key, count = g.Count() }).OrderByDescending(x => x.count),
+                    lastAt = last.At == default ? (DateTime?)null : last.At,
+                    lastBy = last.At == default ? null : Name(last.AgentId),
+                    quietDays = quiet,
+                };
+            }).ToList();
+
+            // Out today: who walked or marked something today, where, and since when.
+            var todayWork = tracks.Where(t => (t.EndedAt ?? t.UpdatedAt) >= todayUtc).Select(t => (t.AgentId, t.SurveyId, At: t.StartedAt < todayUtc ? todayUtc : t.StartedAt))
+                .Concat(spots.Where(x => x.TakenAt >= todayUtc).Select(x => (x.AgentId, x.SurveyId, At: x.TakenAt)))
+                .GroupBy(x => x.AgentId).Select(g => { var f = g.OrderBy(x => x.At).First(); return new { name = Name(g.Key), survey = surveys.FirstOrDefault(s => s.Id == f.SurveyId)?.Title, since = f.At }; })
+                .OrderBy(x => x.since).ToList();
+
+            var hoardings = await _db.Hoardings.AsNoTracking().Where(h => h.Status != "rejected" && h.Status != "ended")
+                .Select(h => new { lat = h.Lat, lng = h.Lng, place = h.Place, kind = h.Kind, status = h.Status }).Take(2000).ToListAsync(ct);
+            var mainKm = tracks.Where(t => t.RoadType != null && MainRoads.Contains(t.RoadType)).Sum(t => t.DistanceM) / 1000;
+
+            return Ok(new
+            {
+                today,
+                totals = new
+                {
+                    areas = areas.Count, active = areas.Count(a => a.state == "active"), late = areas.Count(a => a.state == "late"),
+                    done = areas.Count(a => a.state == "done"), draft = areas.Count(a => a.state == "draft"), needs = areas.Count(a => a.needs),
+                    km = Math.Round(tracks.Sum(t => t.DistanceM) / 1000, 1), mainKm = Math.Round(mainKm, 1),
+                    villageKm = Math.Round(tracks.Sum(t => t.DistanceM) / 1000 - mainKm, 1),
+                    spots = spots.Count,
+                    spotsByType = spots.GroupBy(x => x.Type).Select(g => new { type = g.Key, count = g.Count() }).OrderByDescending(x => x.count).Take(4),
+                },
+                outToday = todayWork,
+                areas,
+                tracks = tracks.Where(t => t.PointCount > 1).Select(t => new
+                {
+                    surveyId = t.SurveyId, agentId = t.AgentId, roadType = t.RoadType,
+                    main = t.RoadType != null && MainRoads.Contains(t.RoadType),
+                    points = FieldSurveys.Thin(FieldSurveys.Points(t.PointsJson), 150),
+                }),
+                spots = spots.Select(x =>
+                {
+                    var ring = areas.First(a => a.id == x.SurveyId).area;
+                    return new { surveyId = x.SurveyId, type = x.Type, name = x.Name, person = Name(x.AgentId), lat = x.Lat, lng = x.Lng, takenAt = x.TakenAt, inside = FieldSurveys.Inside(ring, x.Lat, x.Lng) };
+                }),
+                hoardings,
+                people = asg.Select(a => a.AgentId).Distinct().Select(a => new { agentId = a, name = Name(a) }).OrderBy(p => p.name),
+            });
+        }
+
         private string? Validate(FieldSurveyDto d, out List<string> spotTypes, out List<string> roadTypes, out List<FieldQuestion> questions)
         {
             static List<string> Clean(IEnumerable<string>? xs) => (xs ?? Enumerable.Empty<string>()).Select(x => (x ?? "").Trim()).Where(x => x.Length > 0)
