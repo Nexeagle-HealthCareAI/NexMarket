@@ -299,7 +299,10 @@ namespace SeemanchalOutreach.Api.Controllers
         private void SetCover(FieldSurvey s, string? state, DateOnly? coveredOn)
         {
             state = CoverStates.Contains(state) ? state : null;
-            if (state == "covered" && s.CoverState != "covered")
+            // Covered again after it fell due: a new covered date, and the old cover-again date is used up.
+            var due = s.CoverState == "covered" && s.NextCoverOn != null && s.NextCoverOn <= DateOnly.FromDateTime(IstClock.NowIst);
+            if (state == "covered" && due) s.NextCoverOn = null;
+            if (state == "covered" && (s.CoverState != "covered" || due))
             {
                 s.CoveredAt = coveredOn != null ? IstClock.StartOfIstDayUtc(coveredOn.Value).AddHours(12) : DateTime.UtcNow;
                 s.CoveredBy = User.AgentIdOf();

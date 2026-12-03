@@ -208,7 +208,7 @@ export function PlanBox({ a, toast, onChanged, onReshape, onDeleted }: { a: Plan
       {plan !== 'covered' && a.coverage >= 80 && <span className="ap-tip">{a.coverage}% walked. Mark it covered?</span>}
       <div className="crm-chips" role="group" aria-label="Cover plan">
         <button type="button" className="crm-chip ap-plan" style={{ ['--c' as string]: PLAN_COLOR.covered }} aria-pressed={plan === 'covered'} disabled={busy}
-          onClick={() => void put({ coverState: 'covered', close: true }, `${a.title} marked covered.`)}>Mark covered</button>
+          onClick={() => void put({ coverState: 'covered', close: true }, `${a.title} marked covered.`)}>{plan === 'due' ? 'Covered again' : 'Mark covered'}</button>
         <button type="button" className="crm-chip ap-plan" style={{ ['--c' as string]: PLAN_COLOR.next }} aria-pressed={plan === 'next'} disabled={busy}
           onClick={() => void put({ coverState: 'next' }, `${a.title}: cover next.`)}>Cover next</button>
         <button type="button" className="crm-chip ap-plan" style={{ ['--c' as string]: PLAN_COLOR.planned }} aria-pressed={plan === 'planned'} disabled={busy}
