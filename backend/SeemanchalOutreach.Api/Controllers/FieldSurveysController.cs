@@ -382,7 +382,12 @@ namespace SeemanchalOutreach.Api.Controllers
             var wasActive = s.Status == "active";
             if (d.CoverState == "covered" && d.Close && s.Status != "closed") { s.Status = "closed"; s.ClosedAt = DateTime.UtcNow; }
             // Planned again after being covered: open it for walking.
-            if (d.CoverState is "next" or "planned" && s.Status == "closed") { s.Status = "active"; s.ClosedAt = null; }
+            if (d.CoverState is "next" or "planned" && s.Status == "closed")
+            {
+                s.ClosedAt = null;
+                // Back to walking: open in the app when people are on it, else a draft until someone is given it.
+                s.Status = await _db.FieldSurveyAssignees.AnyAsync(a => a.SurveyId == s.Id, ct) ? "active" : "draft";
+            }
             List<string> added = new();
             if (d.Assignees != null)
             {
@@ -394,6 +399,21 @@ namespace SeemanchalOutreach.Api.Controllers
             if (s.Status == "active")
                 Tell(s, wasActive ? added : await _db.FieldSurveyAssignees.Where(a => a.SurveyId == s.Id).Select(a => a.AgentId).ToListAsync(ct));
             return Ok(new { id = s.Id, status = s.Status, coverState = s.CoverState });
+        }
+
+        /// <summary>Delete an area that nothing was recorded in (no route walked, no spot marked); anything walked is kept for good.</summary>
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+        {
+            var s = await _db.FieldSurveys.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (s == null) return NotFound(new { message = "That area isn't here any more." });
+            if (await _db.FieldSurveyTracks.AnyAsync(t => t.SurveyId == id, ct) || await _db.FieldSurveySpots.AnyAsync(x => x.SurveyId == id, ct)
+                || await _db.FieldSurveyAssignees.AnyAsync(a => a.SurveyId == id && a.AnswersJson != null, ct))
+                return BadRequest(new { message = "Something was already recorded in this area, so it can't be deleted. Close it instead." });
+            _db.FieldSurveyAssignees.RemoveRange(await _db.FieldSurveyAssignees.Where(a => a.SurveyId == id).ToListAsync(ct));
+            _db.FieldSurveys.Remove(s);
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { deleted = true });
         }
 
         /// <summary>One area's squares: walked and still missing, for the whole area and for each person's zone.</summary>

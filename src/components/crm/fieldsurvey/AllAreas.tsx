@@ -380,7 +380,7 @@ export function AllAreas({ onOpen, onNew, toast: toastIn }: { onOpen: (id: strin
                       })}
                     </ul>
                   )}
-                  <PlanBox key={sel.id} a={sel} toast={toast} onChanged={() => void data.reload()} onReshape={() => startDraw(sel.id)} />
+                  <PlanBox key={sel.id} a={sel} toast={toast} onChanged={() => void data.reload()} onReshape={() => startDraw(sel.id)} onDeleted={() => setPicked(null)} />
                   <div className="fa-card-act">
                     <button type="button" className="crm-btn is-sm" onClick={() => onOpen(sel.id)}>Open survey</button>
                     <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicked(null)}>Close</button>

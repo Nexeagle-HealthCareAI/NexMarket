@@ -178,12 +178,13 @@ export function DrawPanel({ ring, tool, onTool, radiusKm, onRadius, rectStarted,
 }
 
 export interface PlanArea {
+  km: number; spots: number;
   id: string; title: string; state: string; plan?: Plan | null; coverage: number; coveredAt?: string | null; coveredBy?: string | null;
   nextCoverOn?: string | null; dueDate?: string | null; note?: string | null; people: { agentId: string; name: string }[];
 }
 
 /** On the area card: the cover plan with one-tap buttons, cover again on, finish by, note, and who goes, all changed in place. */
-export function PlanBox({ a, toast, onChanged, onReshape }: { a: PlanArea; toast: (m: string) => void; onChanged: () => void; onReshape: () => void }) {
+export function PlanBox({ a, toast, onChanged, onReshape, onDeleted }: { a: PlanArea; toast: (m: string) => void; onChanged: () => void; onReshape: () => void; onDeleted?: () => void }) {
   const people = usePeople();
   const [note, setNote] = useState(a.note ?? '');
   const [edit, setEdit] = useState(false);
@@ -242,6 +243,13 @@ export function PlanBox({ a, toast, onChanged, onReshape }: { a: PlanArea; toast
         <div className="ap-tools">
           <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setEdit(true)}><Pencil size={14} aria-hidden /> Name and people</button>
           <button type="button" className="crm-btn is-secondary is-sm" onClick={onReshape}>Change outline</button>
+          {a.km === 0 && a.spots === 0 && (
+            <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => {
+              if (!window.confirm(`Delete ${a.title}? This can't be undone.`)) return;
+              setBusy(true);
+              crm.del(`/api/v1/field-surveys/${a.id}`).then(() => { toast(`${a.title} deleted.`); onDeleted?.(); onChanged(); }).catch((e) => toast(friendlyError(e))).finally(() => setBusy(false));
+            }}><Trash2 size={14} aria-hidden /> Delete area</button>
+          )}
         </div>
       )}
     </div>
