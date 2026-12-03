@@ -5706,3 +5706,19 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 @media (max-width: 720px) {
   .ap-draw { top: auto; bottom: 12px; max-height: 65%; }
 }
+
+/* The map's top bar, layer buttons and the side card stack instead of overlapping, whatever the map's width. */
+.fa-overlay { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 4; pointer-events: none; }
+.fa-overlay .fa-top { position: static; pointer-events: none; }
+.fa-overlay .fa-top > *, .fa-overlay .fa-layers > * { pointer-events: auto; }
+.fa-mid { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.fa-mid > .fa-layers { position: static; max-width: none; flex: 1 1 auto; min-width: 0; align-content: flex-start; pointer-events: none; }
+.fa-mid > .fa-card, .fa-mid > .ap-draw { position: static; flex: none; width: min(360px, 100%); max-height: 100%; pointer-events: auto; }
+.fa.is-full.has-drawer .fa-overlay { left: 364px; }
+.fa.is-full.has-drawer .fa-replay { left: calc(50% + 176px); width: min(820px, calc(100% - 388px)); }
+@media (max-width: 760px) {
+  .fa-mid { flex-direction: column; }
+  .fa-mid > .fa-card, .fa-mid > .ap-draw { width: 100%; max-height: 60%; margin-top: auto; }
+  .fa.is-full.has-drawer .fa-overlay { left: 12px; }
+}
+.fa.is-full.has-drawer .fa-mid > .fa-layers { max-width: none; }

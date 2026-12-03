@@ -38,7 +38,7 @@ interface MapRes {
 }
 interface Cover { grid: Grid | null; zones: { agentId: string; name: string; zoneName?: string | null; zone: [number, number][]; pct: number; missing: number; total: number }[] }
 interface Replay {
-  date: string; agent?: string | null; name?: string | null; km: number;
+  date: string; agent?: string | null; name?: string | null; km: number; days?: string[];
   people: { agentId: string; name: string; km: number }[];
   segments: { survey?: string | null; roadType?: string | null; main: boolean; points: [number, number, number][] }[];
   spots: { id: string; type: string; name?: string | null; lat: number; lng: number; at: string }[];
@@ -298,37 +298,96 @@ export function AllAreas({ onOpen, onNew, toast: toastIn }: { onOpen: (id: strin
             data={d} ids={ids} picked={picked} onPick={setPicked} layers={layers} colorBy={colorBy} personColor={personColor} sat={sat}
             cover={layers.squares ? cover : null} focus={focus} replay={replayOn} />
 
-          <div className="fa-top">
-            <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => setFull((f) => !f)} aria-pressed={full}>
-              {full ? <><Minimize2 size={15} aria-hidden /> Exit full screen</> : <><Maximize2 size={15} aria-hidden /> Full screen</>}
-            </button>
-            {full && !drawer && <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => setDrawer(true)}><List size={15} aria-hidden /> Areas</button>}
-            <div className="fa-search">
-              <label className="crm-search fa-shadow"><Search size={16} aria-hidden /><span className="crm-sr">Find a place</span>
-                <input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a panchayat, area or spot" /></label>
-              {q.trim().length >= 2 && (
-                <ul className="fa-found" role="listbox" aria-label="Places found">
-                  {found.length === 0 && <li className="crm-sub" style={{ padding: '8px 12px' }}>{pans ? 'Nothing found.' : 'Searching…'}</li>}
-                  {found.map((f) => <li key={`${f.kind}-${f.id}`}><button type="button" onClick={() => go(f)}><strong>{f.label}</strong><span className="crm-sub">{f.sub}</span></button></li>)}
-                </ul>
+          <div className="fa-overlay">
+            <div className="fa-top">
+              <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => setFull((f) => !f)} aria-pressed={full}>
+                {full ? <><Minimize2 size={15} aria-hidden /> Exit full screen</> : <><Maximize2 size={15} aria-hidden /> Full screen</>}
+              </button>
+              {full && !drawer && <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => setDrawer(true)}><List size={15} aria-hidden /> Areas</button>}
+              <div className="fa-search">
+                <label className="crm-search fa-shadow"><Search size={16} aria-hidden /><span className="crm-sr">Find a place</span>
+                  <input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a panchayat, area or spot" /></label>
+                {q.trim().length >= 2 && (
+                  <ul className="fa-found" role="listbox" aria-label="Places found">
+                    {found.length === 0 && <li className="crm-sub" style={{ padding: '8px 12px' }}>{pans ? 'Nothing found.' : 'Searching…'}</li>}
+                    {found.map((f) => <li key={`${f.kind}-${f.id}`}><button type="button" onClick={() => go(f)}><strong>{f.label}</strong><span className="crm-sub">{f.sub}</span></button></li>)}
+                  </ul>
+                )}
+              </div>
+              <span className="fa-grow" />
+              <div className="fa-seg fa-shadow" role="group" aria-label="Base map">
+                <button type="button" aria-pressed={!sat} onClick={() => setSat(false)}>Map</button>
+                <button type="button" aria-pressed={sat} onClick={() => setSat(true)}>Satellite</button>
+              </div>
+              {onNew && <button type="button" className="crm-btn is-sm fa-shadow" aria-pressed={!!draw} onClick={() => (draw ? setDraw(null) : startDraw())}><PenLine size={15} aria-hidden /> {draw ? 'Stop drawing' : 'Draw areas'}</button>}
+              <button type="button" className="crm-btn is-secondary is-sm fa-shadow" aria-pressed={replayOn} onClick={() => { setDraw(null); setReplayOn((r) => !r); }}><History size={15} aria-hidden /> Replay a day</button>
+              {full && onNew && <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => { setFull(false); onNew(); }}>Full form</button>}
+            </div>
+            <div className="fa-mid">
+              <div className="fa-layers" role="group" aria-label="Show on the map">
+                {LAYERS.map((l) => <button key={l.key} type="button" className="crm-chip" aria-pressed={layers[l.key]} onClick={() => setLayers((x) => ({ ...x, [l.key]: !x[l.key] }))}>{l.label}</button>)}
+                <span className="fa-colorby" role="group" aria-label="Colour areas by">
+                  <span>Colour by</span>
+                  {(['plan', 'status', 'person', 'coverage'] as ColorBy[]).map((c) => <button key={c} type="button" className="crm-chip" aria-pressed={colorBy === c} onClick={() => setColorBy(c)}>{c === 'plan' ? 'Cover plan' : c === 'status' ? 'Status' : c === 'person' ? 'Person' : 'Walked %'}</button>)}
+                </span>
+              </div>
+              {draw && (
+                <DrawPanel key={draw.editId ?? 'new'} ring={draw.ring} tool={draw.tool} onTool={(tool) => setDraw({ ...draw, tool, rectStart: null, note: null })}
+                  radiusKm={draw.radiusKm} onRadius={(radiusKm) => setDraw({ ...draw, radiusKm })} rectStarted={!!draw.rectStart} picked={draw.picked.length} note={draw.note}
+                  onUndo={() => { const h = [...draw.history]; const prev = h.pop() ?? []; setDraw({ ...draw, ring: prev, history: h, note: null }); }}
+                  onClear={() => setDraw({ ...draw, ring: [], picked: [], rectStart: null, note: null, history: [...draw.history, draw.ring] })}
+                  onClose={() => setDraw(null)} editId={draw.editId} editTitle={draw.editTitle} toast={toast}
+                  onSaved={(id, another) => {
+                    void data.reload();
+                    if (another) setDraw({ ...draw, ring: [], picked: [], rectStart: null, history: [], note: 'Saved. Draw the next area.' });
+                    else { setDraw(null); setPicked(id); }
+                  }} />
+              )}
+
+              {sel && !replayOn && !draw && (
+                <div className="fa-card" role="dialog" aria-label={sel.title}>
+                  <div className="fa-card-top"><h2 className="crm-h2">{sel.title}</h2><span className={`fa-pill is-${sel.state}`}>{sel.state === 'late' ? `Overdue ${sel.overdueDays} d` : LABEL[sel.state]}</span></div>
+                  <span className="crm-sub">{[sel.panchayat, sel.block, sel.district].filter(Boolean).join(', ')} · {sel.km2} km²{sel.dueDate ? ` · finish by ${day(sel.dueDate)}` : ''} · made by {sel.createdBy}</span>
+                  <div className="fa-cover">
+                    <span className="fa-cover-top"><span>Area walked</span><strong>{sel.coverage}%</strong></span>
+                    <span className="fa-bar" aria-hidden><i style={{ width: `${sel.coverage}%`, background: coverColor(sel.coverage) }} /></span>
+                    <span className="crm-sub">{sel.squares - sel.missing} of {sel.squares} squares walked through{layers.squares ? '; red squares on the map are not walked yet' : ''}</span>
+                  </div>
+                  <div className="fa-card-nums">
+                    <span>Walked<strong>{sel.km} km</strong></span>
+                    <span>Spots<strong>{sel.spots}</strong></span>
+                    <span>To walk<strong className={sel.missing ? 'is-bad' : undefined}>{sel.missing}</strong></span>
+                  </div>
+                  {sel.spotsByType.length > 0 && <span className="fa-card-line">{sel.spotsByType.slice(0, 4).map((s) => `${s.count} ${s.type.toLowerCase()}`).join(' · ')}</span>}
+                  {(sel.outside > 0 || sel.noPhoto > 0) && <span className="fa-card-warn">{[sel.outside ? `${sel.outside} outside the area` : '', sel.noPhoto ? `${sel.noPhoto} without a photo` : ''].filter(Boolean).join(' · ')}. <Link className="wa-link" href={`/admin/field-surveys?tab=spots&survey=${sel.id}`}>Check spots</Link></span>}
+                  {sel.people.length > 0 && (
+                    <ul className="fa-people">
+                      {sel.people.map((p) => {
+                        const z = cover?.zones.find((x) => x.agentId === p.agentId);
+                        const pct = z?.pct ?? p.zoneCoverage;
+                        return (
+                          <li key={p.agentId}>
+                            <span className="fa-person"><i style={{ background: personColor.get(p.agentId) ?? '#5a6478' }} aria-hidden />
+                              <span><strong>{p.name}</strong>{p.zoneName ? ` · ${p.zoneName}` : ''}<span className="crm-sub" style={{ display: 'block' }}>
+                                {p.status === 'submitted' ? 'Submitted' : p.status === 'started' ? `Walking${p.lastSyncAt ? `, seen ${ago(p.lastSyncAt)}` : ''}` : 'Not started'} · {p.km} km{pct != null ? ` · zone ${pct}% walked` : ''}
+                              </span></span>
+                            </span>
+                            {p.status !== 'submitted' && sel.state !== 'done' && sel.state !== 'draft' && (z ? z.missing : sel.missing) > 0 && (
+                              <button type="button" className="wa-link" onClick={() => void nudge(sel, p)}>Send gaps</button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <PlanBox key={sel.id} a={sel} toast={toast} onChanged={() => void data.reload()} onReshape={() => startDraw(sel.id)} />
+                  <div className="fa-card-act">
+                    <button type="button" className="crm-btn is-sm" onClick={() => onOpen(sel.id)}>Open survey</button>
+                    <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicked(null)}>Close</button>
+                  </div>
+                </div>
               )}
             </div>
-            <span className="fa-grow" />
-            <div className="fa-seg fa-shadow" role="group" aria-label="Base map">
-              <button type="button" aria-pressed={!sat} onClick={() => setSat(false)}>Map</button>
-              <button type="button" aria-pressed={sat} onClick={() => setSat(true)}>Satellite</button>
-            </div>
-            {onNew && <button type="button" className="crm-btn is-sm fa-shadow" aria-pressed={!!draw} onClick={() => (draw ? setDraw(null) : startDraw())}><PenLine size={15} aria-hidden /> {draw ? 'Stop drawing' : 'Draw areas'}</button>}
-            <button type="button" className="crm-btn is-secondary is-sm fa-shadow" aria-pressed={replayOn} onClick={() => { setDraw(null); setReplayOn((r) => !r); }}><History size={15} aria-hidden /> Replay a day</button>
-            {full && onNew && <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => { setFull(false); onNew(); }}>Full form</button>}
-          </div>
-
-          <div className="fa-layers" role="group" aria-label="Show on the map">
-            {LAYERS.map((l) => <button key={l.key} type="button" className="crm-chip" aria-pressed={layers[l.key]} onClick={() => setLayers((x) => ({ ...x, [l.key]: !x[l.key] }))}>{l.label}</button>)}
-            <span className="fa-colorby" role="group" aria-label="Colour areas by">
-              <span>Colour by</span>
-              {(['plan', 'status', 'person', 'coverage'] as ColorBy[]).map((c) => <button key={c} type="button" className="crm-chip" aria-pressed={colorBy === c} onClick={() => setColorBy(c)}>{c === 'plan' ? 'Cover plan' : c === 'status' ? 'Status' : c === 'person' ? 'Person' : 'Walked %'}</button>)}
-            </span>
           </div>
 
           {!replayOn && !draw && (
@@ -347,63 +406,6 @@ export function AllAreas({ onOpen, onNew, toast: toastIn }: { onOpen: (id: strin
             </div>
           )}
 
-          {draw && (
-            <DrawPanel key={draw.editId ?? 'new'} ring={draw.ring} tool={draw.tool} onTool={(tool) => setDraw({ ...draw, tool, rectStart: null, note: null })}
-              radiusKm={draw.radiusKm} onRadius={(radiusKm) => setDraw({ ...draw, radiusKm })} rectStarted={!!draw.rectStart} picked={draw.picked.length} note={draw.note}
-              onUndo={() => { const h = [...draw.history]; const prev = h.pop() ?? []; setDraw({ ...draw, ring: prev, history: h, note: null }); }}
-              onClear={() => setDraw({ ...draw, ring: [], picked: [], rectStart: null, note: null, history: [...draw.history, draw.ring] })}
-              onClose={() => setDraw(null)} editId={draw.editId} editTitle={draw.editTitle} toast={toast}
-              onSaved={(id, another) => {
-                void data.reload();
-                if (another) setDraw({ ...draw, ring: [], picked: [], rectStart: null, history: [], note: 'Saved. Draw the next area.' });
-                else { setDraw(null); setPicked(id); }
-              }} />
-          )}
-
-          {sel && !replayOn && !draw && (
-            <div className="fa-card" role="dialog" aria-label={sel.title}>
-              <div className="fa-card-top"><h2 className="crm-h2">{sel.title}</h2><span className={`fa-pill is-${sel.state}`}>{sel.state === 'late' ? `Overdue ${sel.overdueDays} d` : LABEL[sel.state]}</span></div>
-              <span className="crm-sub">{[sel.panchayat, sel.block, sel.district].filter(Boolean).join(', ')} · {sel.km2} km²{sel.dueDate ? ` · finish by ${day(sel.dueDate)}` : ''} · made by {sel.createdBy}</span>
-              <div className="fa-cover">
-                <span className="fa-cover-top"><span>Area walked</span><strong>{sel.coverage}%</strong></span>
-                <span className="fa-bar" aria-hidden><i style={{ width: `${sel.coverage}%`, background: coverColor(sel.coverage) }} /></span>
-                <span className="crm-sub">{sel.squares - sel.missing} of {sel.squares} squares walked through{layers.squares ? '; red squares on the map are not walked yet' : ''}</span>
-              </div>
-              <div className="fa-card-nums">
-                <span>Walked<strong>{sel.km} km</strong></span>
-                <span>Spots<strong>{sel.spots}</strong></span>
-                <span>To walk<strong className={sel.missing ? 'is-bad' : undefined}>{sel.missing}</strong></span>
-              </div>
-              {sel.spotsByType.length > 0 && <span className="fa-card-line">{sel.spotsByType.slice(0, 4).map((s) => `${s.count} ${s.type.toLowerCase()}`).join(' · ')}</span>}
-              {(sel.outside > 0 || sel.noPhoto > 0) && <span className="fa-card-warn">{[sel.outside ? `${sel.outside} outside the area` : '', sel.noPhoto ? `${sel.noPhoto} without a photo` : ''].filter(Boolean).join(' · ')}. <Link className="wa-link" href={`/admin/field-surveys?tab=spots&survey=${sel.id}`}>Check spots</Link></span>}
-              {sel.people.length > 0 && (
-                <ul className="fa-people">
-                  {sel.people.map((p) => {
-                    const z = cover?.zones.find((x) => x.agentId === p.agentId);
-                    const pct = z?.pct ?? p.zoneCoverage;
-                    return (
-                      <li key={p.agentId}>
-                        <span className="fa-person"><i style={{ background: personColor.get(p.agentId) ?? '#5a6478' }} aria-hidden />
-                          <span><strong>{p.name}</strong>{p.zoneName ? ` · ${p.zoneName}` : ''}<span className="crm-sub" style={{ display: 'block' }}>
-                            {p.status === 'submitted' ? 'Submitted' : p.status === 'started' ? `Walking${p.lastSyncAt ? `, seen ${ago(p.lastSyncAt)}` : ''}` : 'Not started'} · {p.km} km{pct != null ? ` · zone ${pct}% walked` : ''}
-                          </span></span>
-                        </span>
-                        {p.status !== 'submitted' && sel.state !== 'done' && sel.state !== 'draft' && (z ? z.missing : sel.missing) > 0 && (
-                          <button type="button" className="wa-link" onClick={() => void nudge(sel, p)}>Send gaps</button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              <PlanBox key={sel.id} a={sel} toast={toast} onChanged={() => void data.reload()} onReshape={() => startDraw(sel.id)} />
-              <div className="fa-card-act">
-                <button type="button" className="crm-btn is-sm" onClick={() => onOpen(sel.id)}>Open survey</button>
-                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicked(null)}>Close</button>
-              </div>
-            </div>
-          )}
-
           {replayOn && <ReplayBar people={d.people} onClose={() => setReplayOn(false)} />}
         </section>
       </div>
@@ -419,18 +421,19 @@ const replayBus = { data: null as Replay | null, t: 0, listeners: new Set<() => 
 const emit = () => replayBus.listeners.forEach((f) => f());
 
 function ReplayBar({ people, onClose }: { people: { agentId: string; name: string }[]; onClose: () => void }) {
-  const [date, setDate] = useState(istToday);
+  // Empty until picked: the server then replays the latest day anyone walked.
+  const [date, setDate] = useState('');
   const [agent, setAgent] = useState('');
   const [r, setR] = useState<Replay | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(60);
+  const [speed, setSpeed] = useState(180);
   const tRef = useRef(0);
 
   useEffect(() => {
     let live = true;
-    crm.get<Replay>(`/api/v1/field-surveys/replay?date=${date}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`).then((x) => {
+    crm.get<Replay>(`/api/v1/field-surveys/replay?${new URLSearchParams({ ...(date ? { date } : {}), ...(agent ? { agent } : {}) })}`).then((x) => {
       if (!live) return;
       setR(x); setErr(null); setPlaying(false);
       const first = x.segments[0]?.points[0]?.[2] ?? 0;
@@ -489,7 +492,15 @@ function ReplayBar({ people, onClose }: { people: { agentId: string; name: strin
             {(r?.people.length ? r.people : people.map((p) => ({ ...p, km: 0 }))).map((p) => <option key={p.agentId} value={p.agentId}>{p.name}{p.km ? ` (${p.km} km)` : ''}</option>)}
           </select>
         </label>
-        <label className="fa-field">Day<input className="crm-input" type="date" value={date} max={istToday()} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
+        {(r?.days?.length ?? 0) > 0 && (
+          <label className="fa-field">Days walked
+            <select className="crm-select" value={date || r?.date || ''} onChange={(e) => setDate(e.target.value)}>
+              {!r?.days?.includes(date || r?.date || '') && <option value={date || r?.date || ''}>{day(date || r?.date || '')}</option>}
+              {r?.days?.map((x) => <option key={x} value={x}>{day(x)}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="fa-field">Day<input className="crm-input" type="date" value={date || r?.date || ''} max={istToday()} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
         <label className="fa-field">Speed
           <select className="crm-select" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             {[20, 60, 180, 600].map((s) => <option key={s} value={s}>×{s}</option>)}
@@ -738,7 +749,7 @@ function AreasMap({ draw, data, ids, picked, onPick, layers, colorBy, personColo
     const map = mapRef.current;
     if (!map || !ready || !focus) return;
     if (focus.bounds) map.fitBounds([[focus.bounds[0], focus.bounds[1]], [focus.bounds[2], focus.bounds[3]]], { padding: 80, maxZoom: 16, duration: 600 });
-    else map.flyTo({ center: [focus.lng, focus.lat], zoom: 17, duration: 600 });
+    else map.flyTo({ center: [focus.lng, focus.lat], zoom: 16, duration: 600 });
   }, [focus, ready]);
 
   // Replay: the whole day faint, the part walked so far strong, a moving dot, spots and stops as they happen.

@@ -423,7 +423,10 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpGet("replay")]
         public async Task<IActionResult> Replay([FromQuery] string? agent, [FromQuery] DateOnly? date, CancellationToken ct)
         {
-            var day = date ?? DateOnly.FromDateTime(IstClock.NowIst);
+            // No day asked: the latest day anyone walked (today if they did).
+            var lastWalk = date == null ? await _db.FieldSurveyTracks.AsNoTracking().Where(t => string.IsNullOrEmpty(agent) || t.AgentId == agent)
+                .OrderByDescending(t => t.UpdatedAt).Select(t => (DateTime?)(t.EndedAt ?? t.UpdatedAt)).FirstOrDefaultAsync(ct) : null;
+            var day = date ?? (lastWalk != null ? DateOnly.FromDateTime(lastWalk.Value.AddHours(5.5)) : DateOnly.FromDateTime(IstClock.NowIst));
             var start = IstClock.StartOfIstDayUtc(day);
             var end = IstClock.StartOfIstDayUtc(day.AddDays(1));
             long startMs = new DateTimeOffset(start).ToUnixTimeMilliseconds(), endMs = new DateTimeOffset(end).ToUnixTimeMilliseconds();
@@ -455,6 +458,7 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(new
             {
                 date = day, agent, name = Name(agent), people = walkers,
+                days = await RecentDaysAsync(agent, ct),
                 segments = segs.Select(x => new
                 {
                     survey = titles.TryGetValue(x.t.SurveyId, out var tt) ? tt : null, roadType = x.t.RoadType,
@@ -465,6 +469,18 @@ namespace SeemanchalOutreach.Api.Controllers
                 spots, stops,
                 km = Math.Round(segs.Sum(x => FieldSurveys.Distance(x.Pts)) / 1000, 1),
             });
+        }
+
+        /// <summary>The last 30 days on which this person walked anything (IST dates, newest first).</summary>
+        private async Task<List<DateOnly>> RecentDaysAsync(string agent, CancellationToken ct)
+        {
+            var since = DateTime.UtcNow.AddDays(-45);
+            var spans = await _db.FieldSurveyTracks.AsNoTracking().Where(t => t.AgentId == agent && t.UpdatedAt >= since)
+                .Select(t => new { t.StartedAt, End = t.EndedAt ?? t.UpdatedAt }).ToListAsync(ct);
+            var days = new SortedSet<DateOnly>();
+            foreach (var x in spans)
+                for (var d = DateOnly.FromDateTime(x.StartedAt.AddHours(5.5)); d <= DateOnly.FromDateTime(x.End.AddHours(5.5)) && days.Count < 400; d = d.AddDays(1)) days.Add(d);
+            return days.Reverse().Take(30).ToList();
         }
 
         /// <summary>

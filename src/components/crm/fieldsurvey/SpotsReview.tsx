@@ -268,7 +268,7 @@ function SpotsMap({ spots, areas, open, pair, onOpen, moving, onMove }: {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    if (open) { map.flyTo({ center: [open.lng, open.lat], zoom: Math.max(map.getZoom(), 17), duration: 500 }); return; }
+    if (open) { map.flyTo({ center: [open.lng, open.lat], zoom: Math.min(16, Math.max(map.getZoom(), 15)), duration: 500 }); return; }
     const b = new maplibregl.LngLatBounds();
     areas.forEach((a) => a.area.forEach((p) => b.extend(p)));
     spots.forEach((s) => b.extend([s.lng, s.lat]));
