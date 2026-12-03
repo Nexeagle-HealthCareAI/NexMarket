@@ -193,8 +193,10 @@ namespace SeemanchalOutreach.Api.Controllers
                 var needs = state == "late" || (notStartedDays ?? 0) >= 2 || (state == "active" && started > 0 && (quiet ?? 0) >= 5);
                 var (pan, block, district) = PlaceOf(ring);
                 var cover = FieldSurveys.Coverage(ring, routes);
+                var plan = s.CoverState == "covered" && s.NextCoverOn != null && s.NextCoverOn <= today ? "due" : s.CoverState;
                 return new
                 {
+                    plan, coveredAt = s.CoveredAt, coveredBy = s.CoveredBy == null ? null : Name(s.CoveredBy), nextCoverOn = s.NextCoverOn, note = s.PlanNote, instructions = s.Instructions,
                     id = s.Id, title = s.Title, status = s.Status, state, dueDate = s.DueDate, overdueDays = overdue, createdBy = Name(s.CreatedBy),
                     createdAt = s.CreatedAt, closedAt = s.ClosedAt, area = ring, panchayat = pan, block, district,
                     km2 = Math.Round(FieldSurveys.AreaKm2(ring), 1),
@@ -253,6 +255,8 @@ namespace SeemanchalOutreach.Api.Controllers
                     km = Math.Round(tracks.Sum(t => t.DistanceM) / 1000, 1), mainKm = Math.Round(mainKm, 1),
                     villageKm = Math.Round(tracks.Sum(t => t.DistanceM) / 1000 - mainKm, 1),
                     spots = spots.Count,
+                    covered = areas.Count(a => a.plan == "covered"), next = areas.Count(a => a.plan == "next"),
+                    planned = areas.Count(a => a.plan == "planned"), due = areas.Count(a => a.plan == "due"),
                     spotsByType = spots.GroupBy(x => x.Type).Select(g => new { type = g.Key, count = g.Count() }).OrderByDescending(x => x.count).Take(4),
                 },
                 outToday = todayWork,
@@ -272,6 +276,124 @@ namespace SeemanchalOutreach.Api.Controllers
                 hoardings,
                 people = asg.Select(a => a.AgentId).Distinct().Select(a => new { agentId = a, name = Name(a) }).OrderBy(p => p.name),
             });
+        }
+
+        public class QuickAreaDto
+        {
+            public string? Title { get; set; }
+            public List<double[]>? Area { get; set; }
+            /// <summary>next | planned | covered (null = no plan yet)</summary>
+            public string? CoverState { get; set; }
+            /// <summary>For an area covered before: when.</summary>
+            public DateOnly? CoveredOn { get; set; }
+            public DateOnly? NextCoverOn { get; set; }
+            public DateOnly? DueDate { get; set; }
+            public string? Note { get; set; }
+            public string? Instructions { get; set; }
+            public List<string>? Assignees { get; set; }
+        }
+
+        private static readonly string[] CoverStates = { "next", "planned", "covered" };
+        private static string? Clip(string? v, int n) => string.IsNullOrWhiteSpace(v) ? null : v.Trim().Length > n ? v.Trim()[..n] : v.Trim();
+
+        private void SetCover(FieldSurvey s, string? state, DateOnly? coveredOn)
+        {
+            state = CoverStates.Contains(state) ? state : null;
+            if (state == "covered" && s.CoverState != "covered")
+            {
+                s.CoveredAt = coveredOn != null ? IstClock.StartOfIstDayUtc(coveredOn.Value).AddHours(12) : DateTime.UtcNow;
+                s.CoveredBy = User.AgentIdOf();
+            }
+            else if (state == "covered" && coveredOn != null) s.CoveredAt = IstClock.StartOfIstDayUtc(coveredOn.Value).AddHours(12);
+            if (state != "covered") { s.CoveredAt = null; s.CoveredBy = null; }
+            s.CoverState = state;
+        }
+
+        /// <summary>
+        /// An area drawn straight on the All areas map, with what is known about it: its cover plan (cover next, planned,
+        /// or already covered and when), who goes, by when, and a note. It gets the usual spot and road types and no
+        /// questions; given to people it is open in their app, already covered it is closed, otherwise a draft.
+        /// </summary>
+        [HttpPost("quick")]
+        public async Task<IActionResult> Quick([FromBody] QuickAreaDto d, CancellationToken ct)
+        {
+            var dto = new FieldSurveyDto { Title = d.Title, Area = d.Area, Assignees = d.Assignees, DueDate = d.DueDate, Instructions = d.Instructions };
+            var err = Validate(dto, out var spotTypes, out var roadTypes, out var questions);
+            if (err != null) return BadRequest(new { message = err });
+            var s = new FieldSurvey
+            {
+                Title = d.Title!.Trim(), Instructions = Clip(d.Instructions, 2000),
+                AreaJson = FieldSurveys.ToJson(d.Area!.Where(p => p.Length >= 2).Select(p => new[] { Math.Round(p[0], 6), Math.Round(p[1], 6) })),
+                SpotTypesJson = FieldSurveys.ToJson(spotTypes), RoadTypesJson = FieldSurveys.ToJson(roadTypes), QuestionsJson = "[]",
+                DueDate = d.DueDate, CreatedBy = User.AgentIdOf(), PlanNote = Clip(d.Note, 2000), NextCoverOn = d.NextCoverOn,
+            };
+            SetCover(s, d.CoverState, d.CoveredOn);
+            s.Status = s.CoverState == "covered" ? "closed" : (d.Assignees?.Count ?? 0) > 0 ? "active" : "draft";
+            if (s.Status == "closed") s.ClosedAt = s.CoveredAt;
+            _db.FieldSurveys.Add(s);
+            var added = await SetAssigneesAsync(s, d.Assignees ?? new(), null, ct);
+            await _db.SaveChangesAsync(ct);
+            if (s.Status == "active") Tell(s, added);
+            return Ok(new { id = s.Id, status = s.Status });
+        }
+
+        public class PlanDto
+        {
+            public string? Title { get; set; }
+            /// <summary>next | planned | covered | none</summary>
+            public string? CoverState { get; set; }
+            public DateOnly? CoveredOn { get; set; }
+            public DateOnly? NextCoverOn { get; set; }
+            public bool ClearNextCoverOn { get; set; }
+            public DateOnly? DueDate { get; set; }
+            public bool ClearDueDate { get; set; }
+            public string? Note { get; set; }
+            public string? Instructions { get; set; }
+            /// <summary>When given: the people on the area (zones are kept).</summary>
+            public List<string>? Assignees { get; set; }
+            /// <summary>When given: a new outline.</summary>
+            public List<double[]>? Area { get; set; }
+            /// <summary>With cover state covered: also close the survey (nobody keeps walking it).</summary>
+            public bool Close { get; set; }
+        }
+
+        /// <summary>Change an area from the map: only what is sent changes (name, cover plan, dates, note, people, outline).</summary>
+        [HttpPut("{id:guid}/plan")]
+        public async Task<IActionResult> Plan(Guid id, [FromBody] PlanDto d, CancellationToken ct)
+        {
+            var s = await _db.FieldSurveys.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (s == null) return NotFound(new { message = "That area isn't here any more." });
+            if (d.Title != null) { if (string.IsNullOrWhiteSpace(d.Title)) return BadRequest(new { message = "Give the area a name." }); s.Title = Clip(d.Title, 120)!; }
+            if (d.Area != null)
+            {
+                var ring = d.Area.Where(p => p.Length >= 2).ToList();
+                if (ring.Count < 3) return BadRequest(new { message = "The area needs at least 3 corners." });
+                if (ring.Count > 500) return BadRequest(new { message = "The area has too many corners (500 at most)." });
+                if (ring.Any(p => p[1] < -90 || p[1] > 90 || p[0] < -180 || p[0] > 180)) return BadRequest(new { message = "The area has a corner outside the map." });
+                s.AreaJson = FieldSurveys.ToJson(ring.Select(p => new[] { Math.Round(p[0], 6), Math.Round(p[1], 6) }));
+            }
+            if (d.CoverState != null) SetCover(s, d.CoverState == "none" ? null : d.CoverState, d.CoveredOn);
+            if (d.NextCoverOn != null) s.NextCoverOn = d.NextCoverOn;
+            if (d.ClearNextCoverOn) s.NextCoverOn = null;
+            if (d.DueDate != null) s.DueDate = d.DueDate;
+            if (d.ClearDueDate) s.DueDate = null;
+            if (d.Note != null) s.PlanNote = Clip(d.Note, 2000);
+            if (d.Instructions != null) s.Instructions = Clip(d.Instructions, 2000);
+            var wasActive = s.Status == "active";
+            if (d.CoverState == "covered" && d.Close && s.Status != "closed") { s.Status = "closed"; s.ClosedAt = DateTime.UtcNow; }
+            // Planned again after being covered: open it for walking.
+            if (d.CoverState is "next" or "planned" && s.Status == "closed") { s.Status = "active"; s.ClosedAt = null; }
+            List<string> added = new();
+            if (d.Assignees != null)
+            {
+                added = await SetAssigneesAsync(s, d.Assignees, null, ct);
+                if (s.Status == "draft" && d.Assignees.Count > 0) s.Status = "active";
+            }
+            s.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+            if (s.Status == "active")
+                Tell(s, wasActive ? added : await _db.FieldSurveyAssignees.Where(a => a.SurveyId == s.Id).Select(a => a.AgentId).ToListAsync(ct));
+            return Ok(new { id = s.Id, status = s.Status, coverState = s.CoverState });
         }
 
         /// <summary>One area's squares: walked and still missing, for the whole area and for each person's zone.</summary>
@@ -431,7 +553,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 DueDate = d.DueDate, Status = d.Status == "draft" ? "draft" : "active", CreatedBy = User.AgentIdOf(),
             };
             _db.FieldSurveys.Add(s);
-            var added = await SetAssigneesAsync(s, d.Assignees ?? new(), d.Zones, ct);
+            var added = await SetAssigneesAsync(s, d.Assignees ?? new(), d.Zones ?? new(), ct);
             await _db.SaveChangesAsync(ct);
             if (s.Status == "active") Tell(s, added);
             return Ok(new { id = s.Id });
@@ -455,7 +577,7 @@ namespace SeemanchalOutreach.Api.Controllers
             s.DueDate = d.DueDate;
             if (s.Status != "closed") s.Status = d.Status == "draft" ? "draft" : "active";
             s.UpdatedAt = DateTime.UtcNow;
-            var added = await SetAssigneesAsync(s, d.Assignees ?? new(), d.Zones, ct);
+            var added = await SetAssigneesAsync(s, d.Assignees ?? new(), d.Zones ?? new(), ct);
             await _db.SaveChangesAsync(ct);
             if (s.Status == "active") Tell(s, wasActive ? added : (await _db.FieldSurveyAssignees.Where(a => a.SurveyId == s.Id).Select(a => a.AgentId).ToListAsync(ct)));
             return Ok(new { id = s.Id });
@@ -472,7 +594,8 @@ namespace SeemanchalOutreach.Api.Controllers
             var added = new List<string>();
             foreach (var aid in valid.Distinct())
                 if (!current.Any(c => c.AgentId == aid)) { var n = new FieldSurveyAssignee { SurveyId = s.Id, AgentId = aid }; _db.FieldSurveyAssignees.Add(n); current.Add(n); added.Add(aid); }
-            foreach (var c in current.Where(c => valid.Contains(c.AgentId)))
+            // Zones: null keeps everyone's zone as it is (changing only who is on the area).
+            foreach (var c in current.Where(c => zones != null && valid.Contains(c.AgentId)))
             {
                 var z = zones?.FirstOrDefault(x => x.AgentId == c.AgentId && x.Area != null && x.Area.Count(p => p.Length >= 2) >= 3);
                 c.ZoneName = z == null ? null : string.IsNullOrWhiteSpace(z.Name) ? "My zone" : z.Name.Trim().Length > 60 ? z.Name.Trim()[..60] : z.Name.Trim();

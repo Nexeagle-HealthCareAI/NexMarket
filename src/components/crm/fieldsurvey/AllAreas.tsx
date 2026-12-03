@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { History, List, Maximize2, Minimize2, Pause, Play, Search, X } from 'lucide-react';
+import { History, List, Maximize2, Minimize2, Pause, PenLine, Play, Search, X } from 'lucide-react';
 import * as maplibregl from '@/lib/geo/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getBasemapStyle } from '@/lib/geo/mapStyle';
@@ -10,7 +10,8 @@ import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Skeleton, useLoader } from '@/components/crm/ui';
 import { SATELLITE } from './FieldMap';
 import { ZONE_COLORS } from './AreaDrawer';
-import { cellRing, type Grid } from './geo';
+import { cellRing, circleRing, outline, panchayatRings, rectRing, simplify, type Grid, type Ring } from './geo';
+import { DrawPanel, PLAN_COLOR, PLAN_LABEL, PLANS, PlanBox, type DrawTool, type Plan } from './AreaPlan';
 
 type State = 'active' | 'late' | 'done' | 'draft';
 interface AreaPerson { agentId: string; name: string; status: string; lastSyncAt?: string | null; zoneName?: string | null; zone?: [number, number][] | null; zoneCoverage?: number | null; km: number }
@@ -22,10 +23,11 @@ interface Area {
   people: AreaPerson[];
   km: number; spots: number; outside: number; noPhoto: number; spotsByType: { type: string; count: number }[];
   lastAt?: string | null; lastBy?: string | null; quietDays?: number | null;
+  plan?: Plan | null; coveredAt?: string | null; coveredBy?: string | null; nextCoverOn?: string | null; note?: string | null;
 }
 interface Live { agentId: string; name: string; lat: number; lng: number; at: string; survey?: string | null; moving: boolean }
 interface MapRes {
-  totals: { areas: number; active: number; late: number; done: number; draft: number; needs: number; km: number; mainKm: number; villageKm: number; spots: number; spotsByType: { type: string; count: number }[] };
+  totals: { areas: number; active: number; late: number; done: number; draft: number; needs: number; covered: number; next: number; planned: number; due: number; km: number; mainKm: number; villageKm: number; spots: number; spotsByType: { type: string; count: number }[] };
   outToday: { name: string; survey?: string | null; since: string }[];
   live: Live[];
   areas: Area[];
@@ -52,7 +54,7 @@ const LAYERS = [
   { key: 'live', label: 'Where people are now' }, { key: 'panchayats', label: 'Panchayat lines' }, { key: 'hoardings', label: 'Hoardings' },
 ] as const;
 type Layer = (typeof LAYERS)[number]['key'];
-type ColorBy = 'status' | 'person' | 'coverage';
+type ColorBy = 'plan' | 'status' | 'person' | 'coverage';
 type FC = GeoJSON.FeatureCollection;
 const EMPTY: FC = { type: 'FeatureCollection', features: [] };
 
@@ -67,7 +69,8 @@ const ago = (iso?: string | null) => {
 };
 const day = (s?: string | null) => (s ? new Date(s.length === 10 ? `${s}T00:00:00` : s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const time = (s: string | number) => new Date(s).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-const order = (a: Area) => (a.needs || a.state === 'late' ? 0 : a.state === 'active' ? 1 : a.state === 'draft' ? 2 : 3);
+const order = (a: Area) => (a.plan === 'next' || a.plan === 'due' ? 0 : a.needs || a.state === 'late' ? 1 : a.state === 'active' ? 2 : a.state === 'draft' ? 3 : 4);
+const planOf = (a: Area): Plan | 'none' => a.plan ?? 'none';
 const place = (a: Area) => [a.panchayat, a.district].filter(Boolean).join(', ') || 'Place not known';
 const coverColor = (p: number) => (p >= 60 ? '#0b6b4a' : p >= 25 ? '#d9822b' : '#b42318');
 const istToday = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
@@ -89,12 +92,16 @@ interface Found { kind: 'area' | 'spot' | 'panchayat'; id: string; label: string
  * missing, where people are now, a list ordered by what needs attention, a card for the chosen area, a full-screen
  * mode, a search for places, and a replay of anyone's day.
  */
-export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => void; onNew?: () => void; toast?: (m: string) => void }) {
+export function AllAreas({ onOpen, onNew, toast: toastIn }: { onOpen: (id: string) => void; onNew?: () => void; toast?: (m: string) => void }) {
+  const toast = (m: string) => toastIn?.(m);
   const [agent, setAgent] = useState('');
   const [when, setWhen] = useState('');
   const [shown, setShown] = useState<State[]>([]);
   const [layers, setLayers] = useState<Record<Layer, boolean>>({ routes: true, spots: true, squares: true, live: true, panchayats: false, hoardings: false });
-  const [colorBy, setColorBy] = useState<ColorBy>('status');
+  const [colorBy, setColorBy] = useState<ColorBy>('plan');
+  const [plans, setPlans] = useState<(Plan | 'none')[]>([]);
+  // Drawing on the map: the shape so far, the tool, and (when changing an existing area's outline) which area.
+  const [draw, setDraw] = useState<{ ring: Ring; tool: DrawTool; rectStart: [number, number] | null; radiusKm: number; picked: string[]; history: Ring[]; note: string | null; editId: string | null; editTitle: string | null } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const [drawer, setDrawer] = useState(true);
@@ -134,16 +141,16 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
     return () => { live = false; clearTimeout(t); };
   }, [picked, layers.squares, d]);
 
-  // Panchayat names for the search, fetched the first time someone searches.
+  // Panchayat borders for the search and for picking panchayats, fetched the first time either is used.
   useEffect(() => {
-    if (!q.trim() || pans) return;
+    if ((!q.trim() && draw?.tool !== 'pick') || pans) return;
     let live = true;
     void fetch('/data/panchayat-areas.geojson').then((r) => r.json()).then((fc: FC) => { if (live) setPans(fc); }).catch(() => undefined);
     return () => { live = false; };
-  }, [q, pans]);
+  }, [q, pans, draw?.tool]);
 
-  const areas = useMemo(() => (d?.areas ?? []).filter((a) => !shown.length || shown.includes(a.state))
-    .sort((a, b) => order(a) - order(b) || (b.lastAt ?? '').localeCompare(a.lastAt ?? '')), [d, shown]);
+  const areas = useMemo(() => (d?.areas ?? []).filter((a) => (!shown.length || shown.includes(a.state)) && (!plans.length || plans.includes(planOf(a))))
+    .sort((a, b) => order(a) - order(b) || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9') || (b.lastAt ?? '').localeCompare(a.lastAt ?? '')), [d, shown, plans]);
   const ids = useMemo(() => new Set(areas.map((a) => a.id)), [areas]);
   const personColor = useMemo(() => new Map((d?.people ?? []).map((p, i) => [p.agentId, ZONE_COLORS[i % ZONE_COLORS.length]])), [d]);
   const found = useMemo<Found[]>(() => {
@@ -173,11 +180,38 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
   const t = d.totals;
   const types = t.spotsByType.map((s) => `${s.count} ${s.type.toLowerCase()}`).join(' · ');
   const go = (f: Found) => { setQ(''); if (f.kind === 'area') setPicked(f.id); setFocus({ ...f }); };
+  const togglePlan = (p: Plan | 'none') => setPlans((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]));
+  const startDraw = (editId: string | null = null) => {
+    const a = editId ? d.areas.find((x) => x.id === editId) : null;
+    setReplayOn(false);
+    setDraw({ ring: a ? a.area : [], tool: 'hand', rectStart: null, radiusKm: 3, picked: [], history: [], note: null, editId, editTitle: a?.title ?? null });
+  };
+  const setRing = (ring: Ring, note: string | null = null) => setDraw((x) => (x ? { ...x, ring, note, history: [...x.history.slice(-19), x.ring] } : x));
+  const onDrawPoint = (p: [number, number]) => {
+    if (!draw) return;
+    if (draw.tool === 'rect') {
+      if (!draw.rectStart) { setDraw({ ...draw, rectStart: p }); return; }
+      setDraw({ ...draw, ring: rectRing(draw.rectStart, p), rectStart: null, tool: 'hand', note: 'Rectangle drawn. Drag a corner to adjust it.', history: [...draw.history, draw.ring] });
+    } else if (draw.tool === 'circle') {
+      setDraw({ ...draw, ring: circleRing(p, draw.radiusKm * 1000), tool: 'hand', note: `A circle of ${draw.radiusKm} km. Drag corners to adjust it.`, history: [...draw.history, draw.ring] });
+    }
+  };
+  const onDrawPan = (id: string) => {
+    if (!draw || !pans) return;
+    const picked = draw.picked.includes(id) ? draw.picked.filter((x) => x !== id) : [...draw.picked, id];
+    const feats = pans.features.filter((f) => picked.includes(String(f.properties?.id)));
+    if (!feats.length) { setDraw({ ...draw, picked, ring: [], note: null, history: [...draw.history, draw.ring] }); return; }
+    const o = outline(feats.flatMap((f) => panchayatRings(f.geometry)));
+    const names = feats.map((f) => String(f.properties?.name)).join(', ');
+    setDraw({ ...draw, picked, ring: simplify(o.ring, 10), history: [...draw.history, draw.ring],
+      note: o.exact ? `Outer border of ${names}.` : `${names}: borders don't meet exactly, so this is the tightest outline around them. Drag corners to tidy it.` });
+  };
+
   const nudge = async (a: Area, p: AreaPerson) => {
     try {
       await crm.post(`/api/v1/field-surveys/${a.id}/nudge`, { agentId: p.agentId });
-      toast?.(`Sent to ${p.name}: the squares still to walk in ${p.zoneName ?? a.title}.`);
-    } catch (e) { toast?.(friendlyError(e)); }
+      toast(`Sent to ${p.name}: the squares still to walk in ${p.zoneName ?? a.title}.`);
+    } catch (e) { toast(friendlyError(e)); }
   };
 
   return (
@@ -188,6 +222,7 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
           <div className="crm-card fa-kpi"><span>Walked</span><strong>{t.km.toLocaleString('en-IN')} km</strong><small>{t.mainKm} km on main roads, {t.villageKm} on village roads</small></div>
           <div className="crm-card fa-kpi"><span>Spots marked</span><strong>{t.spots.toLocaleString('en-IN')}</strong><small>{types || 'None yet'}</small></div>
           <div className="crm-card fa-kpi"><span>Out mapping today</span><strong>{d.outToday.length}</strong><small>{d.live.length ? `${d.live.filter((l) => l.moving).length} walking right now · ` : ''}{d.outToday.length ? d.outToday.slice(0, 2).map((o) => `${o.name}${o.survey ? ` in ${o.survey}` : ''}, since ${time(o.since)}`).join(' · ') : 'Nobody yet today'}</small></div>
+          <div className="crm-card fa-kpi"><span>Cover plan</span><strong>{t.next + t.due} to cover</strong><small>{t.next} next · {t.due} due again · {t.planned} planned · {t.covered} covered</small></div>
           <div className="crm-card fa-kpi"><span>Needs you</span><strong className={t.needs ? 'is-bad' : undefined}>{t.needs}</strong><small className={t.needs ? 'is-bad' : undefined}>{t.needs ? (d.areas ?? []).filter((a) => a.needs).slice(0, 2).map((a) => `${a.title}: ${lastLine(a).text.toLowerCase()}`).join(' · ') : 'Nothing overdue or stuck'}</small></div>
         </section>
       )}
@@ -197,6 +232,9 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
           <div className="crm-chips" role="group" aria-label="Which areas">
             <button type="button" className="crm-chip" aria-pressed={!shown.length} onClick={() => setShown([])}>All {t.areas}</button>
             {STATES.map((s) => <button key={s} type="button" className="crm-chip" aria-pressed={shown.includes(s)} onClick={() => toggleState(s)}>{LABEL[s]} {(d.areas ?? []).filter((a) => a.state === s).length}</button>)}
+          </div>
+<div className="crm-chips" role="group" aria-label="Cover plan">
+            {PLANS.map((p) => <button key={p} type="button" className="crm-chip ap-plan" style={{ ['--c' as string]: PLAN_COLOR[p] }} aria-pressed={plans.includes(p)} onClick={() => togglePlan(p)}>{PLAN_LABEL[p]} {d.areas.filter((a) => planOf(a) === p).length}</button>)}
           </div>
           <label className="fa-field">Person
             <select className="crm-select" value={agent} onChange={(e) => setAgent(e.target.value)}>
@@ -225,6 +263,9 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
                   <button type="button" className="crm-chip" aria-pressed={!shown.length} onClick={() => setShown([])}>All</button>
                   {STATES.map((s) => <button key={s} type="button" className="crm-chip" aria-pressed={shown.includes(s)} onClick={() => toggleState(s)}>{LABEL[s]}</button>)}
                 </div>
+                <div className="crm-chips" role="group" aria-label="Cover plan">
+                  {PLANS.map((p) => <button key={p} type="button" className="crm-chip ap-plan" style={{ ['--c' as string]: PLAN_COLOR[p] }} aria-pressed={plans.includes(p)} onClick={() => togglePlan(p)}>{PLAN_LABEL[p]}</button>)}
+                </div>
                 <select className="crm-select" aria-label="Person" value={agent} onChange={(e) => setAgent(e.target.value)}>
                   <option value="">Everyone</option>
                   {d.people.map((p) => <option key={p.agentId} value={p.agentId}>{p.name}</option>)}
@@ -237,9 +278,13 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
                 <button key={a.id} type="button" className={`fa-row${a.id === picked ? ' is-on' : ''}`} aria-pressed={a.id === picked} onClick={() => setPicked(a.id === picked ? null : a.id)}>
                   <span className="fa-row-top">
                     <span className="fa-row-name"><i style={{ background: COLOR[a.state] }} aria-hidden /><strong>{a.title}</strong></span>
-                    <span className={`fa-pill is-${a.state}`}>{a.state === 'late' ? `Overdue ${a.overdueDays} d` : LABEL[a.state]}</span>
+                    <span className="fa-pills">
+                      {a.plan && <span className="ap-pill" style={{ ['--c' as string]: PLAN_COLOR[a.plan] }}>{PLAN_LABEL[a.plan]}</span>}
+                      <span className={`fa-pill is-${a.state}`}>{a.state === 'late' ? `Overdue ${a.overdueDays} d` : LABEL[a.state]}</span>
+                    </span>
                   </span>
-                  <span className="crm-sub">{place(a)} · {a.assigned ? `${a.submitted} of ${a.assigned} done` : 'nobody given yet'}</span>
+                  <span className="crm-sub">{place(a)} · {a.assigned ? `${a.submitted} of ${a.assigned} done` : 'nobody given yet'}{a.nextCoverOn && a.plan !== 'next' ? ` · cover again ${day(a.nextCoverOn)}` : ''}</span>
+                  {a.note && <span className="fa-row-note">{a.note}</span>}
                   <span className="fa-bar" aria-hidden><i style={{ width: `${a.coverage}%`, background: coverColor(a.coverage) }} /></span>
                   <span className="fa-row-foot"><span>{a.coverage}% walked · {a.km} km · {a.spots} {a.spots === 1 ? 'spot' : 'spots'}</span><span className={l.warn ? 'is-bad' : undefined}>{l.text}</span></span>
                 </button>
@@ -249,7 +294,8 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
         )}
 
         <section className="fa-mapwrap" aria-label="Map of all marked areas">
-          <AreasMap data={d} ids={ids} picked={picked} onPick={setPicked} layers={layers} colorBy={colorBy} personColor={personColor} sat={sat}
+          <AreasMap draw={draw ? { ring: draw.ring, tool: draw.tool, picked: draw.picked, rectStart: draw.rectStart, editId: draw.editId, onRing: (r) => setRing(r), onPoint: onDrawPoint, onPan: onDrawPan } : null}
+            data={d} ids={ids} picked={picked} onPick={setPicked} layers={layers} colorBy={colorBy} personColor={personColor} sat={sat}
             cover={layers.squares ? cover : null} focus={focus} replay={replayOn} />
 
           <div className="fa-top">
@@ -272,21 +318,23 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
               <button type="button" aria-pressed={!sat} onClick={() => setSat(false)}>Map</button>
               <button type="button" aria-pressed={sat} onClick={() => setSat(true)}>Satellite</button>
             </div>
-            <button type="button" className="crm-btn is-secondary is-sm fa-shadow" aria-pressed={replayOn} onClick={() => setReplayOn((r) => !r)}><History size={15} aria-hidden /> Replay a day</button>
-            {full && onNew && <button type="button" className="crm-btn is-sm" onClick={() => { setFull(false); onNew(); }}>Mark a new area</button>}
+            {onNew && <button type="button" className="crm-btn is-sm fa-shadow" aria-pressed={!!draw} onClick={() => (draw ? setDraw(null) : startDraw())}><PenLine size={15} aria-hidden /> {draw ? 'Stop drawing' : 'Draw areas'}</button>}
+            <button type="button" className="crm-btn is-secondary is-sm fa-shadow" aria-pressed={replayOn} onClick={() => { setDraw(null); setReplayOn((r) => !r); }}><History size={15} aria-hidden /> Replay a day</button>
+            {full && onNew && <button type="button" className="crm-btn is-secondary is-sm fa-shadow" onClick={() => { setFull(false); onNew(); }}>Full form</button>}
           </div>
 
           <div className="fa-layers" role="group" aria-label="Show on the map">
             {LAYERS.map((l) => <button key={l.key} type="button" className="crm-chip" aria-pressed={layers[l.key]} onClick={() => setLayers((x) => ({ ...x, [l.key]: !x[l.key] }))}>{l.label}</button>)}
             <span className="fa-colorby" role="group" aria-label="Colour areas by">
               <span>Colour by</span>
-              {(['status', 'person', 'coverage'] as ColorBy[]).map((c) => <button key={c} type="button" className="crm-chip" aria-pressed={colorBy === c} onClick={() => setColorBy(c)}>{c === 'status' ? 'Status' : c === 'person' ? 'Person' : 'Walked %'}</button>)}
+              {(['plan', 'status', 'person', 'coverage'] as ColorBy[]).map((c) => <button key={c} type="button" className="crm-chip" aria-pressed={colorBy === c} onClick={() => setColorBy(c)}>{c === 'plan' ? 'Cover plan' : c === 'status' ? 'Status' : c === 'person' ? 'Person' : 'Walked %'}</button>)}
             </span>
           </div>
 
-          {!replayOn && (
+          {!replayOn && !draw && (
             <div className="fa-legend" aria-label="Map key">
               <strong>On the map</strong>
+              {colorBy === 'plan' && PLANS.map((p) => <span key={p}><i style={{ borderColor: PLAN_COLOR[p], background: `${PLAN_COLOR[p]}29` }} />{PLAN_LABEL[p]}</span>)}
               {colorBy === 'status' && <><span><i className="is-active" />Active area</span><span><i className="is-late" />Overdue</span><span><i className="is-done" />Done</span><span><i className="is-draft" />Draft</span></>}
               {colorBy === 'coverage' && <><span><i style={{ borderColor: '#0b6b4a' }} />60% or more walked</span><span><i style={{ borderColor: '#d9822b' }} />25 to 59%</span><span><i style={{ borderColor: '#b42318' }} />Under 25%</span></>}
               {colorBy === 'person' && d.people.slice(0, 8).map((p) => <span key={p.agentId}><i style={{ borderColor: personColor.get(p.agentId) }} />{p.name}</span>)}
@@ -299,7 +347,20 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
             </div>
           )}
 
-          {sel && !replayOn && (
+          {draw && (
+            <DrawPanel key={draw.editId ?? 'new'} ring={draw.ring} tool={draw.tool} onTool={(tool) => setDraw({ ...draw, tool, rectStart: null, note: null })}
+              radiusKm={draw.radiusKm} onRadius={(radiusKm) => setDraw({ ...draw, radiusKm })} rectStarted={!!draw.rectStart} picked={draw.picked.length} note={draw.note}
+              onUndo={() => { const h = [...draw.history]; const prev = h.pop() ?? []; setDraw({ ...draw, ring: prev, history: h, note: null }); }}
+              onClear={() => setDraw({ ...draw, ring: [], picked: [], rectStart: null, note: null, history: [...draw.history, draw.ring] })}
+              onClose={() => setDraw(null)} editId={draw.editId} editTitle={draw.editTitle} toast={toast}
+              onSaved={(id, another) => {
+                void data.reload();
+                if (another) setDraw({ ...draw, ring: [], picked: [], rectStart: null, history: [], note: 'Saved. Draw the next area.' });
+                else { setDraw(null); setPicked(id); }
+              }} />
+          )}
+
+          {sel && !replayOn && !draw && (
             <div className="fa-card" role="dialog" aria-label={sel.title}>
               <div className="fa-card-top"><h2 className="crm-h2">{sel.title}</h2><span className={`fa-pill is-${sel.state}`}>{sel.state === 'late' ? `Overdue ${sel.overdueDays} d` : LABEL[sel.state]}</span></div>
               <span className="crm-sub">{[sel.panchayat, sel.block, sel.district].filter(Boolean).join(', ')} · {sel.km2} km²{sel.dueDate ? ` · finish by ${day(sel.dueDate)}` : ''} · made by {sel.createdBy}</span>
@@ -335,6 +396,7 @@ export function AllAreas({ onOpen, onNew, toast }: { onOpen: (id: string) => voi
                   })}
                 </ul>
               )}
+              <PlanBox key={sel.id} a={sel} toast={toast} onChanged={() => void data.reload()} onReshape={() => startDraw(sel.id)} />
               <div className="fa-card-act">
                 <button type="button" className="crm-btn is-sm" onClick={() => onOpen(sel.id)}>Open survey</button>
                 <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicked(null)}>Close</button>
@@ -455,8 +517,13 @@ function ReplayBar({ people, onClose }: { people: { agentId: string; name: strin
 
 // ─── The map ───
 
-function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat, cover, focus, replay }: {
-  data: MapRes; ids: Set<string>; picked: string | null; onPick: (id: string | null) => void; layers: Record<Layer, boolean>;
+interface DrawState {
+  ring: Ring; tool: DrawTool; picked: string[]; rectStart: [number, number] | null; editId: string | null;
+  onRing: (r: Ring) => void; onPoint: (p: [number, number]) => void; onPan: (id: string) => void;
+}
+
+function AreasMap({ draw, data, ids, picked, onPick, layers, colorBy, personColor, sat, cover, focus, replay }: {
+  draw: DrawState | null; data: MapRes; ids: Set<string>; picked: string | null; onPick: (id: string | null) => void; layers: Record<Layer, boolean>;
   colorBy: ColorBy; personColor: Map<string, string>; sat: boolean; cover: Cover | null; focus: Found | null; replay: boolean;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
@@ -466,7 +533,9 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
   const liveMarkers = useRef<maplibregl.Marker[]>([]);
   const replayMarker = useRef<maplibregl.Marker | null>(null);
   const panLoaded = useRef(false);
-  useEffect(() => { onPickRef.current = onPick; });
+  const drawRef = useRef(draw);
+  const handles = useRef<maplibregl.Marker[]>([]);
+  useEffect(() => { onPickRef.current = onPick; drawRef.current = draw; });
 
   useEffect(() => {
     if (!box.current) return;
@@ -478,8 +547,11 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
     const add = () => {
       if (done || map.getSource('fa-areas')) return;
       done = true;
-      for (const id of ['fa-pan', 'fa-cells', 'fa-zones', 'fa-tracks', 'fa-spots', 'fa-hoard', 'fa-replay', 'fa-replay-pts']) map.addSource(id, { type: 'geojson', data: EMPTY });
+      map.addSource('fa-pan', { type: 'geojson', data: EMPTY, promoteId: 'id' });
+      for (const id of ['fa-cells', 'fa-zones', 'fa-tracks', 'fa-spots', 'fa-hoard', 'fa-replay', 'fa-replay-pts']) map.addSource(id, { type: 'geojson', data: EMPTY });
       map.addSource('fa-areas', { type: 'geojson', data: EMPTY, promoteId: 'id' });
+      map.addSource('fa-draft', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'fa-pan-fill', type: 'fill', source: 'fa-pan', layout: { visibility: 'none' }, paint: { 'fill-color': '#0a72d6', 'fill-opacity': ['case', ['boolean', ['feature-state', 'picked'], false], 0.3, 0.01] } });
       map.addLayer({ id: 'fa-pan-line', type: 'line', source: 'fa-pan', layout: { visibility: 'none' }, paint: { 'line-color': '#5a6478', 'line-width': 0.8, 'line-opacity': 0.5 } });
       map.addLayer({ id: 'fa-area-fill', type: 'fill', source: 'fa-areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['==', ['get', 'picked'], 1], 0.06, ['==', ['get', 'state'], 'draft'], 0.03, 0.14] } });
       map.addLayer({ id: 'fa-cells', type: 'fill', source: 'fa-cells', paint: { 'fill-color': ['case', ['==', ['get', 'walked'], 1], '#0b6b4a', '#b42318'], 'fill-opacity': ['case', ['==', ['get', 'walked'], 1], 0.3, 0.2], 'fill-outline-color': 'rgba(255,255,255,0.6)' } });
@@ -494,8 +566,20 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
       map.addLayer({ id: 'fa-replay-done', type: 'line', source: 'fa-replay', filter: ['==', ['get', 'part'], 'done'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7b3fe4', 'line-width': 4 } });
       map.addLayer({ id: 'fa-replay-pts', type: 'circle', source: 'fa-replay-pts', paint: { 'circle-radius': ['case', ['==', ['get', 'kind'], 'spot'], 6, 7], 'circle-color': ['match', ['get', 'kind'], 'spot', '#ffffff', 'gap', '#b42318', '#d9822b'], 'circle-stroke-color': ['match', ['get', 'kind'], 'spot', '#0f172a', '#ffffff'], 'circle-stroke-width': 2 } });
       map.addLayer({ id: 'fa-hoard', type: 'circle', source: 'fa-hoard', paint: { 'circle-radius': 5, 'circle-color': '#7b3fe4', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
+      map.addLayer({ id: 'fa-draft-fill', type: 'fill', source: 'fa-draft', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#d9822b', 'fill-opacity': 0.18 } });
+      map.addLayer({ id: 'fa-draft-line', type: 'line', source: 'fa-draft', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#d9822b', 'line-width': 3, 'line-dasharray': [2, 1] } });
+      map.addLayer({ id: 'fa-draft-pt', type: 'circle', source: 'fa-draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#d9822b', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       map.addLayer({ id: 'fa-spots', type: 'circle', source: 'fa-spots', paint: { 'circle-radius': ['case', ['get', 'inside'], 4.5, 5.5], 'circle-color': ['case', ['get', 'inside'], '#ffffff', '#d9822b'], 'circle-stroke-color': ['case', ['get', 'inside'], '#0f172a', '#ffffff'], 'circle-stroke-width': 1.5 } });
-      map.on('click', 'fa-area-fill', (e) => { const id = e.features?.[0]?.properties?.id as string | undefined; if (id) onPickRef.current(id); });
+      map.on('click', 'fa-area-fill', (e) => { if (drawRef.current) return; const id = e.features?.[0]?.properties?.id as string | undefined; if (id) onPickRef.current(id); });
+      // While drawing, clicks place corners (or the rectangle and circle points, or pick panchayats) instead of choosing areas.
+      map.on('click', (e) => {
+        const dr = drawRef.current;
+        if (!dr) return;
+        const p: [number, number] = [Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))];
+        if (dr.tool === 'hand') dr.onRing([...dr.ring, p]);
+        else if (dr.tool === 'pick') { const f = map.queryRenderedFeatures(e.point, { layers: ['fa-pan-fill'] })[0]; const id = f?.properties?.id; if (id != null) dr.onPan(String(id)); }
+        else dr.onPoint(p);
+      });
       map.on('mouseenter', 'fa-area-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', 'fa-area-fill', () => { map.getCanvas().style.cursor = ''; });
       const pop = new maplibregl.Popup({ closeButton: false, offset: 8 });
@@ -513,7 +597,7 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
     // The box changes size with full screen and as the page settles.
     const ro = new ResizeObserver(() => map.resize());
     ro.observe(box.current);
-    return () => { ro.disconnect(); liveMarkers.current.forEach((m) => m.remove()); replayMarker.current?.remove(); replayMarker.current = null; map.remove(); mapRef.current = null; };
+    return () => { ro.disconnect(); handles.current.forEach((m) => m.remove()); handles.current = []; liveMarkers.current.forEach((m) => m.remove()); replayMarker.current?.remove(); replayMarker.current = null; map.remove(); mapRef.current = null; };
   }, [sat]);
 
   // Areas, routes, spots, hoardings, zones and squares.
@@ -521,8 +605,8 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
     const map = mapRef.current;
     if (!map || !ready) return;
     const set = (id: string, fc: FC) => (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(fc);
-    const colorOf = (a: Area) => colorBy === 'coverage' ? coverColor(a.coverage) : colorBy === 'person' ? personColor.get(a.people[0]?.agentId ?? '') ?? '#8a94a6' : COLOR[a.state];
-    set('fa-areas', { type: 'FeatureCollection', features: data.areas.filter((a) => ids.has(a.id) && a.area.length >= 3).map((a) => ({
+    const colorOf = (a: Area) => colorBy === 'plan' ? PLAN_COLOR[planOf(a)] : colorBy === 'coverage' ? coverColor(a.coverage) : colorBy === 'person' ? personColor.get(a.people[0]?.agentId ?? '') ?? '#8a94a6' : COLOR[a.state];
+    set('fa-areas', { type: 'FeatureCollection', features: data.areas.filter((a) => ids.has(a.id) && a.area.length >= 3 && a.id !== draw?.editId).map((a) => ({
       type: 'Feature', properties: { id: a.id, state: a.state, color: colorOf(a), picked: a.id === picked ? 1 : 0 },
       geometry: { type: 'Polygon', coordinates: [[...a.area, a.area[0]]] },
     })) });
@@ -544,7 +628,60 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
       ...g.walked.map((c) => ({ type: 'Feature' as const, properties: { walked: 1 }, geometry: { type: 'Polygon' as const, coordinates: [[...cellRing(g, c), cellRing(g, c)[0]]] } })),
       ...g.missed.map((c) => ({ type: 'Feature' as const, properties: { walked: 0 }, geometry: { type: 'Polygon' as const, coordinates: [[...cellRing(g, c), cellRing(g, c)[0]]] } })),
     ] } : EMPTY);
-  }, [data, ids, picked, layers.routes, layers.spots, layers.hoardings, colorBy, personColor, cover, replay, ready]);
+  }, [data, ids, picked, layers.routes, layers.spots, layers.hoardings, colorBy, personColor, cover, replay, draw?.editId, ready]);
+
+  // The shape being drawn: its outline, a handle on each corner to drag, and a small dot between corners to add one.
+  const drawRing = draw?.ring;
+  const drawTool = draw?.tool;
+  const rectStart = draw?.rectStart;
+  useEffect(() => {
+    const map = mapRef.current;
+    handles.current.forEach((m) => m.remove());
+    handles.current = [];
+    if (!map || !ready) return;
+    const src = map.getSource('fa-draft') as maplibregl.GeoJSONSource | undefined;
+    if (!drawRing) { src?.setData(EMPTY); map.doubleClickZoom.enable(); map.getCanvas().style.cursor = ''; return; }
+    map.doubleClickZoom.disable();
+    map.getCanvas().style.cursor = 'crosshair';
+    const ring = drawRing;
+    const closed = ring.length >= 3 ? [...ring, ring[0]] : ring;
+    src?.setData({ type: 'FeatureCollection', features: [
+      ...(ring.length >= 3 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [closed] } }] : []),
+      ...(ring.length >= 2 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: closed } }] : []),
+      ...(rectStart ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: rectStart } }] : []),
+    ] });
+    if (ring.length > 150) return;
+    ring.forEach((c, i) => {
+      const el = document.createElement('div');
+      el.className = 'fs-corner';
+      el.textContent = String(i + 1);
+      el.title = 'Drag to move this corner';
+      const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(c).addTo(map);
+      m.on('dragend', () => {
+        const p = m.getLngLat();
+        const next = [...(drawRef.current?.ring ?? ring)];
+        next[i] = [Number(p.lng.toFixed(6)), Number(p.lat.toFixed(6))];
+        drawRef.current?.onRing(next);
+      });
+      el.addEventListener('click', (ev) => ev.stopPropagation());
+      handles.current.push(m);
+    });
+    if (ring.length >= 3) ring.forEach((c, i) => {
+      const n = ring[(i + 1) % ring.length];
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'fs-mid';
+      el.title = 'Add a corner here';
+      el.setAttribute('aria-label', `Add a corner between ${i + 1} and ${((i + 1) % ring.length) + 1}`);
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const next = [...ring];
+        next.splice(i + 1, 0, [Number(((c[0] + n[0]) / 2).toFixed(6)), Number(((c[1] + n[1]) / 2).toFixed(6))]);
+        drawRef.current?.onRing(next);
+      });
+      handles.current.push(new maplibregl.Marker({ element: el }).setLngLat([(c[0] + n[0]) / 2, (c[1] + n[1]) / 2]).addTo(map));
+    });
+  }, [drawRing, drawTool, rectStart, ready]);
 
   // Where people are now: a dot with the name, faded when the last point is over 10 minutes old.
   useEffect(() => {
@@ -568,12 +705,23 @@ function AreasMap({ data, ids, picked, onPick, layers, colorBy, personColor, sat
     const map = mapRef.current;
     if (!map || !ready) return;
     const src = map.getSource('fa-pan') as maplibregl.GeoJSONSource | undefined;
-    if (!layers.panchayats) { map.setLayoutProperty('fa-pan-line', 'visibility', 'none'); return; }
+    const picking = draw?.tool === 'pick';
+    map.setLayoutProperty('fa-pan-fill', 'visibility', picking ? 'visible' : 'none');
+    if (!layers.panchayats && !picking) { map.setLayoutProperty('fa-pan-line', 'visibility', 'none'); return; }
     map.setLayoutProperty('fa-pan-line', 'visibility', 'visible');
     if (panLoaded.current) return;
     panLoaded.current = true;
     void fetch('/data/panchayat-areas.geojson').then((r) => r.json()).then((fc: FC) => src?.setData(fc)).catch(() => { panLoaded.current = false; });
-  }, [layers.panchayats, ready]);
+  }, [layers.panchayats, draw?.tool, ready]);
+
+  // Picked panchayats shaded.
+  const pickedKey = (draw?.picked ?? []).join(',');
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !map.getSource('fa-pan')) return;
+    map.removeFeatureState({ source: 'fa-pan' });
+    for (const id of pickedKey ? pickedKey.split(',') : []) map.setFeatureState({ source: 'fa-pan', id }, { picked: true });
+  }, [pickedKey, ready]);
 
   // Fit: the chosen area, else everything shown.
   useEffect(() => {

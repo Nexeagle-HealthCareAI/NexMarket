@@ -986,6 +986,14 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? ClosedAt { get; set; }
+        /// <summary>The office's cover plan for the area: next (cover it next) | planned | covered. Null = not planned yet.</summary>
+        public string? CoverState { get; set; }
+        public DateTime? CoveredAt { get; set; }
+        public string? CoveredBy { get; set; }
+        /// <summary>When a covered area should be covered again (then it shows as due).</summary>
+        public DateOnly? NextCoverOn { get; set; }
+        /// <summary>A note about the area written on the map (what is there, what to watch for).</summary>
+        public string? PlanNote { get; set; }
     }
 
     /// <summary>One person given a field survey, their progress, and their answers to its questions.</summary>

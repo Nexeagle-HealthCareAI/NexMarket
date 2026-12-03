@@ -1922,6 +1922,21 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CoverState")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CoveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CoveredBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("NextCoverOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PlanNote")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
