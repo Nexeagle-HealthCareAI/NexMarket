@@ -14,7 +14,7 @@ interface Status {
 interface Result { ok: boolean; sent: number; failed: number; waiting: number; error?: string | null; validated: boolean }
 
 /**
- * Google → Setup, step 5: tells Google Ads which ad clicks became patients. When a lead that came from a Google ad is marked
+ * Google → Setup, step 6: tells Google Ads which ad clicks became patients. When a lead that came from a Google ad is marked
  * Arrived or Admitted, NexMarket sends that to Google Ads (every morning, or now), so Google can show which ads bring patients.
  */
 export function GoogleConversionsStep({ connected, adsPicked, toast, onReconnect }: { connected: boolean; adsPicked: boolean; toast: (m: string) => void; onReconnect: () => void }) {
@@ -48,7 +48,7 @@ export function GoogleConversionsStep({ connected, adsPicked, toast, onReconnect
   const done = !!s?.convArrived && !!s?.sentAt;
   return (
     <section className="crm-card so-card">
-      <h2 className="crm-h2 gg-step"><span className={`gg-n${done ? ' is-done' : ''}`}>{done ? <CheckCircle2 size={16} aria-hidden /> : 5}</span> Tell Google Ads which clicks became patients</h2>
+      <h2 className="crm-h2 gg-step"><span className={`gg-n${done ? ' is-done' : ''}`}>{done ? <CheckCircle2 size={16} aria-hidden /> : 6}</span> Tell Google Ads which clicks became patients</h2>
       <p className="crm-sub" style={{ margin: 0 }}>
         When someone who clicked a Google ad sends an enquiry and is later marked <strong>Arrived</strong> or <strong>Admitted</strong>, NexMarket tells Google Ads,
         every morning. Google then shows which ads and keywords bring real patients, not only clicks, and can spend more on those. Only the click code and the time are sent:
@@ -64,7 +64,7 @@ export function GoogleConversionsStep({ connected, adsPicked, toast, onReconnect
             <ol className="gg-guide">
               <li>In <a href="https://console.cloud.google.com/apis/library/datamanager.googleapis.com" target="_blank" rel="noreferrer">Google Cloud <ExternalLink size={12} aria-hidden /></a> (the same NexMarket project), turn on the <code>Data Manager API</code>.</li>
               <li>Press <strong>Connect again</strong> in step 2 and allow the new permission (&ldquo;send conversions&rdquo;).</li>
-              <li>In <a href="https://ads.google.com/aw/conversions" target="_blank" rel="noreferrer">Google Ads <ExternalLink size={12} aria-hidden /></a>: <strong>Goals → Conversions → New conversion action → Import → CRMs, files or other data sources → Track conversions from clicks</strong>. Make one called <em>Came to hospital</em> (category: <em>Qualified lead</em>, value: none or an average bill, count: <em>One</em>) and, if you like, a second called <em>Admitted</em> (category: <em>Converted lead</em>).</li>
+              <li>Easiest: press <strong>Make both for me</strong> in step 5, which does this and the next step. Or by hand, in <a href="https://ads.google.com/aw/conversions" target="_blank" rel="noreferrer">Google Ads <ExternalLink size={12} aria-hidden /></a>: <strong>Goals → Conversions → New conversion action → Import → CRMs, files or other data sources → Track conversions from clicks</strong>. Make one called <em>Came to hospital</em> (category: <em>Qualified lead</em>, value: none or an average bill, count: <em>One</em>) and, if you like, a second called <em>Admitted</em> (category: <em>Converted lead</em>).</li>
               <li>Open each one. Its <strong>conversion action ID</strong> is the number after <code>ctId=</code> in the browser&apos;s address bar. Put them in the boxes below.</li>
               <li>Make sure <strong>auto-tagging</strong> is on (Google Ads → Admin → Account settings). Without it ads carry no click code, and nothing can be matched.</li>
             </ol>

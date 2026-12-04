@@ -7,6 +7,7 @@ import { ErrorBox, friendlyError, Skeleton, copyText } from '@/components/crm/ui
 import { when, type SourceRun } from './shared';
 import { place } from '@/lib/crm/access';
 import { GoogleConversionsStep } from './GoogleConversionsStep';
+import { GoogleAdsAccountStep } from './GoogleAdsAccountStep';
 
 interface Picked { id: string; name?: string | null; account?: string | null; login?: string | null; currency?: string | null }
 interface Data {
@@ -38,6 +39,7 @@ const KINDS: { key: keyof Options; label: string; what: string }[] = [
 /** Google → Setup: the hospital's own Google Cloud OAuth client, one sign-in with the hospital's Google account, and which accounts to follow. */
 export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m: string) => void }) {
   const [data, setData] = useState<Data | null>(null);
+  const [convKey, setConvKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState('');
   const [secret, setSecret] = useState('');
@@ -262,7 +264,9 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
         {data.syncedAt && <span className="crm-sub">Last fetched {when(data.syncedAt)}.</span>}
       </section>
 
-      <GoogleConversionsStep connected={data.connected} adsPicked={!!data.picked.ads} toast={toast} onReconnect={() => void connect()} />
+      <GoogleAdsAccountStep connected={data.connected} adsPicked={!!data.picked.ads} toast={toast} onConversions={() => setConvKey((k) => k + 1)} />
+
+      <GoogleConversionsStep key={convKey} connected={data.connected} adsPicked={!!data.picked.ads} toast={toast} onReconnect={() => void connect()} />
     </div>
   );
 }

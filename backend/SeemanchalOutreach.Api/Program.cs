@@ -54,6 +54,7 @@ builder.Services.AddHttpClient("google", c => c.Timeout = TimeSpan.FromSeconds(6
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.GoogleApi>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleSyncService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleConversions>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsAccount>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordPlannerService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.GoogleSyncScheduler>();

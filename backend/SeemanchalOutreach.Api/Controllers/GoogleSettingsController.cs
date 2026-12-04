@@ -341,6 +341,29 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpPost("conversions/send")]
         public async Task<IActionResult> SendConversions([FromServices] GoogleConversions conv, CancellationToken ct) => Ok(await conv.SendAsync(false, User.AgentIdOf(), ct));
 
+        // ── The Google Ads account itself ──────────────────────────────────────
+
+        /// <summary>Payment, tracking, conversion goals and campaigns as Google Ads reports them.</summary>
+        [HttpGet("ads")]
+        public async Task<IActionResult> Ads([FromServices] GoogleAdsAccount ads, CancellationToken ct) => Ok(await ads.StatusAsync(ct));
+
+        /// <summary>Turns on auto-tagging and adds the campaign tags to every ad's link.</summary>
+        [HttpPost("ads/tracking")]
+        public async Task<IActionResult> AdsTracking([FromServices] GoogleAdsAccount ads, CancellationToken ct)
+        {
+            var (ok, err) = await ads.TrackingOnAsync(ct);
+            return ok ? Ok(await ads.StatusAsync(ct)) : BadRequest(new { message = $"Google Ads didn't take the change: {err}" });
+        }
+
+        /// <summary>Creates the "Came to hospital" and "Admitted" conversion goals (or finds them) and saves their IDs.</summary>
+        [HttpPost("ads/conversions")]
+        public async Task<IActionResult> AdsConversions([FromServices] GoogleAdsAccount ads, CancellationToken ct)
+        {
+            var (ok, arrived, admitted, created, err) = await ads.CreateConversionsAsync(User.AgentIdOf(), ct);
+            if (!ok) return BadRequest(new { message = $"Google Ads didn't create the conversion goals: {err}" });
+            return Ok(new { arrived, admitted, created });
+        }
+
         private static string FormatCid(string id) => id.Length == 10 ? $"{id[..3]}-{id[3..6]}-{id[6..]}" : id;
 
         private sealed class GoogleFail : Exception { public GoogleFail(string m) : base(m) { } }

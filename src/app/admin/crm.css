@@ -5722,3 +5722,10 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
   .fa.is-full.has-drawer .fa-overlay { left: 12px; }
 }
 .fa.is-full.has-drawer .fa-mid > .fa-layers { max-width: none; }
+
+/* Google → Setup, step 5: the Google Ads account */
+.gga-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gga-list li { align-items: flex-start; }
+.gga-row { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.gg-runs li.is-warn svg { color: var(--warn-ink, #8a5100); }
+.gga-h { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
