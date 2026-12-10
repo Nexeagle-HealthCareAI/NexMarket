@@ -24,7 +24,17 @@ const CH: Record<string, { label: string; short: string; color: string }> = {
   facebook: { label: 'Facebook', short: 'FB', color: '#1f5fd1' },
   instagram: { label: 'Instagram', short: 'IG', color: '#c1358a' },
   whatsapp: { label: 'WhatsApp', short: 'WA', color: '#178a4c' },
+  gbp: { label: 'Google Business Profile', short: 'G', color: '#3b6fd8' },
+  x: { label: 'X', short: 'X', color: '#111827' },
+  linkedin: { label: 'LinkedIn', short: 'in', color: '#0a66c2' },
+  threads: { label: 'Threads', short: '@', color: '#1f2937' },
+  telegram: { label: 'Telegram', short: 'TG', color: '#2a8bc9' },
+  quora: { label: 'Quora', short: 'Q', color: '#a82400' },
+  reddit: { label: 'Reddit', short: 'R', color: '#d93a00' },
+  substack: { label: 'Substack', short: 'S', color: '#c2410c' },
+  sharechat: { label: 'ShareChat', short: 'SC', color: '#7c3aed' },
 };
+const MAIN = ['facebook', 'instagram', 'whatsapp'];
 const chKey = (c: string) => (c.startsWith('whatsapp') ? 'whatsapp' : c in CH ? c : 'other');
 const n0 = (n?: number | null) => (n == null ? '—' : n.toLocaleString('en-IN'));
 const when = (iso: string) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
@@ -109,7 +119,7 @@ export function SocialPosts({ connected, canManage, toast }: { connected: boolea
         <section className="crm-card grow-1" aria-labelledby="sp-ch" style={{ flexBasis: 320 }}>
           <h2 id="sp-ch" className="crm-h2">By platform</h2>
           <div className="sp-channels">
-            {(['facebook', 'instagram', 'whatsapp'] as const).map((k) => {
+            {[...MAIN, ...Object.keys(CH).filter((k) => !MAIN.includes(k) && (ch(k)?.posts ?? 0) > 0)].map((k) => {
               const t = ch(k);
               return (
                 <button key={k} type="button" className="sp-channel" aria-pressed={channel === k} onClick={() => { setChannel(channel === k ? '' : k); reset(); }}>
@@ -226,7 +236,9 @@ function PostRow({ p, topics, canManage, onTopic, onEdit }: { p: Post; topics: s
 
 const WA_CHANNELS = [
   { k: 'whatsapp_status', l: 'WhatsApp Status' }, { k: 'whatsapp_channel', l: 'WhatsApp Channel' }, { k: 'whatsapp_group', l: 'WhatsApp group' },
-  { k: 'facebook', l: 'Facebook' }, { k: 'instagram', l: 'Instagram' }, { k: 'other', l: 'Other' },
+  { k: 'facebook', l: 'Facebook' }, { k: 'instagram', l: 'Instagram' }, { k: 'gbp', l: 'Google Business Profile' }, { k: 'x', l: 'X' },
+  { k: 'linkedin', l: 'LinkedIn' }, { k: 'threads', l: 'Threads' }, { k: 'telegram', l: 'Telegram' }, { k: 'quora', l: 'Quora' },
+  { k: 'reddit', l: 'Reddit' }, { k: 'substack', l: 'Substack' }, { k: 'sharechat', l: 'ShareChat' }, { k: 'other', l: 'Other' },
 ];
 const localNow = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 const toLocal = (iso: string) => { const d = new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };

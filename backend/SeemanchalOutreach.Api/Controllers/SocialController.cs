@@ -60,6 +60,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 page = cfg.PageName, instagram = cfg.IgUsername, adAccount = cfg.AdAccountName, hasAds = !string.IsNullOrWhiteSpace(cfg.AdAccountId), currency = cfg.Currency,
                 unread = await _db.SocialConversations.CountAsync(c => c.Unread > 0, ct),
                 formsToday = await _db.AdLeads.CountAsync(a => a.ReceivedAt >= today, ct),
+                toPost = await _db.SocialHubTargets.CountAsync(t => t.Status == "todo" || t.Status == "failed", ct),
                 canManage = level >= Pages.Edit,
                 isAdmin = User.IsAdmin(),
                 me = User.AgentIdOf(),

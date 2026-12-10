@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,11 +35,14 @@ namespace SeemanchalOutreach.Api.Controllers
     [PageAccess(Pages.Social)]
     public class SocialPostsController : ControllerBase
     {
-        private static readonly string[] ManualChannels = { "whatsapp_status", "whatsapp_channel", "whatsapp_group", "facebook", "instagram", "other" };
+        private static readonly string[] ManualChannels = { "whatsapp_status", "whatsapp_channel", "whatsapp_group", "facebook", "instagram",
+            "gbp", "x", "linkedin", "threads", "telegram", "quora", "reddit", "substack", "sharechat", "other" };
         public static readonly Dictionary<string, string> ChannelLabels = new()
         {
             ["facebook"] = "Facebook", ["instagram"] = "Instagram", ["whatsapp_status"] = "WhatsApp Status", ["whatsapp_channel"] = "WhatsApp Channel",
-            ["whatsapp_group"] = "WhatsApp group", ["whatsapp_broadcast"] = "WhatsApp broadcast", ["other"] = "Other",
+            ["whatsapp_group"] = "WhatsApp group", ["whatsapp_broadcast"] = "WhatsApp broadcast", ["gbp"] = "Google Business Profile",
+            ["x"] = "X", ["linkedin"] = "LinkedIn", ["threads"] = "Threads", ["telegram"] = "Telegram", ["quora"] = "Quora", ["reddit"] = "Reddit",
+            ["substack"] = "Substack", ["sharechat"] = "ShareChat", ["other"] = "Other",
         };
 
         private readonly IMarketingDbContext _db;

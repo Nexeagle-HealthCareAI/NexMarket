@@ -29,6 +29,8 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<ReferralBill> ReferralBills { get; }
         DbSet<DiseaseRecord> DiseaseRecords { get; }
         DbSet<SocialPost> SocialPosts { get; }
+        DbSet<SocialHubPost> SocialHubPosts { get; }
+        DbSet<SocialHubTarget> SocialHubTargets { get; }
         DbSet<ChannelMetric> ChannelMetrics { get; }
         DbSet<GoogleReview> GoogleReviews { get; }
         DbSet<FieldSurvey> FieldSurveys { get; }

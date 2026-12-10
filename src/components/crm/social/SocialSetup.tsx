@@ -9,7 +9,7 @@ import { ErrorBox, friendlyError, Pill, Skeleton, copyText } from '@/components/
 import { when } from './shared';
 import { place } from '@/lib/crm/access';
 
-interface SecretInfo { set: boolean; hint?: string | null; unreadable: boolean }
+export interface SecretInfo { set: boolean; hint?: string | null; unreadable: boolean }
 interface Data {
   fields: { appId?: string | null; verifyToken?: string | null; apiVersion: string };
   secrets: { appSecret: SecretInfo; accessToken: SecretInfo };
@@ -32,7 +32,7 @@ interface TestRes {
 }
 
 /** Facebook & Instagram → Setup: connect the app, the Page (with its Instagram account) and the ad account. */
-export function SocialSetup({ onSaved, toast }: { onSaved: () => void; toast: (m: string) => void }) {
+export function SocialSetup({ onSaved, toast, children }: { onSaved: () => void; toast: (m: string) => void; children?: React.ReactNode }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appId, setAppId] = useState('');
@@ -278,11 +278,12 @@ export function SocialSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
           </div>
         </div>
       </section>
+      {children}
     </div>
   );
 }
 
-function StepHead({ n, done, title, sub }: { n: number; done: boolean; title: string; sub: string }) {
+export function StepHead({ n, done, title, sub }: { n: number; done: boolean; title: string; sub: string }) {
   return (
     <div className="wa-step-head">
       <span className={`wa-num${done ? ' is-done' : ''}`} aria-hidden>{done ? <CheckCircle2 size={18} /> : n}</span>
@@ -291,7 +292,7 @@ function StepHead({ n, done, title, sub }: { n: number; done: boolean; title: st
   );
 }
 
-function Secret({ label, info, value, onChange, placeholder, hint }: {
+export function Secret({ label, info, value, onChange, placeholder, hint }: {
   label: string; info: SecretInfo; value: string | null; onChange: (v: string | null) => void; placeholder?: string; hint?: string;
 }) {
   const [show, setShow] = useState(false);

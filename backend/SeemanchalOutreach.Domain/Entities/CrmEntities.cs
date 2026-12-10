@@ -933,6 +933,70 @@ namespace SeemanchalOutreach.Domain.Entities
     }
 
     /// <summary>
+    /// A post written once in Social → Publish and sent to several platforms. Each platform it goes to is a
+    /// <see cref="SocialHubTarget"/>, with its own text, tracked link and result.
+    /// </summary>
+    public class SocialHubPost
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        /// <summary>The main text; a platform's own text, when set, replaces it there.</summary>
+        public string Body { get; set; } = string.Empty;
+        /// <summary>A department or theme, as in All posts.</summary>
+        public string? Topic { get; set; }
+        /// <summary>The Keywords topic it is about.</summary>
+        public Guid? TopicId { get; set; }
+        /// <summary>website | whatsapp | none: what the tracked link at the end of each post opens.</summary>
+        public string LinkTo { get; set; } = "website";
+        /// <summary>The website page the link opens ("/urology"), or null for the home page.</summary>
+        public string? PagePath { get; set; }
+        /// <summary>The picture, in private storage.</summary>
+        public string? MediaKey { get; set; }
+        public string? MediaType { get; set; }
+        public string? MediaName { get; set; }
+        /// <summary>Random key in the picture's public address, which Instagram, Threads and Google fetch it from.</summary>
+        public string? MediaToken { get; set; }
+        /// <summary>That public address, saved when the picture is added (the worker has no request to build it from).</summary>
+        public string? MediaUrl { get; set; }
+        /// <summary>When it goes out; null while it is a draft.</summary>
+        public DateTime? ScheduledAt { get; set; }
+        /// <summary>draft | scheduled | sending | sent (each platform's result is on its target)</summary>
+        public string Status { get; set; } = "draft";
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>One platform a <see cref="SocialHubPost"/> goes to.</summary>
+    public class SocialHubTarget
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid PostId { get; set; }
+        /// <summary>x | linkedin | threads | telegram | facebook | instagram | gbp | reddit | quora | substack | sharechat</summary>
+        public string Platform { get; set; } = string.Empty;
+        /// <summary>direct (NexMarket posts it) | assisted (NexMarket prepares it, a person posts it and pastes the link back).</summary>
+        public string Mode { get; set; } = "direct";
+        /// <summary>This platform's own text; null uses the post's.</summary>
+        public string? Text { get; set; }
+        /// <summary>Title, for Reddit and Substack.</summary>
+        public string? Title { get; set; }
+        /// <summary>Where on the platform: a subreddit, a Substack address or a Quora question.</summary>
+        public string? Place { get; set; }
+        /// <summary>draft | queued | posting | todo (waiting for a person) | posted | failed | skipped</summary>
+        public string Status { get; set; } = "draft";
+        public string? ExternalId { get; set; }
+        public string? Url { get; set; }
+        public string? Error { get; set; }
+        public int Attempts { get; set; }
+        public DateTime? PostedAt { get; set; }
+        public string? PostedBy { get; set; }
+        /// <summary>The tracked link made for it, so leads from this post are credited to it.</summary>
+        public Guid? LinkId { get; set; }
+        /// <summary>Its row in All posts.</summary>
+        public Guid? SocialPostId { get; set; }
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// One number for one day from one of the hospital's Google accounts, fetched by NexMarket itself: Business Profile
     /// (calls, direction requests, views), Search Console, GA4, YouTube or Google Ads. Totals only, never people.
     /// </summary>

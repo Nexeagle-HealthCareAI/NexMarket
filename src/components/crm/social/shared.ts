@@ -1,6 +1,6 @@
 export interface SocialStatus {
   connected: boolean; page?: string | null; instagram?: string | null; adAccount?: string | null; hasAds: boolean; currency?: string | null;
-  unread: number; formsToday: number; canManage: boolean; isAdmin: boolean; me: string;
+  unread: number; formsToday: number; toPost?: number; canManage: boolean; isAdmin: boolean; me: string;
 }
 
 export const CHANNEL_LABEL: Record<string, string> = { messenger: 'Facebook', instagram: 'Instagram' };

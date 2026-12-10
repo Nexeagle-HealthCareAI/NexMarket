@@ -52,7 +52,10 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             ("instagram", "Instagram", "IG"), ("facebook", "Facebook", "FB"), ("youtube", "YouTube", "YT"), ("google", "Google (Business Profile, ads)", "GGL"), ("hoarding", "Hoarding", "HRD"),
             ("print", "Newspaper / magazine", "NEWS"), ("pamphlet", "Pamphlet / leaflet", "PMP"), ("poster", "Poster / auto / wall", "PST"),
-            ("radio", "Radio / announcement", "RAD"), ("website", "Website / other site", "WEB"), ("other", "Other", "LNK"),
+            ("radio", "Radio / announcement", "RAD"), ("website", "Website / other site", "WEB"),
+            ("x", "X (Twitter)", "X"), ("linkedin", "LinkedIn", "LI"), ("threads", "Threads", "TH"), ("telegram", "Telegram", "TG"),
+            ("quora", "Quora", "QR"), ("reddit", "Reddit", "RD"), ("substack", "Substack", "SS"), ("sharechat", "ShareChat / Moj", "SC"),
+            ("other", "Other", "LNK"),
         };
         /// <summary>Statuses that mean the person came to the hospital.</summary>
         private static readonly string[] Came = { "arrived", "admitted" };

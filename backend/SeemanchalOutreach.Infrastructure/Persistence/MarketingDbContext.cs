@@ -32,6 +32,8 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<ReferralBill> ReferralBills => Set<ReferralBill>();
         public DbSet<DiseaseRecord> DiseaseRecords => Set<DiseaseRecord>();
         public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
+        public DbSet<SocialHubPost> SocialHubPosts => Set<SocialHubPost>();
+        public DbSet<SocialHubTarget> SocialHubTargets => Set<SocialHubTarget>();
         public DbSet<ChannelMetric> ChannelMetrics => Set<ChannelMetric>();
         public DbSet<GoogleReview> GoogleReviews => Set<GoogleReview>();
         public DbSet<FieldSurvey> FieldSurveys => Set<FieldSurvey>();
@@ -294,6 +296,21 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.Channel, e.ExternalId }).IsUnique();
                 entity.HasIndex(e => e.PostedAt);
+            });
+            modelBuilder.Entity<SocialHubPost>(entity =>
+            {
+                entity.ToTable("social_hub_posts");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.Status, e.ScheduledAt });
+                entity.HasIndex(e => e.MediaToken).IsUnique();
+                entity.HasIndex(e => e.CreatedAt);
+            });
+            modelBuilder.Entity<SocialHubTarget>(entity =>
+            {
+                entity.ToTable("social_hub_targets");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.PostId);
+                entity.HasIndex(e => e.Status);
             });
             modelBuilder.Entity<ChannelMetric>(entity =>
             {

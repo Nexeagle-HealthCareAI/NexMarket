@@ -49,6 +49,11 @@ builder.Services.AddHttpClient("meta", c => c.Timeout = TimeSpan.FromSeconds(30)
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.MetaGraph>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.MetaService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SocialPostsService>();
+// Social → Publish: posting to X, LinkedIn, Threads, Telegram, Facebook, Instagram and Google Business Profile.
+builder.Services.AddHttpClient("social", c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SocialAdapters>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SocialHubService>();
+builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SocialHubWorker>();
 // The hospital's own Google accounts (Business Profile, Search Console, GA4, YouTube, Google Ads), read directly from Google.
 builder.Services.AddHttpClient("google", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.GoogleApi>();
