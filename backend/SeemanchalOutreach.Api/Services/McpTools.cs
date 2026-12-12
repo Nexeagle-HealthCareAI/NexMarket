@@ -144,6 +144,10 @@ namespace SeemanchalOutreach.Api.Services
                         if (a[k] is JsonNode v) f[k] = v.DeepClone();
                     return new JsonObject { ["fields"] = f };
                 }),
+            new("website_page_picture", "Set an article's picture", "Sets the picture at the top of an article (JPG, PNG or WebP, up to 2 MB, ideally 1200×630). The article goes back to draft and needs sending for review again. Show the user the picture first.",
+                "POST", "/api/v1/website/{id}/picture-data", S(new[] { "id", "data", "mimeType" },
+                    ("id", P("string", "The article's id.")), ("data", P("string", "The picture as base64.")),
+                    ("mimeType", P("string", "image/webp, image/png or image/jpeg.", "image/webp", "image/png", "image/jpeg"))), false),
             new("whatsapp_template_create", "Create a WhatsApp template", "Sends a new message template to Meta for approval (minutes to a day). Name: lowercase letters, numbers and underscores. Show the user the full template first.",
                 "POST", "/api/v1/whatsapp/templates", TemplateSchema(true), false, OpenWorld: true),
             new("whatsapp_template_edit", "Edit a WhatsApp template", "Rewrites an existing template (id from whatsapp_templates); Meta reviews it again and allows only a few edits a day. Keep the same number of {{n}} placeholders: NexMarket fills them when sending. Show the user the full template first.",

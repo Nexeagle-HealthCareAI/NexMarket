@@ -352,12 +352,38 @@ namespace SeemanchalOutreach.Api.Controllers
             if (c == null) return NotFound(new { message = "That isn't here any more." });
             if (SiteRules.CantEdit(c) is { } no) return No(no);
             if (file == null || file.Length == 0) return No("Pick a picture.");
-            if (!SiteRules.ImageTypes.TryGetValue(file.ContentType ?? "", out var ext)) return No("The picture must be a JPG, PNG or WebP.");
-            if (file.Length > SiteRules.MaxImageBytes) return No("The picture can be up to 2 MB. Big pictures make the page slow, so make it smaller first.");
             await using var stream = file.OpenReadStream();
+            return await SetPictureAsync(c, stream, file.ContentType, file.Length, ct);
+        }
+
+        public class PictureDataDto { public string? Data { get; set; } public string? MimeType { get; set; } }
+
+        /// <summary>The same as uploading a picture, with the picture sent as base64 text (used by the Claude connector).</summary>
+        [HttpPost("{id:guid}/picture-data")]
+        [PageAccess(Pages.Website)]
+        [RequestSizeLimit(3_000_000)]
+        public async Task<IActionResult> AddPictureData(Guid id, [FromBody] PictureDataDto dto, CancellationToken ct)
+        {
+            var c = await _db.SiteContents.FirstOrDefaultAsync(x => x.Id == id && x.Type == "article", ct);
+            if (c == null) return NotFound(new { message = "That isn't here any more." });
+            if (SiteRules.CantEdit(c) is { } no) return No(no);
+            var text = (dto.Data ?? "").Trim();
+            var comma = text.IndexOf(',');
+            if (text.StartsWith("data:") && comma > 0) text = text[(comma + 1)..];
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(text); } catch (FormatException) { return No("The picture data isn't valid base64."); }
+            if (bytes.Length == 0) return No("Pick a picture.");
+            await using var stream = new System.IO.MemoryStream(bytes);
+            return await SetPictureAsync(c, stream, dto.MimeType, bytes.Length, ct);
+        }
+
+        private async Task<IActionResult> SetPictureAsync(SiteContent c, System.IO.Stream stream, string? mime, long length, CancellationToken ct)
+        {
+            if (!SiteRules.ImageTypes.TryGetValue(mime ?? "", out var ext)) return No("The picture must be a JPG, PNG or WebP.");
+            if (length > SiteRules.MaxImageBytes) return No("The picture can be up to 2 MB. Big pictures make the page slow, so make it smaller first.");
             // The old picture stays in storage; nothing is deleted.
-            c.ImageKey = await _files.SaveAsync("website", $"{c.Key}-{Guid.NewGuid():N}.{ext}", stream, file.ContentType!, ct);
-            c.ImageMime = file.ContentType;
+            c.ImageKey = await _files.SaveAsync("website", $"{c.Key}-{Guid.NewGuid():N}.{ext}", stream, mime!, ct);
+            c.ImageMime = mime;
             var name = await MyNameAsync(ct);
             var wasChecked = c.Status is "review" or "approved";
             c.Version++; c.Status = "draft"; c.UpdatedAt = DateTime.UtcNow; c.UpdatedByName = name;
