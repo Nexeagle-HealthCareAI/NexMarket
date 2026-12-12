@@ -253,8 +253,8 @@ namespace SeemanchalOutreach.Api.Services
             }
             else
             {
-                var to = LeadInbox.NormalizePhone(phone);
-                var r = to == null ? (false, null, "Phone number is not a valid Indian mobile number.")
+                var to = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.NormalizeIndianPhone(phone);
+                var r = to == null ? (false, null, SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.BadNumber)
                     : await _wa.GraphPostAsync($"{Config.PhoneNumberId}/messages", TemplatePayload(to, template, language, values, header), ct);
                 msg.Status = r.Item1 ? "sent" : "failed";
                 msg.Error = r.Item3;

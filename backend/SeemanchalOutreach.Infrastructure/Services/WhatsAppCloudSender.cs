@@ -41,6 +41,13 @@ namespace SeemanchalOutreach.Infrastructure.Services
 
         public bool IsConfigured => Cfg.IsConfigured;
 
+        public const string BadNumber = "Phone number isn't valid: use a 10-digit Indian mobile, or the full number with its country code.";
+
+        /// <summary>
+        /// The number to send to, as WhatsApp writes it (country code, no +). A 10-digit number is Indian. A longer one
+        /// with another country code is kept as it is: people from Seemanchal working in the Gulf write in from there,
+        /// and their conversation already holds WhatsApp's own form of their number.
+        /// </summary>
         public static string? NormalizeIndianPhone(string? phone)
         {
             if (string.IsNullOrWhiteSpace(phone)) return null;
@@ -48,6 +55,7 @@ namespace SeemanchalOutreach.Infrastructure.Services
             if (digits.StartsWith("0")) digits = digits.TrimStart('0');
             if (digits.Length == 10) return "91" + digits;
             if (digits.Length == 12 && digits.StartsWith("91")) return digits;
+            if (digits.Length is >= 11 and <= 15 && !digits.StartsWith("91")) return digits;
             return null;
         }
 
@@ -66,7 +74,7 @@ namespace SeemanchalOutreach.Infrastructure.Services
             var cfg = Cfg;
             if (!cfg.IsConfigured) return new WhatsAppSendResult { Ok = false, Error = "WhatsApp isn't connected yet (WhatsApp → Account setup)." };
             var to = NormalizeIndianPhone(toPhone);
-            if (to == null) return new WhatsAppSendResult { Ok = false, Error = "Phone number is not a valid Indian mobile number." };
+            if (to == null) return new WhatsAppSendResult { Ok = false, Error = BadNumber };
 
             var payload = new
             {
@@ -96,7 +104,7 @@ namespace SeemanchalOutreach.Infrastructure.Services
             var cfg = Cfg;
             if (!cfg.IsConfigured) return new WhatsAppSendResult { Ok = false, Error = "WhatsApp isn't connected yet (WhatsApp → Account setup)." };
             var to = NormalizeIndianPhone(toPhone);
-            if (to == null) return new WhatsAppSendResult { Ok = false, Error = "Phone number is not a valid Indian mobile number." };
+            if (to == null) return new WhatsAppSendResult { Ok = false, Error = BadNumber };
             if (string.IsNullOrWhiteSpace(text)) return new WhatsAppSendResult { Ok = false, Error = "Message is empty." };
             var payload = new
             {
