@@ -53,6 +53,8 @@ namespace SeemanchalOutreach.Api.Services
         public bool Lifetime { get; set; }
         public DateTime? StartTime { get; set; }
         public DateTime? StopTime { get; set; }
+        /// <summary>Its end date has passed. Meta still calls such a campaign ACTIVE, but it no longer spends.</summary>
+        public bool Ended { get; set; }
         public decimal Spend { get; set; }
         public long Impressions { get; set; }
         public long Clicks { get; set; }
@@ -212,6 +214,7 @@ namespace SeemanchalOutreach.Api.Services
                 else if (my.Any(s => D(S(s, "lifetime_budget")) > 0)) row.Lifetime = true;
                 else if (my.Count > 1) row.DailyBudget = my.Sum(s => D(S(s, "daily_budget"))) / off;
                 if (row.StopTime == null) row.StopTime = my.Select(s => T(S(s, "end_time"))).Where(t => t != null).DefaultIfEmpty(null).Max();
+                row.Ended = row.StopTime != null && row.StopTime < DateTime.UtcNow;
                 if (ins.TryGetValue(id, out var i))
                 {
                     row.Spend = i.Spend; row.Impressions = i.Impressions; row.Clicks = i.Clicks; row.MetaLeads = i.MetaLeads; row.Chats = i.Chats;
@@ -296,12 +299,13 @@ namespace SeemanchalOutreach.Api.Services
             else if (sets.Count == 1 && D(S(sets[0], "daily_budget")) > 0) { budget = D(S(sets[0], "daily_budget")) / off; level = "adset"; }
             var spend = dayRows.Sum(d => d.spend);
             var came = hits.Count(x => x.LeadId != null && Came(status.GetValueOrDefault(x.LeadId.Value)));
+            var stop = T(S(h, "stop_time")) ?? sets.Select(s => T(S(s, "end_time"))).Where(t => t != null).DefaultIfEmpty(null).Max();
             return new
             {
                 id, name = S(h, "name"), status = S(h, "status") == "ACTIVE" ? "ACTIVE" : "PAUSED", effective = S(h, "effective_status"),
                 goal = GoalOf(S(h, "objective"), sets.Select(s => S(s, "destination_type"))), dailyBudget = budget, budgetLevel = level,
                 lifetime = budget == null && (D(S(h, "lifetime_budget")) > 0 || sets.Any(s => D(S(s, "lifetime_budget")) > 0)),
-                startTime = T(S(h, "start_time")), stopTime = T(S(h, "stop_time")) ?? sets.Select(s => T(S(s, "end_time"))).Where(t => t != null).DefaultIfEmpty(null).Max(),
+                startTime = T(S(h, "start_time")), stopTime = stop, ended = stop != null && stop < DateTime.UtcNow,
                 currency = c.Currency, days = dayRows, ads = adRows,
                 totals = new { spend, leads = hits.Count, came, costPerPatient = came > 0 && spend > 0 ? Math.Round(spend / came, 0) : (decimal?)null },
                 changes = changes.Select(x => new { x.Kind, x.Text, x.At, by = x.By == "rule" ? "Automatic rule" : names.GetValueOrDefault(x.By) ?? x.By }),
@@ -676,7 +680,7 @@ namespace SeemanchalOutreach.Api.Services
                     byWindow[rule.WindowDays] = rows;
                 }
                 var acted = new List<string>();
-                foreach (var row in rows.Where(r => r.Status == "ACTIVE" && (rule.CampaignId == null || r.Id == rule.CampaignId)))
+                foreach (var row in rows.Where(r => r.Status == "ACTIVE" && !r.Ended && (rule.CampaignId == null || r.Id == rule.CampaignId)))
                 {
                     var perPatient = row.Arrived > 0 ? row.Spend / row.Arrived : (decimal?)null;
                     switch (rule.Kind)

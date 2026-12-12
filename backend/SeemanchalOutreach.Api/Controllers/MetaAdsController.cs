@@ -138,7 +138,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 totals = new
                 {
                     spend, leads, chats = rows.Sum(r => r.Chats), formLeads = rows.Sum(r => r.MetaLeads), crmLeads = rows.Sum(r => r.CrmLeads), came, admitted = rows.Sum(r => r.Admitted),
-                    running = rows.Count(r => r.Status == "ACTIVE"), dailyRunning = rows.Where(r => r.Status == "ACTIVE").Sum(r => r.DailyBudget ?? 0),
+                    running = rows.Count(r => r.Status == "ACTIVE" && !r.Ended), dailyRunning = rows.Where(r => r.Status == "ACTIVE" && !r.Ended).Sum(r => r.DailyBudget ?? 0),
+                    ended = rows.Count(r => r.Ended),
                     costPerLead = leads > 0 && spend > 0 ? Math.Round(spend / leads, 0) : (decimal?)null,
                     costPerPatient = came > 0 && spend > 0 ? Math.Round(spend / came, 0) : (decimal?)null,
                 },

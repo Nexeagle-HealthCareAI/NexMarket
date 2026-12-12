@@ -11,14 +11,14 @@ import { AdCampaign, AdRules } from './AdCampaign';
 
 export interface CampaignRow {
   id: string; name: string; status: 'ACTIVE' | 'PAUSED'; effective?: string | null; goal: string; dailyBudget?: number | null; budgetLevel?: 'campaign' | 'adset' | null;
-  lifetime: boolean; startTime?: string | null; stopTime?: string | null; spend: number; impressions: number; clicks: number; metaLeads: number; chats: number;
+  lifetime: boolean; startTime?: string | null; stopTime?: string | null; ended?: boolean; spend: number; impressions: number; clicks: number; metaLeads: number; chats: number;
   crmLeads: number; arrived: number; admitted: number; costPerLead?: number | null; costPerPatient?: number | null; metaAdId?: string | null; code?: string | null;
 }
 interface Draft { id: string; name: string; goal: string; status: string; error?: string | null; dailyBudget: number; updatedAt: string }
 interface Res {
   from: string; to: string; currency: string; error?: string | null; adAccount?: string | null; rows: CampaignRow[]; drafts: Draft[];
   recent: { campaignId: string; campaignName?: string | null; kind: string; text: string; at: string }[];
-  totals: { spend: number; leads: number; chats: number; formLeads: number; crmLeads: number; came: number; admitted: number; running: number; dailyRunning: number; costPerLead?: number | null; costPerPatient?: number | null };
+  totals: { spend: number; leads: number; chats: number; formLeads: number; crmLeads: number; came: number; admitted: number; running: number; dailyRunning: number; ended?: number; costPerLead?: number | null; costPerPatient?: number | null };
 }
 type View = { kind: 'list' } | { kind: 'edit'; id: string } | { kind: 'check'; id: string } | { kind: 'campaign'; id: string } | { kind: 'rules' };
 
@@ -93,7 +93,7 @@ export function SocialAds({ hasAds, isAdmin, onSetup, toast }: { hasAds: boolean
 
 function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: (m: string) => void; onOpen: (v: View) => void }) {
   const [preset, setPreset] = useState('30');
-  const [filter, setFilter] = useState<'all' | 'on' | 'off'>('all');
+  const [filter, setFilter] = useState<'all' | 'on' | 'off' | 'ended'>('all');
   const [data, setData] = useState<Res | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -111,7 +111,7 @@ function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: 
   };
   const toggle = async (row: CampaignRow) => {
     const on = row.status !== 'ACTIVE';
-    if (on && !window.confirm(`Switch "${row.name}" on? It starts spending${row.dailyBudget ? ` up to ${money0.format(row.dailyBudget)} a day` : ''}.`)) return;
+    if (on && !window.confirm(row.ended ? `"${row.name}" ended on ${day(row.stopTime)}. Switching it on won't make it spend until its end date is moved in Ads Manager. Switch it on anyway?` : `Switch "${row.name}" on? It starts spending${row.dailyBudget ? ` up to ${money0.format(row.dailyBudget)} a day` : ''}.`)) return;
     setBusy(row.id);
     try {
       await crm.post(`/api/v1/social/meta-ads/campaigns/${row.id}/status`, { on });
@@ -136,10 +136,12 @@ function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: 
   const money0 = moneyFmt(data?.currency ?? 'INR', 0);
   if (error && !data) return <ErrorBox message={error} onRetry={load} />;
   const t = data?.totals;
+  const state = (x: CampaignRow) => (x.ended ? 'ended' : x.status === 'ACTIVE' ? 'on' : 'off');
+  const order = { on: 0, off: 1, ended: 2 } as const;
   const rows = (data?.rows ?? [])
-    .filter((x) => filter === 'all' || (filter === 'on' ? x.status === 'ACTIVE' : x.status !== 'ACTIVE'))
-    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'ACTIVE' ? -1 : 1) || (a.costPerPatient ?? 1e12) - (b.costPerPatient ?? 1e12) || b.spend - a.spend);
-  const nOn = data?.rows.filter((x) => x.status === 'ACTIVE').length ?? 0;
+    .filter((x) => filter === 'all' || state(x) === filter)
+    .sort((a, b) => order[state(a)] - order[state(b)] || (a.costPerPatient ?? 1e12) - (b.costPerPatient ?? 1e12) || b.spend - a.spend);
+  const count = (k: 'on' | 'off' | 'ended') => data?.rows.filter((x) => state(x) === k).length ?? 0;
 
   return (
     <div className="so-ads">
@@ -167,7 +169,7 @@ function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: 
         <>
           <div className="crm-kpis">
             <div className="crm-card crm-kpi"><span className="crm-kpi-label">Spent</span><span className="crm-kpi-value">{money0.format(t.spend)}</span><span className="crm-sub">{t.running ? `${money0.format(t.dailyRunning)} a day across ${t.running} running` : 'Nothing running now'}</span></div>
-            <div className="crm-card crm-kpi"><span className="crm-kpi-label">Leads</span><span className="crm-kpi-value">{n0.format(t.leads)}</span><span className="crm-sub">{n0.format(t.chats)} WhatsApp chats · {n0.format(t.formLeads)} form entries</span></div>
+            <div className="crm-card crm-kpi"><span className="crm-kpi-label">Leads</span><span className="crm-kpi-value">{n0.format(t.leads)}</span><span className="crm-sub" title="Each campaign counts the higher of Meta's figure and the CRM's.">{n0.format(t.crmLeads)} reached the CRM · Meta counts {n0.format(t.chats)} WhatsApp chats and {n0.format(t.formLeads)} form entries</span></div>
             <div className="crm-card crm-kpi"><span className="crm-kpi-label">Came to the {place()}</span><span className="crm-kpi-value">{n0.format(t.came)}</span><span className="crm-sub">{n0.format(t.admitted)} admitted</span></div>
             <div className="crm-card crm-kpi"><span className="crm-kpi-label">Cost per patient</span><span className="crm-kpi-value">{t.costPerPatient != null ? money0.format(t.costPerPatient) : '—'}</span><span className="crm-sub">{t.costPerLead != null ? `${money0.format(t.costPerLead)} per lead` : 'Spend ÷ patients who came'}</span></div>
           </div>
@@ -195,10 +197,11 @@ function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: 
               <h2 className="crm-h2" style={{ margin: 0 }}>Campaigns</h2>
               <div className="crm-chips">
                 <button type="button" className="crm-chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All {data.rows.length}</button>
-                <button type="button" className="crm-chip" aria-pressed={filter === 'on'} onClick={() => setFilter('on')}>Running {nOn}</button>
-                <button type="button" className="crm-chip" aria-pressed={filter === 'off'} onClick={() => setFilter('off')}>Paused {data.rows.length - nOn}</button>
+                <button type="button" className="crm-chip" aria-pressed={filter === 'on'} onClick={() => setFilter('on')}>Running {count('on')}</button>
+                <button type="button" className="crm-chip" aria-pressed={filter === 'off'} onClick={() => setFilter('off')}>Paused {count('off')}</button>
+                {count('ended') > 0 && <button type="button" className="crm-chip" aria-pressed={filter === 'ended'} onClick={() => setFilter('ended')}>Ended {count('ended')}</button>}
               </div>
-              <span className="crm-sub" style={{ marginLeft: 'auto' }}>Running first, cheapest per patient first</span>
+              <span className="crm-sub" style={{ marginLeft: 'auto' }}>Running first, then paused and ended; cheapest per patient first</span>
             </div>
             {rows.length === 0 ? <Empty title="No campaigns here">{editor ? 'Press New ad to make one.' : 'Campaigns in the ad account appear here.'}</Empty> : (
               <div className="crm-table-wrap">
@@ -219,7 +222,7 @@ function AdsList({ canEdit: editor, toast, onOpen }: { canEdit: boolean; toast: 
                         <td>
                           <button type="button" className="mad-name" onClick={() => onOpen({ kind: 'campaign', id: x.id })}>{x.name}</button>
                           <span className="crm-cell-sub" style={{ display: 'block' }}>
-                            {STATUS_TEXT[x.effective ?? ''] ?? x.effective ?? ''}{x.stopTime ? ` · ends ${day(x.stopTime)}` : ''}{x.code ? ` · ${x.code}` : ''}
+                            {x.ended ? `Ended ${day(x.stopTime)}` : <>{STATUS_TEXT[x.effective ?? ''] ?? x.effective ?? ''}{x.stopTime ? ` · ends ${day(x.stopTime)}` : ''}</>}{x.code ? ` · ${x.code}` : ''}
                           </span>
                         </td>
                         <td><GoalPill goal={x.goal} /></td>
@@ -286,7 +289,8 @@ export function BudgetCell({ row, money, canEdit: editor, onSave }: { row: Pick<
   );
 }
 
-export function StatusPill({ status, effective }: { status: string; effective?: string | null }) {
+export function StatusPill({ status, effective, ended }: { status: string; effective?: string | null; ended?: boolean }) {
+  if (ended) return <Pill tone="neutral" dot>Ended</Pill>;
   const text = STATUS_TEXT[effective ?? ''] ?? (status === 'ACTIVE' ? 'Running' : 'Paused');
   const tone = effective && ['WITH_ISSUES', 'DISAPPROVED', 'PENDING_BILLING_INFO'].includes(effective) ? 'bad' : effective === 'PENDING_REVIEW' || effective === 'IN_PROCESS' ? 'warn' : status === 'ACTIVE' ? 'ok' : 'neutral';
   return <Pill tone={tone} dot>{text}</Pill>;

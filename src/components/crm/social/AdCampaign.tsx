@@ -13,7 +13,7 @@ export interface Rule {
 }
 interface Detail {
   id: string; name: string; status: 'ACTIVE' | 'PAUSED'; effective?: string | null; goal: string; dailyBudget?: number | null; budgetLevel?: 'campaign' | 'adset' | null; lifetime: boolean;
-  startTime?: string | null; stopTime?: string | null; currency?: string | null; code?: string | null;
+  startTime?: string | null; stopTime?: string | null; ended?: boolean; currency?: string | null; code?: string | null;
   days: { date: string; spend: number; leads: number; came: number }[];
   ads: { id: string; name?: string | null; status?: string | null; thumb?: string | null; spend: number; chats: number; metaLeads: number; crmLeads: number; came: number }[];
   totals: { spend: number; leads: number; came: number; costPerPatient?: number | null };
@@ -51,7 +51,7 @@ export function AdCampaign({ id, canEdit, toast, onBack }: { id: string; canEdit
       <div className="mad-head">
         <button type="button" className="wa-link" onClick={onBack}><ArrowLeft size={15} aria-hidden /> Ads</button>
         <h2 className="crm-h1" style={{ margin: 0, fontSize: 24 }}>{d.name}</h2>
-        <StatusPill status={d.status} effective={d.effective} />
+        <StatusPill status={d.status} effective={d.effective} ended={d.ended} />
         <GoalPill goal={d.goal} />
         <span style={{ flex: 1 }} />
         <a className="wa-link so-ext" href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?selected_campaign_ids=${d.id}`} target="_blank" rel="noopener noreferrer">Open in Ads Manager <ExternalLink size={13} aria-hidden /></a>
@@ -92,7 +92,7 @@ export function AdCampaign({ id, canEdit, toast, onBack }: { id: string; canEdit
             </div>
             <span className="crm-sub">
               {d.lifetime ? 'A total budget: change it in Ads Manager.' : d.budgetLevel ? 'Per day. Changes on Meta straight away; raising it by more than half asks again.' : 'Split over several ad sets: change it in Ads Manager.'}
-              {d.stopTime ? ` Ends ${day(d.stopTime)}.` : ' No end date.'}
+              {d.stopTime ? (d.ended ? ` Ended ${day(d.stopTime)}.` : ` Ends ${day(d.stopTime)}.`) : ' No end date.'}
             </span>
             {d.code && <span className="crm-sub">Tracked code {d.code}</span>}
           </section>
