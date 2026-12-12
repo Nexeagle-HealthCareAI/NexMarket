@@ -29,8 +29,20 @@ const CAN = [
   'Add cards to the team’s work board',
 ];
 
+// Claude's request, kept for 15 minutes on this browser: it survives signing in first, a new tab or the page being opened again.
+const SAVED = 'nx.claudeReq';
+function savedReq(fromLink: string): string {
+  try {
+    if (fromLink) { localStorage.setItem(SAVED, JSON.stringify({ req: fromLink, at: Date.now() })); return fromLink; }
+    const s = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as { req: string; at: number } | null;
+    return s && Date.now() - s.at < 15 * 60e3 ? s.req : '';
+  } catch { return fromLink; }
+}
+function forget() { try { localStorage.removeItem(SAVED); } catch { /* storage off */ } }
+
 function Allow() {
-  const req = useSearchParams().get('req') ?? '';
+  const fromLink = useSearchParams().get('req') ?? '';
+  const [req] = useState(() => (typeof window === 'undefined' ? fromLink : savedReq(fromLink)));
   const [ask, setAsk] = useState<Ask | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +55,7 @@ function Allow() {
   useEffect(() => {
     let off = false;
     (async () => {
-      if (!req) { setError('Open this page from Claude: Settings → Connectors → NexMarket → Connect.'); void loadList(); return; }
+      if (!req) { setError('Nothing to connect right now. In Claude, open Settings → Connectors → NexMarket and press Connect; Claude opens this page with its request.'); void loadList(); return; }
       try {
         const a = await crm.get<Ask>(`/api/v1/connect/claude/request?req=${encodeURIComponent(req)}`);
         if (!off) { setAsk(a); void loadList(); }
@@ -51,11 +63,11 @@ function Allow() {
         const f = failure(e);
         if (f.status === 401) {
           // Not signed in here yet: sign in, then come straight back.
-          try { sessionStorage.setItem('nx.next', `/connect/claude?req=${encodeURIComponent(req)}`); } catch { /* storage off */ }
-          window.location.href = '/login';
+          try { sessionStorage.setItem('nx.next', '/connect/claude'); } catch { /* storage off */ }
+          window.location.href = '/login?next=claude';
           return;
         }
-        if (!off) setError(f.message);
+        if (!off) { if (f.status === 400) forget(); setError(f.message); }
       }
     })();
     return () => { off = true; };
@@ -65,6 +77,7 @@ function Allow() {
     setBusy(true);
     try {
       const r = await crm.post<{ redirect: string }>('/api/v1/connect/claude/approve', { req, allow });
+      forget();
       window.location.href = r.redirect;
     } catch (e) { setError(failure(e).message); setBusy(false); }
   };

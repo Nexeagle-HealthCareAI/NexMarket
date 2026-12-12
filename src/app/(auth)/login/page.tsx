@@ -204,6 +204,8 @@ export default function LoginPage() {
       // Sent here from another page that needs a sign-in (for now only Claude's Allow page): go back to it.
       let next = '';
       try { next = sessionStorage.getItem(NEXT_KEY) ?? ''; sessionStorage.removeItem(NEXT_KEY); } catch { /* storage off */ }
+      // Also from the address (/login?next=claude), in case this tab lost its storage.
+      try { if (!next && new URLSearchParams(window.location.search).get('next') === 'claude') next = '/connect/claude'; } catch { /* no address */ }
       if (auth.mustChangePassword) {
         router.push('/change-password');
       } else if (next.startsWith('/connect/')) {
