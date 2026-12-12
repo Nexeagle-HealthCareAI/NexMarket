@@ -167,7 +167,7 @@ export function SocialSetup({ onSaved, toast, children }: { onSaved: () => void;
 
       {/* 2. Page and ad account */}
       <section className="crm-card wa-step">
-        <StepHead n={2} done={c.pageConnected} title="Pick the Page and ad account" sub="The Page's Instagram account comes with it. The ad account is only for spend and results." />
+        <StepHead n={2} done={c.pageConnected} title="Pick the Page and ad account" sub="The Page's Instagram account comes with it. The ad account is what Ads runs: spend, results, switching campaigns and making new ads." />
         <div className="wa-grid">
           <label className="wa-field">
             <span className="wa-label">Facebook Page</span>
@@ -185,7 +185,11 @@ export function SocialSetup({ onSaved, toast, children }: { onSaved: () => void;
               {(test?.adAccounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}{a.currency ? ` (${a.currency})` : ''}{a.active ? '' : ' · not active'}</option>)}
               {!test && c.adAccountId && <option value={c.adAccountId}>{c.adAccountName ?? c.adAccountId}</option>}
             </select>
-            <span className="wa-hint">{test?.adsError ? `Ad accounts couldn't be listed: ${test.adsError}` : c.adAccountName ? `Connected: ${c.adAccountName}${c.currency ? ` (${c.currency})` : ''}` : 'Optional.'}</span>
+            <span className="wa-hint">
+              {test?.adsError ? `Ad accounts couldn't be listed: ${test.adsError}`
+                : test && test.adAccounts.length === 0 ? 'Meta lists no ad account for this token. In Business Settings → Users → System users → this user → Assign assets → Ad accounts, give it the ad account with full control, then press Check token again.'
+                  : c.adAccountName ? `Connected: ${c.adAccountName}${c.currency ? ` (${c.currency})` : ''}` : 'Needed for Ads.'}
+            </span>
           </label>
         </div>
         <div className="wa-actions">

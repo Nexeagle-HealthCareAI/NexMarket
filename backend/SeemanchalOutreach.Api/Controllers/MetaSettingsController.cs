@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -54,6 +54,7 @@ namespace SeemanchalOutreach.Api.Controllers
             ("instagram_basic", "See the Instagram account"),
             ("instagram_manage_messages", "Read and answer Instagram messages"),
             ("ads_read", "Ad spend and results"),
+            ("ads_management", "Run ads: switch on and off, budgets, new ads"),
         };
 
         private static readonly Regex Digits = new(@"^\d{5,25}$");
