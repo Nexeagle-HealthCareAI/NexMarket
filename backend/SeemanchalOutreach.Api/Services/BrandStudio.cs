@@ -32,7 +32,8 @@ namespace SeemanchalOutreach.Api.Services
             ("whatsapp", "WhatsApp broadcast", 1000, true), ("youtube", "YouTube Short script", 1200, true), ("googleads", "Google Ads", 600, true),
             ("snapchat", "Snapchat", 250, false), ("sharechat", "ShareChat", 1000, false), ("x", "X (Twitter)", 280, false),
             ("linkedin", "LinkedIn", 3000, false), ("substack", "Substack", 20000, false), ("reddit", "Reddit", 10000, false),
-            ("quora", "Quora", 20000, false), ("gbp", "Google Business Profile", 1500, false),
+            ("quora", "Quora", 20000, false), ("practo", "Practo", 3000, false), ("justdial", "Justdial", 1000, false),
+            ("gbp", "Google Business Profile", 1500, false),
         };
 
         /// <summary>Channels whose words stay in Brand Studio instead of going into the Social → Publish post.</summary>

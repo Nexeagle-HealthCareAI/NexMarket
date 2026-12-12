@@ -11,7 +11,7 @@ interface ChannelsRes { days: number; results: Row[]; connections: Conn[]; ads: 
 
 const NAME: Record<string, string> = {
   website: 'His website pages', linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', gbp: 'Google Business Profile',
-  quora: 'Quora', reddit: 'Reddit', substack: 'Substack', x: 'X', threads: 'Threads', telegram: 'Telegram', sharechat: 'ShareChat', snapchat: 'Snapchat', wachannel: 'WhatsApp Channel',
+  quora: 'Quora', reddit: 'Reddit', substack: 'Substack', x: 'X', threads: 'Threads', telegram: 'Telegram', sharechat: 'ShareChat', snapchat: 'Snapchat', wachannel: 'WhatsApp Channel', practo: 'Practo', justdial: 'Justdial',
 };
 
 /** Which of his channels are connected, and what approved answers brought in on each. */

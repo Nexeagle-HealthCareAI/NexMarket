@@ -33,6 +33,8 @@ namespace SeemanchalOutreach.Api.Services
                 "'Description 1: …', 'Description 2: …' (each under 90 characters). Factual: no best, no promises, no prices.",
             "snapchat" => "snapchat: a Snapchat Story caption in simple Hinglish, one or two short lines, under 200 characters.",
             "sharechat" => "sharechat: a ShareChat post in simple Hindi (Devanagari), 40 to 90 words, friendly.",
+            "practo" => "practo: for his Practo profile's health posts and patient questions, in plain English, 100 to 200 words, answers the question directly first, then when to see a doctor.",
+            "justdial" => "justdial: an update for the hospital's Justdial listing, two lines of English then the same in simple Hindi (Devanagari), under 500 characters, no phone numbers.",
             "x" => "x: a post for X (Twitter) in English, under 230 characters (a link is added after it), at most one hashtag.",
             _ => $"{c}: a short version for this channel.",
         };

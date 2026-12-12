@@ -36,6 +36,7 @@ export const MARK: Record<string, { short: string; color: string }> = {
   telegram: { short: 'TG', color: '#2a8bc9' }, quora: { short: 'Q', color: '#a82400' }, reddit: { short: 'R', color: '#d93a00' },
   substack: { short: 'S', color: '#c2410c' }, sharechat: { short: 'SC', color: '#7c3aed' },
   snapchat: { short: 'SN', color: '#ca8a04' }, wachannel: { short: 'WC', color: '#15803d' },
+  practo: { short: 'P', color: '#1d4ed8' }, justdial: { short: 'JD', color: '#ea580c' },
 };
 function Mark({ k, small }: { k: string; small?: boolean }) {
   const m = MARK[k] ?? { short: '•', color: '#6b7280' };

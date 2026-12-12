@@ -40,6 +40,8 @@ namespace SeemanchalOutreach.Api.Services
             new("substack", "Substack", "SS", "substack", false, 100000, false, true, true, "Substack address", "No Substack API: NexMarket opens the editor with nothing filled in; paste the text there."),
             new("sharechat", "ShareChat / Moj", "SC", "sharechat", false, 5000, false, true, false, null, "Posted from the phone app. Copy the text and save the picture first."),
             new("snapchat", "Snapchat", "SN", "snapchat", false, 250, false, false, false, null, "Posted from the Snapchat app as a Story or Spotlight on his public profile. Copy the text and save the picture first."),
+            new("practo", "Practo", "PR", "practo", false, 3000, false, false, false, null, "Posted from his Practo doctor account (Practo Pro). Copy the text there, then paste the post's link here."),
+            new("justdial", "Justdial", "JD", "justdial", false, 1000, false, false, false, null, "Added to the hospital's Justdial listing from the Justdial for Business app. No phone numbers: the listing has them."),
             new("wachannel", "WhatsApp Channel", "WC", "wachannel", false, 1500, false, true, false, null, "Posted from the WhatsApp Business app: Updates → his channel. Copy the text, then paste the post's link here."),
         };
 
@@ -615,6 +617,8 @@ namespace SeemanchalOutreach.Api.Services
                 }
                 case "sharechat": return "https://sharechat.com/";
                 case "snapchat": return "https://www.snapchat.com/";
+                case "practo": return "https://www.practo.com/";
+                case "justdial": return "https://www.justdial.com/";
                 case "wachannel": return "https://web.whatsapp.com/";
                 default: return "https://www.google.com/";
             }

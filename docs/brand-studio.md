@@ -30,9 +30,9 @@ Tables `brand_questions` and `brand_answers` (migration `AddBrandStudio`). Writi
 
 ## Channels (13 Dec 2026)
 Grouped as the team runs them. With ads: Instagram, Facebook, WhatsApp Channel, WhatsApp broadcast, YouTube, Google Ads.
-Without ads: Snapchat, ShareChat, X (Twitter), LinkedIn, Substack, Reddit, Quora, and Google Business Profile.
+Without ads: Snapchat, ShareChat, X (Twitter), LinkedIn, Substack, Reddit, Quora, Practo, Justdial and Google Business Profile.
 WhatsApp broadcast, Google Ads and the YouTube script stay in Brand Studio; Snapchat, ShareChat, WhatsApp Channel,
-Quora, Reddit and Substack are prepared in Social → Publish for a person to post. Answers started before a channel
+Quora, Reddit, Substack, Practo and Justdial are prepared in Social → Publish for a person to post. Answers started before a channel
 existed show it ticked and empty.
 
 ## Question Bank rules
