@@ -29,7 +29,10 @@ export interface Answer {
   updatedAt: string;
 }
 
-export interface ChannelInfo { key: string; label: string; max: number; connected: boolean | null; direct: boolean }
+/** How a channel's words go out: posted by Social → Publish, prepared there for a person, or kept here (YouTube script, WhatsApp broadcast, Google Ads). */
+export type ChannelHow = 'direct' | 'hand' | 'here';
+
+export interface ChannelInfo { key: string; label: string; max: number; ads: boolean; how: ChannelHow; connected: boolean | null; note: string }
 
 export interface AnswerRes { answer: Answer; flags: Flag[]; footer?: string | null; channels: ChannelInfo[]; canEdit: boolean; canApprove: boolean }
 
@@ -47,6 +50,3 @@ export const SOURCE_LABEL: Record<string, string> = {
 };
 
 export const LANG_LABEL: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish', bn: 'Bengali', ur: 'Urdu' };
-
-/** Channels NexMarket can't post to by itself: prepared in Social → Publish, posted by a person. */
-export const BY_HAND = ['quora', 'reddit', 'substack'];

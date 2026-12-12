@@ -45,7 +45,9 @@ namespace SeemanchalOutreach.Api.Services
 
     public class AnalystUnavailableException : Exception
     {
-        public AnalystUnavailableException(string message) : base(message) { }
+        public AnalystUnavailableException(string message, string? code = null) : base(message) { Code = code; }
+        /// <summary>Groq's error code when it gave one, such as json_validate_failed (its answer didn't fit the JSON asked for).</summary>
+        public string? Code { get; }
     }
 
     /// <summary>Thin client for Groq's OpenAI-compatible chat completions endpoint.</summary>
@@ -120,7 +122,19 @@ namespace SeemanchalOutreach.Api.Services
                     429 => "Groq is busy for us right now (the free plan allows little per minute). Try again in a minute.",
                     _ => "The AI analyst couldn't answer just now. Try again in a minute.",
                 };
-                throw new AnalystUnavailableException(msg);
+                string? code = null;
+                try
+                {
+                    var err = JsonNode.Parse(text)?["error"];
+                    code = err?["code"]?.ToString();
+                    var detail = err?["message"]?.ToString();
+                    // A plain 400 or 5xx says nothing on its own; Groq's own short reason helps whoever reads it (it never holds the key).
+                    if ((int)res.StatusCode is 400 or >= 500 && !string.IsNullOrWhiteSpace(detail))
+                        msg = code == "json_validate_failed" ? "The AI's answer didn't come back in the right shape. Try again."
+                            : $"The AI couldn't answer just now (Groq: {(detail.Length > 140 ? detail[..140] + "…" : detail)}). Try again in a minute.";
+                }
+                catch (System.Text.Json.JsonException) { }
+                throw new AnalystUnavailableException(msg, code);
             }
             var json = JsonNode.Parse(text)!.AsObject();
             var message = json["choices"]![0]!["message"]!.AsObject();

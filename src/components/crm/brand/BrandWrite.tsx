@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Languages, ShieldCheck, Sparkles } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, Pill, Skeleton, friendlyError } from '@/components/crm/ui';
-import { BY_HAND, type Answer, type AnswerRes, type Channel } from './shared';
+import { type Answer, type AnswerRes, type Channel } from './shared';
 
 const LANGS = [
   { key: 'en', label: 'English' }, { key: 'hi', label: 'Hindi' }, { key: 'bn', label: 'Bengali' }, { key: 'ur', label: 'Urdu' },
@@ -172,24 +172,25 @@ export function BrandWrite({ answerId, toast, onBack, onSent }: { answerId: stri
               <h3 className="crm-h" style={{ margin: 0 }}>Version for each channel</h3>
               <span className="crm-sub">Each one gets a tracked link, so leads show where they came from</span>
             </div>
-            <div className="crm-chips" role="tablist" aria-label="Channel">
-              {chans.map((c) => {
-                const i = res.channels.find((x) => x.key === c.platform);
-                return (
-                  <button key={c.platform} type="button" role="tab" className="crm-chip is-soft" aria-selected={ch === c.platform} onClick={() => setCh(c.platform)}>
-                    <span className={`bs-dot${BY_HAND.includes(c.platform) ? '' : ' is-auto'}${c.on ? '' : ' is-off'}`} aria-hidden /> {i?.label ?? c.platform}
-                  </button>
-                );
-              })}
-            </div>
+            {[true, false].map((ads) => (
+              <div key={String(ads)} className="bs-chan-group">
+                <span className="bs-chan-group-label">{ads ? 'With ads' : 'Without ads'}</span>
+                <div className="crm-chips" role="tablist" aria-label={ads ? 'Channels with ads' : 'Channels without ads'}>
+                  {chans.filter((c) => (res.channels.find((x) => x.key === c.platform)?.ads ?? false) === ads).map((c) => {
+                    const i = res.channels.find((x) => x.key === c.platform);
+                    return (
+                      <button key={c.platform} type="button" role="tab" className="crm-chip is-soft" aria-selected={ch === c.platform} onClick={() => setCh(c.platform)}>
+                        <span className={`bs-dot${i?.how === 'direct' ? ' is-auto' : i?.how === 'here' ? ' is-here' : ''}${c.on ? '' : ' is-off'}`} aria-hidden /> {i?.label ?? c.platform}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
             {cur && info && (
               <div className="bs-chan">
                 <div className="bs-chan-head">
-                  <span className="crm-sub">
-                    {info.key === 'youtube' ? 'A script he records; it stays here for the video.'
-                      : BY_HAND.includes(info.key) ? 'Posted by hand: it will wait in Social → Publish for someone to paste it.'
-                        : info.connected ? 'Posts by itself from Social → Publish once scheduled.' : 'Not connected yet: it will wait in Social → Publish to be posted by hand.'}
-                  </span>
+                  <span className="crm-sub">{info.note}</span>
                   <span className={`crm-sub${cur.text.length > info.max ? ' bs-over' : ''}`}>{cur.text.length.toLocaleString('en-IN')} of {info.max.toLocaleString('en-IN')}</span>
                 </div>
                 <textarea className="crm-textarea" rows={8} value={cur.text} disabled={locked || !cur.on} onChange={(e) => setChan({ text: e.target.value })} aria-label={`${info.label} version`} />

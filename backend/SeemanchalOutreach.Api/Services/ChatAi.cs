@@ -226,8 +226,20 @@ namespace SeemanchalOutreach.Api.Services
             var format = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = name, ["schema"] = schema } };
             try
             {
-                var (msg, _) = await _groq.ChatAsync(messages, null, format, ct, model: fast ? _settings.FastModel : null,
-                    temperature: temperature, reasoningEffort: fast ? "low" : "medium", maxPromptChars: 16000);
+                JsonObject msg;
+                try
+                {
+                    (msg, _) = await _groq.ChatAsync(messages, null, format, ct, model: fast ? _settings.FastModel : null,
+                        temperature: temperature, reasoningEffort: fast ? "low" : "medium", maxPromptChars: 16000);
+                }
+                catch (AnalystUnavailableException ex) when (ex.Code == "json_validate_failed")
+                {
+                    // Groq refuses an answer that strays from the schema. Ask once more for plain JSON with the same keys, and read that.
+                    var keys = string.Join(", ", (schema["properties"] as JsonObject)?.Select(p => p.Key) ?? Array.Empty<string>());
+                    messages[0]!["content"] = system + "\n" + Redactor.Rule + $"\nReply with one JSON object only, with the string keys: {keys}.";
+                    (msg, _) = await _groq.ChatAsync(messages, null, new JsonObject { ["type"] = "json_object" }, ct, model: fast ? _settings.FastModel : null,
+                        temperature: 0.2, reasoningEffort: fast ? "low" : "medium", maxPromptChars: 16000);
+                }
                 var content = msg["content"]?.ToString() ?? "";
                 var start = content.IndexOf('{');
                 var end = content.LastIndexOf('}');

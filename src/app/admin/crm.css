@@ -5937,6 +5937,11 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .bs-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0b400; flex: none; display: inline-block; }
 .bs-dot.is-auto { background: #1f9d6b; }
 .bs-dot.is-off { background: #c9ced8; }
+.bs-dot.is-here { background: #3b6fd8; }
+.bs-chan-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.bs-chan-group-label { font-size: 12px; font-weight: 600; color: var(--crm-muted, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
+.bs-conn-group + .bs-conn-group { margin-top: 18px; }
+.bs-conn-group h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--crm-muted, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
 .bs-goal { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
 .bs-bar { height: 8px; border-radius: 999px; background: var(--grey-soft, #eef0f4); overflow: hidden; margin-bottom: 8px; }
 .bs-bar span { display: block; height: 100%; background: var(--accent); }

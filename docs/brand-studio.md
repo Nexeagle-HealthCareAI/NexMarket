@@ -27,3 +27,17 @@ Reddit closed new API access on 31 October 2026, Quora has no API, and Substack'
 ## Data
 
 Tables `brand_questions` and `brand_answers` (migration `AddBrandStudio`). Writing help uses the Website AI switch (Website → Setup) and the Groq key.
+
+## Channels (13 Dec 2026)
+Grouped as the team runs them. With ads: Instagram, Facebook, WhatsApp Channel, WhatsApp broadcast, YouTube, Google Ads.
+Without ads: Snapchat, ShareChat, X (Twitter), LinkedIn, Substack, Reddit, Quora, and Google Business Profile.
+WhatsApp broadcast, Google Ads and the YouTube script stay in Brand Studio; Snapchat, ShareChat, WhatsApp Channel,
+Quora, Reddit and Substack are prepared in Social → Publish for a person to post. Answers started before a channel
+existed show it ticked and empty.
+
+## Question Bank rules
+A line is kept only if it reads as a question about health or a first visit. Staff lines (greetings, "how can I help"),
+one family's own case (an age or a relative), anything holding a hidden name (⟦P1⟧) and chat are left out. English and
+Hinglish wordings are compared together, with common spellings and Hindi words read as the same word (pathri = stone).
+Each collection first tidies the questions nobody has started: sets aside the ones that no longer count and merges
+wordings of one question.

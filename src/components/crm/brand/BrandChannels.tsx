@@ -6,12 +6,12 @@ import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, Pill, Skeleton, useLoader } from '@/components/crm/ui';
 
 interface Row { channel: string; posts: number; leads: number; booked: number }
-interface Conn { key: string; label: string; direct: boolean; connected: boolean; account?: string | null; expiresAt?: string | null; expiresSoon?: boolean; note?: string | null }
-interface ChannelsRes { days: number; results: Row[]; connections: Conn[]; linkedinPostAs: string; isAdmin: boolean }
+interface Conn { key: string; label: string; ads: boolean; how: 'direct' | 'hand' | 'here'; direct: boolean; connected: boolean; account?: string | null; expiresAt?: string | null; expiresSoon?: boolean; note?: string | null }
+interface ChannelsRes { days: number; results: Row[]; connections: Conn[]; ads: { leads: number; booked: number }; linkedinPostAs: string; isAdmin: boolean }
 
 const NAME: Record<string, string> = {
   website: 'His website pages', linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', gbp: 'Google Business Profile',
-  quora: 'Quora', reddit: 'Reddit', substack: 'Substack', x: 'X', threads: 'Threads', telegram: 'Telegram', sharechat: 'ShareChat',
+  quora: 'Quora', reddit: 'Reddit', substack: 'Substack', x: 'X', threads: 'Threads', telegram: 'Telegram', sharechat: 'ShareChat', snapchat: 'Snapchat', wachannel: 'WhatsApp Channel',
 };
 
 /** Which of his channels are connected, and what approved answers brought in on each. */
@@ -30,27 +30,30 @@ export function BrandChannels() {
           <span style={{ flex: 1 }} />
           {data.isAdmin && <Link className="crm-btn is-secondary is-sm" href="/admin/social?tab=setup">Open Setup</Link>}
         </div>
-        <div className="bs-conns">
-          {data.connections.map((c) => (
-            <div key={c.key} className="bs-conn">
-              <div className="bs-conn-head">
-                <strong>{c.label}</strong>
-                <span style={{ flex: 1 }} />
-                {!c.direct ? <Pill tone="warn">By hand</Pill> : c.connected ? <Pill tone="ok" dot>Connected</Pill> : <Pill tone="neutral">Not connected</Pill>}
-              </div>
-              <span className="crm-sub">
-                {c.key === 'linkedin' && c.connected ? `Posts as ${data.linkedinPostAs === 'person' ? 'his own profile' : 'the page'}${c.account ? ` (${c.account})` : ''}. `
-                  : c.account ? `${c.account}. ` : ''}
-                {!c.direct ? 'No posting API: prepared in Social → Publish for a person to post.' : !c.connected ? 'Until it is connected, posts wait to be posted by hand.' : ''}
-                {c.key === 'linkedin' && c.expiresSoon && ' The LinkedIn sign-in ends within a week: sign in again in Setup.'}
-              </span>
+        {[true, false].map((ads) => (
+          <div key={String(ads)} className="bs-conn-group">
+            <h3>{ads ? 'With ads' : 'Without ads'}</h3>
+            <div className="bs-conns">
+              {data.connections.filter((c) => c.ads === ads).map((c) => (
+                <div key={c.key} className="bs-conn">
+                  <div className="bs-conn-head">
+                    <strong>{c.label}</strong>
+                    <span style={{ flex: 1 }} />
+                    {c.how === 'here' ? <Pill tone="info">{c.key === 'youtube' ? 'He records' : 'Kept here'}</Pill>
+                      : c.how === 'hand' ? <Pill tone="warn">By hand</Pill>
+                        : c.connected ? <Pill tone="ok" dot>Connected</Pill> : <Pill tone="neutral">Not connected</Pill>}
+                  </div>
+                  <span className="crm-sub">
+                    {c.key === 'linkedin' && c.connected ? `Posts as ${data.linkedinPostAs === 'person' ? 'his own profile' : 'the page'}${c.account ? ` (${c.account})` : ''}. `
+                      : c.account ? `${c.account}. ` : ''}
+                    {c.how === 'direct' && c.connected ? '' : c.note}
+                    {c.key === 'linkedin' && c.expiresSoon && ' The LinkedIn sign-in ends within a week: sign in again in Setup.'}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-          <div className="bs-conn">
-            <div className="bs-conn-head"><strong>YouTube Shorts</strong><span style={{ flex: 1 }} /><Pill tone="neutral">He records</Pill></div>
-            <span className="crm-sub">The script is written with each answer; he records it and it is uploaded to his channel.</span>
           </div>
-        </div>
+        ))}
       </section>
 
       <section className="crm-card">
@@ -75,6 +78,10 @@ export function BrandChannels() {
             </table>
           </div>
         )}
+        <p className="crm-sub">
+          Facebook and Instagram ads in the same period (all ads, not only these answers): <strong>{data.ads.leads.toLocaleString('en-IN')}</strong> leads,
+          {' '}<strong>{data.ads.booked.toLocaleString('en-IN')}</strong> came in. Google Ads joins this once its account is set up.
+        </p>
         <p className="crm-sub" style={{ marginBottom: 0 }}>A lead counts when someone reaches the hospital through a post&apos;s tracked link or code, or enquires from his answer&apos;s page. “Came in” counts those leads marked arrived or admitted.</p>
       </section>
     </div>

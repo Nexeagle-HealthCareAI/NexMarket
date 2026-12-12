@@ -83,11 +83,36 @@ namespace SeemanchalOutreach.Api.Controllers
             others = BrandRules.Others(q.OthersJson), status = q.Status, answerId = q.AnswerId, lastSeenAt = q.LastSeenAt, createdAt = q.CreatedAt,
         };
 
+        private const string MissedNote = "Vita couldn't write ";
+
+        public sealed record ChannelInfoRow(string Key, string Label, int Max, bool Ads, string How, bool? Connected, string Note);
+
+        /// <summary>
+        /// How one channel's words go out: "direct" (Social → Publish posts it), "hand" (prepared there for a person to post)
+        /// or "here" (kept in Brand Studio: a YouTube script, a WhatsApp broadcast, a Google Ads text).
+        /// </summary>
+        private ChannelInfoRow ChannelInfo(string key)
+        {
+            var c = BrandRules.Channels.First(x => x.Key == key);
+            if (BrandRules.KeptHere.Contains(key))
+                return new(key, c.Label, c.Max, c.Ads, "here", null, key switch
+                {
+                    "youtube" => "A script he records; it stays here for the video.",
+                    "whatsapp" => "Kept here for a WhatsApp broadcast: copy it into WhatsApp → Broadcasts. Only people who agreed to messages get it, and Meta charges for each one.",
+                    _ => "Kept here for a Google Ads search ad to his answer's page: up to 3 headlines of 30 characters and 2 descriptions of 90, once Google Ads is set up.",
+                });
+            var p = SocialPlatforms.Find(key);
+            if (p == null) return new(key, c.Label, c.Max, c.Ads, "here", null, "Kept here.");
+            if (!p.CanDirect) return new(key, c.Label, c.Max, c.Ads, "hand", null, "Posted by hand: it waits in Social → Publish. " + p.Note);
+            var connected = SocialKeys.Status(_app, key).Connected;
+            return new(key, c.Label, c.Max, c.Ads, "direct", connected, connected ? "Posts by itself from Social → Publish once scheduled." : "Not connected yet: it waits in Social → Publish to be posted by hand.");
+        }
+
         private static object AnswerRow(BrandAnswer a, BrandQuestion? q) => new
         {
             id = a.Id, questionId = a.QuestionId, question = q?.Text, questionLanguage = q?.Language, topic = q?.Topic, times = q?.Times,
             others = q == null ? new List<string>() : BrandRules.Others(q.OthersJson),
-            title = a.Title, body = a.Body, bodies = BrandRules.Bodies(a.BodiesJson), channels = BrandRules.ChannelList(a.ChannelsJson),
+            title = a.Title, body = a.Body, bodies = BrandRules.Bodies(a.BodiesJson), channels = BrandRules.ChannelList(a.ChannelsJson, fill: true),
             claims = JsonNode.Parse(string.IsNullOrWhiteSpace(a.ClaimsJson) ? "[]" : a.ClaimsJson), status = a.Status, aiDrafted = a.AiDrafted, version = a.Version,
             note = a.Note, submittedAt = a.SubmittedAt, approvedByName = a.ApprovedByName, approvedAt = a.ApprovedAt, articleId = a.ArticleId,
             pagePath = a.PagePath, hubPostId = a.HubPostId, updatedAt = a.UpdatedAt,
@@ -198,7 +223,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 answer = AnswerRow(a, q),
                 flags = BrandRules.NmcFlags(a.Body + "\n" + string.Join("\n", BrandRules.ChannelList(a.ChannelsJson).Where(c => c.On).Select(c => c.Text))),
                 footer = doctor.Name.Length > 0 ? BrandRules.Footer(doctor.Name, doctor.Title) : null,
-                channels = BrandRules.Channels.Select(c => new { key = c.Key, label = c.Label, max = c.Max, connected = c.Key == "youtube" ? (bool?)null : SocialKeys.Status(_app, c.Key).Connected, direct = SocialPlatforms.Find(c.Key)?.CanDirect ?? false }),
+                channels = BrandRules.Channels.Select(c => ChannelInfo(c.Key)),
                 canEdit = await CanAsync(Pages.Social), canApprove = await CanAsync(Pages.WebsiteReview),
             });
         }
@@ -259,18 +284,22 @@ namespace SeemanchalOutreach.Api.Controllers
             var q = await _db.BrandQuestions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == a.QuestionId, ct);
             if (q == null) return NotFound(new { message = "The question isn't here any more." });
             var doctor = Doctor();
-            var chans = BrandRules.ChannelList(a.ChannelsJson);
+            var chans = BrandRules.ChannelList(a.ChannelsJson, fill: true);
             var want = chans.Where(c => c.On && (all || c.Text.Length == 0)).Select(c => c.Platform).ToList();
             BrandRules.Channel? Find(string k) => chans.FirstOrDefault(c => c.Platform == k);
             ChatAiService.BrandDraft d;
-            try { d = await ai.BrandDraftAsync(Me, q.Text, BrandRules.Others(q.OthersJson), $"{doctor.Name}, {doctor.Title}".Trim(' ', ','), want.Count > 0 ? want : new List<string> { "linkedin" }, dto.Notes, ct); }
+            var keep = !all && a.Body.Trim().Length >= 80 ? (a.Title, a.Body) : ((string, string)?)null;
+            try { d = await ai.BrandDraftAsync(Me, q.Text, BrandRules.Others(q.OthersJson), $"{doctor.Name}, {doctor.Title}".Trim(' ', ','), want, dto.Notes, keep, ct); }
             catch (ChatAiException ex) { return StatusCode(ex.Status, new { message = ex.Message }); }
             if (all || a.Title.Length == 0) a.Title = d.Title.Length > 200 ? d.Title[..200] : d.Title;
             if (all || a.Body.Length == 0) a.Body = d.Body;
-            foreach (var k in want) if (Find(k) is { } c && d.Channels.TryGetValue(k, out var t)) c.Text = t;
+            foreach (var k in want) if (Find(k) is { } c && d.Channels.TryGetValue(k, out var t) && t.Length > 0) c.Text = t;
             a.ChannelsJson = JsonSerializer.Serialize(chans, BrandRules.Json);
             a.AiDrafted = true; a.Version++; a.UpdatedAt = DateTime.UtcNow;
             if (a.Status == "waiting") { a.Status = "draft"; await SetQuestionAsync(a, "writing", ct); }
+            if (d.Missed.Count > 0)
+                a.Note = MissedNote + string.Join(", ", d.Missed.Select(k => BrandRules.Channels.First(x => x.Key == k).Label)) + " this time. Press Fill empty channels to try those again.";
+            else if (a.Note?.StartsWith(MissedNote, StringComparison.Ordinal) == true) a.Note = null;
             await _db.SaveChangesAsync(ct);
             return await GetAnswer(id, ct);
         }
@@ -317,7 +346,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (CantEdit(a) is { } no) return No(no);
             if (a.Title.Trim().Length < 10) return No("Write the title for his website.");
             if (a.Body.Trim().Length < 80) return No("Write the full answer first.");
-            var chans = BrandRules.ChannelList(a.ChannelsJson);
+            var chans = BrandRules.ChannelList(a.ChannelsJson, fill: true);
             var empty = chans.Where(c => c.On && c.Text.Trim().Length == 0).Select(c => BrandRules.Channels.First(x => x.Key == c.Platform).Label).ToList();
             if (empty.Count > 0) return No($"Write the version for {string.Join(", ", empty)}, or untick it.");
             var tooLong = chans.Where(c => c.On && c.Text.Length > BrandRules.Channels.First(x => x.Key == c.Platform).Max).Select(c => BrandRules.Channels.First(x => x.Key == c.Platform).Label).ToList();
@@ -407,9 +436,9 @@ namespace SeemanchalOutreach.Api.Controllers
                 Channel = "website", Kind = "page", PagePath = path, CreatedBy = Me, OwnerId = a.CreatedBy, Note = "Made by Brand Studio.",
             });
 
-            // 3. A Social → Publish draft with every ticked channel's own words (YouTube is a script he records, so it stays here).
+            // 3. A Social → Publish draft with every ticked channel's own words (YouTube, WhatsApp broadcast and Google Ads stay here).
             var footer = doctor.Name.Length > 0 ? "\n\n" + BrandRules.Footer(doctor.Name, doctor.Title) : "";
-            var chans = BrandRules.ChannelList(a.ChannelsJson).Where(c => c.On && c.Platform != "youtube" && SocialPlatforms.Find(c.Platform) != null).ToList();
+            var chans = BrandRules.ChannelList(a.ChannelsJson).Where(c => c.On && !BrandRules.KeptHere.Contains(c.Platform) && SocialPlatforms.Find(c.Platform) != null).ToList();
             if (chans.Count > 0)
             {
                 var post = new SocialHubPost
@@ -466,14 +495,18 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             days = Math.Clamp(days, 7, 365);
             var results = await _brand.ResultsAsync(DateTime.UtcNow.AddDays(-days), ct);
-            var connections = BrandRules.Channels.Where(c => c.Key != "youtube").Select(c =>
+            var connections = BrandRules.Channels.Select(c =>
             {
-                var p = SocialPlatforms.Find(c.Key);
                 var (connected, account, expiresAt) = SocialKeys.Status(_app, c.Key);
-                return new { key = c.Key, label = p?.Label ?? c.Label, direct = p?.CanDirect ?? false, connected, account, expiresAt, expiresSoon = connected && expiresAt != null && expiresAt < DateTime.UtcNow.AddDays(7), note = p?.Note };
+                var info = ChannelInfo(c.Key);
+                return new { key = c.Key, label = c.Label, ads = c.Ads, how = info.How, direct = info.How == "direct", connected = info.How == "direct" && connected, account = info.How == "direct" ? account : null, expiresAt, expiresSoon = connected && expiresAt != null && expiresAt < DateTime.UtcNow.AddDays(7), note = info.Note };
             });
+            // Leads from the hospital's Facebook and Instagram ads in the same period (all ads, not only answers' posts).
+            var since = DateTime.UtcNow.AddDays(-days);
+            var adLeads = await _db.Leads.AsNoTracking().Where(l => l.Source == "ad" && l.CreatedAt >= since).Select(l => l.Status).ToListAsync(ct);
+            var ads = new { leads = adLeads.Count, booked = adLeads.Count(st => st == "arrived" || st == "admitted") };
             var li = SocialKeys.Get(_app, "linkedin", "postAs") ?? "page";
-            return Ok(new { days, results, connections, linkedinPostAs = li, isAdmin = User.IsAdmin() });
+            return Ok(new { days, results, connections, ads, linkedinPostAs = li, isAdmin = User.IsAdmin() });
         }
 
         [HttpPut("settings")]

@@ -55,6 +55,7 @@ namespace SeemanchalOutreach.Api.Controllers
             ("radio", "Radio / announcement", "RAD"), ("website", "Website / other site", "WEB"),
             ("x", "X (Twitter)", "X"), ("linkedin", "LinkedIn", "LI"), ("threads", "Threads", "TH"), ("telegram", "Telegram", "TG"),
             ("quora", "Quora", "QR"), ("reddit", "Reddit", "RD"), ("substack", "Substack", "SS"), ("sharechat", "ShareChat / Moj", "SC"),
+            ("snapchat", "Snapchat", "SN"), ("wachannel", "WhatsApp Channel", "WC"),
             ("other", "Other", "LNK"),
         };
         /// <summary>Statuses that mean the person came to the hospital.</summary>

@@ -93,5 +93,38 @@ namespace SeemanchalOutreach.Tests
             Assert.Equal(new[] { "linkedin", "quora" }, l.Select(c => c.Platform).ToArray());
             Assert.False(l[0].On);
         }
+
+        [Fact]
+        public void Staff_lines_family_cases_names_and_chat_are_left_out()
+        {
+            Assert.NotNull(BrandRules.WhyNot("Ji bataiye aapki kya seva kar sakte hai?"));
+            Assert.NotNull(BrandRules.WhyNot("Meri beti 5 sal ki hai, use peshab me jalan hai kya karein?"));
+            Assert.NotNull(BrandRules.WhyNot("Ji aap kaun ⟦P5⟧ ke doctor Hain?"));
+            Assert.NotNull(BrandRules.WhyNot("Kitna nambar m mera name h?"));
+            Assert.NotNull(BrandRules.WhyNot("Kitne baje aayenge aap log?"));
+            Assert.NotNull(BrandRules.WhyNot("How are you doing today?"));
+            Assert.Null(BrandRules.WhyNot("pathri ka ilaj kya hai?"));
+            Assert.Null(BrandRules.WhyNot("urologist or nephrologist me kya antar hai"));
+            Assert.Null(BrandRules.WhyNot("What does a urologist do?"));
+        }
+
+        [Fact]
+        public void Wordings_in_english_and_hinglish_of_one_question_match()
+        {
+            Assert.True(BrandRules.Alike("What is a urologist?", "Urologist kya hota hai?") >= BrandRules.SameQuestion);
+            Assert.True(BrandRules.Alike("urologist kaun hote hai", "urologist ka matlab kya hai") >= BrandRules.SameQuestion);
+            Assert.Equal(BrandRules.Script("en"), BrandRules.Script("hinglish"));
+            Assert.Equal("hinglish", BrandRules.Language("Kitna nambar m mera name h"));
+        }
+
+        [Fact]
+        public void Every_channel_shows_on_an_answer_started_before_it_was_added()
+        {
+            var l = BrandRules.ChannelList("[{\"platform\":\"linkedin\",\"text\":\"l\",\"on\":true}]", fill: true);
+            Assert.Equal(BrandRules.Channels.Length, l.Count);
+            Assert.Equal("instagram", l[0].Platform);
+            Assert.Equal("l", l.Single(c => c.Platform == "linkedin").Text);
+            Assert.True(BrandRules.Channels.Where(c => c.Ads).Select(c => c.Key).SequenceEqual(new[] { "instagram", "facebook", "wachannel", "whatsapp", "youtube", "googleads" }));
+        }
     }
 }

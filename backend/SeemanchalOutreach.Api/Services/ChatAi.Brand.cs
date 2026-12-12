@@ -15,40 +15,80 @@ namespace SeemanchalOutreach.Api.Services
             "doses; no statistics, studies or numbers unless they are general and widely accepted (like 'stones under about 5 mm often pass'); never " +
             "invent a source. Always say when to see a doctor the same day. Write for a worried patient or family member: short sentences, everyday words.";
 
-        public sealed record BrandDraft(string Title, string Body, Dictionary<string, string> Channels);
+        public sealed record BrandDraft(string Title, string Body, Dictionary<string, string> Channels, List<string> Missed);
+
+        private static string ChannelGuide(string c) => c switch
+        {
+            "linkedin" => "linkedin: English, for other doctors and educated readers, 80 to 150 words, starts with the question patients ask, no hashtags beyond two.",
+            "facebook" => "facebook: Hindi (Devanagari) first, then two lines of English, 60 to 120 words in all.",
+            "instagram" => "instagram: 4 short cards for a carousel, one per line as 'Card 1: …', each under 12 words, in simple Hinglish.",
+            "gbp" => "gbp: a Google Business Profile update in English, under 250 characters, no phone numbers.",
+            "quora" => "quora: English, 150 to 300 words, starts 'Urologist here.', answers the question fully and plainly.",
+            "reddit" => "reddit: English, 80 to 180 words, starts 'Urologist here.', helpful and modest, no link, no promotion.",
+            "substack" => "substack: English, one section of a monthly newsletter, 120 to 220 words, with a short heading line first.",
+            "youtube" => "youtube: a 40 to 50 second script in simple spoken Hindi (Devanagari) for him to say to camera, starting with the question.",
+            "wachannel" => "wachannel: a post for his WhatsApp Channel in simple Hindi (Devanagari), 60 to 120 words, warm, ends with one line on when to see a doctor.",
+            "whatsapp" => "whatsapp: a WhatsApp broadcast message in simple Hindi (Devanagari), under 90 words, starts 'नमस्ते,', no links, no phone numbers.",
+            "googleads" => "googleads: a Google search ad in English, written as five lines exactly: 'Headline 1: …', 'Headline 2: …', 'Headline 3: …' (each under 30 characters), " +
+                "'Description 1: …', 'Description 2: …' (each under 90 characters). Factual: no best, no promises, no prices.",
+            "snapchat" => "snapchat: a Snapchat Story caption in simple Hinglish, one or two short lines, under 200 characters.",
+            "sharechat" => "sharechat: a ShareChat post in simple Hindi (Devanagari), 40 to 90 words, friendly.",
+            "x" => "x: a post for X (Twitter) in English, under 230 characters (a link is added after it), at most one hashtag.",
+            _ => $"{c}: a short version for this channel.",
+        };
 
         /// <summary>
-        /// A first answer to one question: a title for his website, the answer in 3 to 5 short paragraphs, and a version for
-        /// each channel asked for (LinkedIn for doctors, Facebook in Hindi and English, Instagram as 4 short cards, and so on).
+        /// A first answer to one question: a title for his website and the answer in 3 to 5 short paragraphs (unless
+        /// <paramref name="keep"/> gives the ones already written), then a version for each channel asked for, a few channels
+        /// per request so no single answer from the AI is too long. A channel the AI couldn't write is listed in Missed; only
+        /// a failed title and answer fails the whole draft.
         /// </summary>
-        public async Task<BrandDraft> BrandDraftAsync(string who, string question, IEnumerable<string> otherWordings, string doctor, IReadOnlyList<string> channels, string? notes, CancellationToken ct)
+        public async Task<BrandDraft> BrandDraftAsync(string who, string question, IEnumerable<string> otherWordings, string doctor, IReadOnlyList<string> channels,
+            string? notes, (string Title, string Body)? keep, CancellationToken ct)
         {
-            SpendWebsite(who);
             var red = await RedactorAsync(ct);
-            var chanProps = new JsonObject();
-            foreach (var c in channels) chanProps[c] = Str();
-            var schema = Schema(Obj(("title", Str()), ("body", Str()), ("channels", Schema(chanProps, channels.ToArray()))), "title", "body", "channels");
-            var guide = string.Join("\n", channels.Select(c => c switch
-            {
-                "linkedin" => "linkedin: English, for other doctors and educated readers, 80 to 150 words, starts with the question patients ask, no hashtags beyond two.",
-                "facebook" => "facebook: Hindi (Devanagari) first, then two lines of English, 60 to 120 words in all.",
-                "instagram" => "instagram: 4 short cards for a carousel, one per line as 'Card 1: …', each under 12 words, in simple Hinglish.",
-                "gbp" => "gbp: a Google Business Profile update in English, under 250 characters, no phone numbers.",
-                "quora" => "quora: English, 150 to 300 words, starts 'Urologist here.', answers the question fully and plainly.",
-                "reddit" => "reddit: English, 80 to 180 words, starts 'Urologist here.', helpful and modest, no link, no promotion.",
-                "substack" => "substack: English, one section of a monthly newsletter, 120 to 220 words, with a short heading line first.",
-                "youtube" => "youtube: a 40 to 50 second script in simple spoken Hindi (Devanagari) for him to say to camera, starting with the question.",
-                _ => $"{c}: a short version for this channel.",
-            }));
             var others = string.Join("\n", otherWordings.Take(5).Select(o => "- " + red.Hide(o)));
-            var user = $"Question: {red.Hide(question)}" + (others.Length > 0 ? $"\nOther ways people asked it:\n{others}" : "") +
-                $"\nThe doctor: {doctor}" + (string.IsNullOrWhiteSpace(notes) ? "" : $"\nPoints he wants made: {red.Hide(notes)}") +
-                $"\n\nWrite:\n- title: for his website, under 70 characters, says what the reader learns.\n- body: the answer in English, 3 to 5 short paragraphs separated by a blank line, 150 to 300 words.\n- channels:\n{guide}";
-            var json = await AskJsonAsync(who, BrandVoice, user, "brand_answer", schema, fast: false, ct, temperature: 0.4);
+            var ask = $"Question: {red.Hide(question)}" + (others.Length > 0 ? $"\nOther ways people asked it:\n{others}" : "") +
+                $"\nThe doctor: {doctor}" + (string.IsNullOrWhiteSpace(notes) ? "" : $"\nPoints he wants made: {red.Hide(notes)}");
+
+            string title, body;
+            if (keep is { } k) { title = k.Title; body = k.Body; }
+            else
+            {
+                SpendWebsite(who);
+                var schema = Schema(Obj(("title", Str()), ("body", Str())), "title", "body");
+                var json = await AskJsonAsync(who, BrandVoice, ask + "\n\nWrite:\n- title: for his website, under 70 characters, says what the reader learns.\n" +
+                    "- body: the answer in English, 3 to 5 short paragraphs separated by a blank line, 150 to 300 words.", "brand_answer", schema, fast: false, ct, temperature: 0.4);
+                title = red.Restore(json["title"]?.ToString()?.Trim() ?? "");
+                body = red.Restore(json["body"]?.ToString()?.Trim() ?? "");
+                if (body.Length < 40) throw new ChatAiException(502, "The AI's answer came back empty. Try again.");
+            }
+
             var chans = new Dictionary<string, string>();
-            if (json["channels"] is JsonObject co)
-                foreach (var c in channels) chans[c] = red.Restore(co[c]?.ToString()?.Trim() ?? "");
-            return new BrandDraft(red.Restore(json["title"]?.ToString()?.Trim() ?? ""), red.Restore(json["body"]?.ToString()?.Trim() ?? ""), chans);
+            var missed = new List<string>();
+            ChatAiException? first = null;
+            foreach (var batch in channels.Chunk(4))
+            {
+                try
+                {
+                    SpendWebsite(who);
+                    var props = new JsonObject();
+                    foreach (var c in batch) props[c] = Str();
+                    var schema = Schema(props, batch);
+                    var user = ask + $"\n\nHis answer, which every version must agree with (add no new claims):\n{red.Hide(body)}\n\nWrite a version for each channel:\n" +
+                        string.Join("\n", batch.Select(ChannelGuide));
+                    var json = await AskJsonAsync(who, BrandVoice, user, "brand_channels", schema, fast: false, ct, temperature: 0.4);
+                    foreach (var c in batch)
+                    {
+                        var t = red.Restore(json[c]?.ToString()?.Trim() ?? "");
+                        if (t.Length > 0) chans[c] = t; else missed.Add(c);
+                    }
+                }
+                catch (ChatAiException ex) { first ??= ex; missed.AddRange(batch); }
+            }
+            // With the answer already written, nothing written at all means the AI is down: say why instead of an empty result.
+            if (keep != null && chans.Count == 0 && first != null) throw first;
+            return new BrandDraft(title, body, chans, missed);
         }
 
         /// <summary>The answer in Hindi, Bengali or Urdu, keeping its meaning exactly; for the doctor to check.</summary>

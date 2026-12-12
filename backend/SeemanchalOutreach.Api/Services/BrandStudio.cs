@@ -22,30 +22,79 @@ namespace SeemanchalOutreach.Api.Services
         public static readonly string[] Languages = { "en", "hi", "hinglish", "bn", "ur" };
 
         /// <summary>
-        /// The channels an answer is written for, in the order they are shown. The first six are Social → Publish
-        /// platforms (posted by NexMarket or prepared for a person); "youtube" is a script he records.
+        /// The channels an answer is written for, in the order they are shown: first the ones the hospital also runs ads on,
+        /// then the ones it only posts on. Social → Publish platforms are posted by NexMarket or prepared for a person; the
+        /// others (WhatsApp broadcast, Google Ads, YouTube) keep their words here for the team to use.
         /// </summary>
-        public static readonly (string Key, string Label, int Max)[] Channels =
+        public static readonly (string Key, string Label, int Max, bool Ads)[] Channels =
         {
-            ("linkedin", "LinkedIn", 3000), ("facebook", "Facebook", 3000), ("instagram", "Instagram", 2200), ("gbp", "Google Business Profile", 1500),
-            ("quora", "Quora", 20000), ("reddit", "Reddit", 10000), ("substack", "Substack", 20000), ("youtube", "YouTube Short script", 1200),
+            ("instagram", "Instagram", 2200, true), ("facebook", "Facebook", 3000, true), ("wachannel", "WhatsApp Channel", 1500, true),
+            ("whatsapp", "WhatsApp broadcast", 1000, true), ("youtube", "YouTube Short script", 1200, true), ("googleads", "Google Ads", 600, true),
+            ("snapchat", "Snapchat", 250, false), ("sharechat", "ShareChat", 1000, false), ("x", "X (Twitter)", 280, false),
+            ("linkedin", "LinkedIn", 3000, false), ("substack", "Substack", 20000, false), ("reddit", "Reddit", 10000, false),
+            ("quora", "Quora", 20000, false), ("gbp", "Google Business Profile", 1500, false),
         };
+
+        /// <summary>Channels whose words stay in Brand Studio instead of going into the Social → Publish post.</summary>
+        public static readonly string[] KeptHere = { "youtube", "whatsapp", "googleads" };
 
         public static bool IsChannel(string? key) => Channels.Any(c => c.Key == key);
 
         /// <summary>Topics and the words (English, Hinglish, Hindi, Bengali) that put a question under them, first match wins.</summary>
         public static readonly (string Topic, string[] Words)[] Topics =
         {
-            ("Kidney stones", new[] { "stone", "stones", "pathri", "pathari", "patthar", "पथरी", "পাথর", "calculi", "renal colic", "kidney pain" }),
+            ("Kidney stones", new[] { "stone", "stones", "pathri", "pathari", "patthri", "patthar", "पथरी", "পাথর", "calculi", "renal colic", "kidney pain" }),
             ("Prostate", new[] { "prostate", "prostrate", "bph", "प्रोस्टेट", "প্রোস্টেট", "baar baar peshab", "bar bar peshab", "raat ko peshab", "बार बार पेशाब" }),
-            ("Blood in urine", new[] { "blood in urine", "peshab me khoon", "peshab mein khoon", "पेशाब में खून", "hematuria", "haematuria", "red urine" }),
-            ("UTI", new[] { "uti", "infection", "burning", "jalan", "जलन", "संक्रमण", "জ্বালা" }),
+            ("Blood in urine", new[] { "blood in urine", "peshab me khoon", "peshab mein khoon", "pesab me khoon", "पेशाब में खून", "hematuria", "haematuria", "red urine" }),
+            ("UTI", new[] { "uti", "infection", "burning", "jalan", "jalna", "जलन", "संक्रमण", "জ্বালা" }),
             ("Transplant", new[] { "transplant", "donor", "प्रत्यारोपण", "dialysis", "डायलिसिस" }),
-            ("Kidney health", new[] { "kidney", "किडनी", "গুর্দা", "কিডনি", "creatinine", "क्रिएटिनिन" }),
-            ("Men's health", new[] { "erectile", "infertility", "sperm", "testis", "hydrocele", "hernia" }),
+            ("Kidney health", new[] { "kidney", "kidni", "gurda", "gurde", "किडनी", "गुर्दा", "গুর্দা", "কিডনি", "creatinine", "क्रिएटिनिन", "nephrologist" }),
+            ("Men's health", new[] { "erectile", "infertility", "sperm", "shukranu", "testis", "hydrocele", "hernia", "phimosis", "circumcision", "khatna", "vasectomy", "nasbandi" }),
             ("Bladder", new[] { "bladder", "incontinence", "leak", "peshab ruk", "peshab nahi", "पेशाब रुक" }),
-            ("First visit", new[] { "urologist", "appointment", "fees", "fee", "timing", "opd", "doctor kab", "डॉक्टर" }),
+            ("Urine problems", new[] { "peshab", "pesab", "urine", "mutra", "पेशाब", "প্রস্রাব" }),
+            ("First visit", new[] { "urologist", "urology", "appointment", "fees", "fee", "opd", "doctor kab", "डॉक्टर" }),
         };
+
+        /// <summary>Words that make a question about health even when no topic above matches it.</summary>
+        private static readonly string[] HealthWords =
+        {
+            "dard", "pain", "ilaj", "treatment", "operation", "surgery", "test", "report", "dawai", "dawa", "medicine", "khoon", "sujan", "swelling",
+            "bimari", "disease", "symptom", "symptoms", "lakshan", "bukhar", "fever", "ultrasound", "scan", "दर्द", "इलाज", "ऑपरेशन", "दवा", "बीमारी", "ব্যথা", "চিকিৎসা",
+        };
+
+        /// <summary>
+        /// Lines staff type (greetings, "how can I help"), which come in through field agents' notes and must not count as
+        /// questions patients ask.
+        /// </summary>
+        private static readonly Regex StaffLine = new(
+            @"seva kar|sewa kar|kya seva|kya sewa|aapki kya|bataiye aap|bataye aap|how (can|may) i help|kaise madad|madad kar sakt|सेवा कर|मदद कर सकत|how are you|kaise ho|kaise hain aap|good (morning|evening|afternoon)",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// One family's own case: an age, or a relative ("my 5-year-old daughter", "meri beti 5 sal ki hai"). Such a message is
+        /// a private consultation, never a question to answer in public.
+        /// </summary>
+        private static readonly Regex Personal = new(
+            @"\b\d{1,3}\s*(sal|saal|year|years|yr|yrs|varsh|mahine|mahina|month|months|din ka|din ki)\b|\d{1,3}\s*(साल|वर्ष|महीने|বছর|মাস)|" +
+            @"\b(meri|mera|mere|my|hamari|hamara|hamare)\s+(beti|beta|bachcha|bacha|bachche|bachi|bacchi|daughter|son|child|kid|baby|wife|husband|patni|pati|maa|mummy|papa|father|mother|bhai|behen|bahan|dadi|nani|dada|nana|sasur|saas)\b|" +
+            @"(मेरी|मेरा|मेरे|हमारी|हमारा)\s+(बेटी|बेटा|बच्च|पत्नी|पति|माँ|मां|पापा|पिता|भाई|बहन)|" +
+            @"\b(mera|meri)\s+(naam|name|nam|number|nambar|no)\b|\bnambar\b|\bmera name\b",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Whether a cleaned line belongs in the Question Bank: reads as a question, is about health or a first visit, is not
+        /// a staff line, not one family's own case, and holds no hidden name (⟦P1⟧). Null when it is kept, else why not.
+        /// </summary>
+        public static string? WhyNot(string text)
+        {
+            if (text.Contains('⟦') || text.Contains('⟧')) return "names a person";
+            if (!LooksLikeQuestion(text)) return "not a question";
+            if (StaffLine.IsMatch(text)) return "staff line";
+            if (Personal.IsMatch(text)) return "one family's own case";
+            if (Topic(text) == "Other" && !Words(text).Any(w => HealthWords.Contains(w)) && !HealthWords.Any(w => !Regex.IsMatch(w, "^[a-z]+$") && text.Contains(w, StringComparison.Ordinal)))
+                return "not about health";
+            return null;
+        }
 
         private static readonly string[] QuestionWords =
         {
@@ -57,6 +106,20 @@ namespace SeemanchalOutreach.Api.Services
         {
             "a", "an", "the", "is", "are", "am", "i", "my", "me", "to", "of", "in", "on", "for", "and", "or", "it", "do", "does", "can", "be", "with",
             "hai", "ho", "ka", "ki", "ke", "se", "me", "mein", "ko", "kya", "hain", "hota", "hoti", "sir", "doctor", "dr", "please", "pls", "plz",
+            "what", "who", "which", "kaun", "kon", "h", "hote", "hoga", "hogi", "ek", "koi", "bhi", "aap", "ap", "ji", "about", "meaning", "matlab", "mean",
+            "means", "tell", "batao", "bataye", "bataiye", "kahte", "kehte", "kise", "kisko", "kisse", "should", "would", "will", "you", "your",
+        };
+
+        /// <summary>Spellings and languages of one word read as the same word when two questions are compared.</summary>
+        private static readonly Dictionary<string, string> Same = new(StringComparer.Ordinal)
+        {
+            ["stones"] = "stone", ["pathri"] = "stone", ["pathari"] = "stone", ["patthri"] = "stone", ["patthar"] = "stone", ["पथरी"] = "stone",
+            ["peshab"] = "urine", ["pesab"] = "urine", ["mutra"] = "urine", ["पेशाब"] = "urine",
+            ["kidni"] = "kidney", ["gurda"] = "kidney", ["gurde"] = "kidney", ["kidneys"] = "kidney", ["किडनी"] = "kidney",
+            ["urology"] = "urologist", ["urologists"] = "urologist", ["यूरोलॉजिस्ट"] = "urologist",
+            ["surgery"] = "operation", ["oparation"] = "operation", ["ऑपरेशन"] = "operation",
+            ["ilaj"] = "treatment", ["upchar"] = "treatment", ["इलाज"] = "treatment",
+            ["dard"] = "pain", ["दर्द"] = "pain", ["nephrologists"] = "nephrologist", ["antar"] = "difference", ["fark"] = "difference", ["farak"] = "difference",
         };
 
         private static readonly Regex Spaces = new(@"\s+");
@@ -81,7 +144,7 @@ namespace SeemanchalOutreach.Api.Services
         public static bool LooksLikeQuestion(string text)
         {
             var words = Words(text);
-            if (words.Count < 3 || words.Count > 40) return false;
+            if (words.Count < 3 || words.Count > 25) return false;
             if (QuestionMarks.Any(m => text.Contains(m, StringComparison.Ordinal))) return true;
             return QuestionWords.Contains(words[0]) || words.Contains("kya") || words.Contains("kaise") || words.Contains("kyu") || words.Contains("kyun");
         }
@@ -95,13 +158,16 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>How alike two questions are, 0 to 1, by the words they share (common little words left out).</summary>
         public static double Alike(string a, string b)
         {
-            var x = Words(a).Where(w => !Stop.Contains(w)).ToHashSet();
-            var y = Words(b).Where(w => !Stop.Contains(w)).ToHashSet();
+            var x = Words(a).Where(w => !Stop.Contains(w)).Select(w => Same.GetValueOrDefault(w, w)).ToHashSet();
+            var y = Words(b).Where(w => !Stop.Contains(w)).Select(w => Same.GetValueOrDefault(w, w)).ToHashSet();
             if (x.Count == 0 || y.Count == 0) return 0;
             return (double)x.Intersect(y).Count() / x.Union(y).Count();
         }
 
         public const double SameQuestion = 0.7;
+
+        /// <summary>English and Hinglish are compared with each other (both in Latin letters); other languages each on their own.</summary>
+        public static string Script(string language) => language is "en" or "hinglish" ? "latin" : language;
 
         /// <summary>en, hi, bn or ur by the script; Latin text with common Hindi words is hinglish.</summary>
         public static string Language(string text)
@@ -117,7 +183,12 @@ namespace SeemanchalOutreach.Api.Services
             var top = new[] { (dev, "hi"), (ben, "bn"), (ara, "ur"), (lat, "en") }.OrderByDescending(x => x.Item1).First();
             if (top.Item2 != "en") return top.Item2;
             var w = Words(text);
-            string[] hindi = { "kya", "hai", "kaise", "kyu", "kyun", "mein", "ka", "ki", "ke", "ko", "nahi", "hota", "hoti", "kab", "kitna", "peshab", "pathri", "dard", "ilaj" };
+            string[] hindi =
+            {
+                "kya", "hai", "h", "kaise", "kyu", "kyun", "mein", "m", "ka", "ki", "ke", "ko", "nahi", "nhi", "hota", "hoti", "hote", "kab", "kitna", "kitni", "kitne",
+                "peshab", "pesab", "pathri", "dard", "ilaj", "mera", "meri", "mere", "mujhe", "aap", "ap", "hum", "bhi", "tha", "raha", "rahi", "kar", "karna", "kaun",
+                "kahan", "sakte", "sakta", "baje", "din", "ji", "kyon", "aur", "lekin", "hoga", "chahiye", "jaye", "jata", "jati", "wala", "wali", "bahut", "abhi",
+            };
             return w.Count(hindi.Contains) >= 2 ? "hinglish" : "en";
         }
 
@@ -159,12 +230,17 @@ namespace SeemanchalOutreach.Api.Services
             public bool On { get; set; } = true;
         }
 
-        public static List<Channel> ChannelList(string json)
+        /// <summary>
+        /// An answer's channels in the order shown, unknown ones dropped. With <paramref name="fill"/>, channels added
+        /// since the answer was started are added, ticked and empty, so every answer shows every channel.
+        /// </summary>
+        public static List<Channel> ChannelList(string json, bool fill = false)
         {
             List<Channel> l;
             try { l = JsonSerializer.Deserialize<List<Channel>>(json, Json) ?? new(); } catch (JsonException) { l = new(); }
-            return l.Where(c => IsChannel(c.Platform)).GroupBy(c => c.Platform).Select(g => g.First())
-                .OrderBy(c => Array.FindIndex(Channels, x => x.Key == c.Platform)).ToList();
+            l = l.Where(c => IsChannel(c.Platform)).GroupBy(c => c.Platform).Select(g => g.First()).ToList();
+            if (fill) l.AddRange(Channels.Where(c => l.All(x => x.Platform != c.Key)).Select(c => new Channel { Platform = c.Key, Text = "", On = true }));
+            return l.OrderBy(c => Array.FindIndex(Channels, x => x.Key == c.Platform)).ToList();
         }
 
         public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -278,7 +354,43 @@ namespace SeemanchalOutreach.Api.Services
             found.AddRange(reviews.Select(r => new Found(r.Comment!, "reviews", r.PostedAt, 1)));
 
             var red = await _ai.RedactorAsync(ct);
+            await TidyAsync(ct);
             return await AddAsync(found.Select(f => f with { Text = red.Hide(f.Text) }).ToList(), by, ct);
+        }
+
+        /// <summary>
+        /// Applies today's rules to questions nobody has started answering: sets aside the ones that no longer count (staff
+        /// lines, one family's own case, a hidden name, not about health), works their language and topic out again, and
+        /// merges wordings that read the same into the one asked most. Questions being answered are left as they are.
+        /// </summary>
+        public async Task<(int SetAside, int Merged)> TidyAsync(CancellationToken ct)
+        {
+            var open = await _db.BrandQuestions.Where(q => q.Status == "new" && q.AnswerId == null).ToListAsync(ct);
+            int aside = 0, merged = 0;
+            var now = DateTime.UtcNow;
+            foreach (var q in open)
+            {
+                if (BrandRules.WhyNot(q.Text) != null) { q.Status = "dismissed"; q.UpdatedAt = now; aside++; continue; }
+                q.Language = BrandRules.Language(q.Text);
+                q.Topic = BrandRules.Topic(q.Text);
+            }
+            var keep = open.Where(q => q.Status == "new").OrderByDescending(q => q.Times).ThenBy(q => q.CreatedAt).ToList();
+            var kept = new List<BrandQuestion>();
+            foreach (var q in keep)
+            {
+                var into = kept.FirstOrDefault(k => BrandRules.Script(k.Language) == BrandRules.Script(q.Language) && BrandRules.Alike(k.Text, q.Text) >= BrandRules.SameQuestion);
+                if (into == null) { kept.Add(q); continue; }
+                into.Times += q.Times;
+                foreach (var src in BrandRules.SourceList(q.Sources)) into.Sources = BrandRules.AddSource(into.Sources, src);
+                into.OthersJson = BrandRules.AddOther(into.OthersJson, into.Text, q.Text);
+                foreach (var o in BrandRules.Others(q.OthersJson)) into.OthersJson = BrandRules.AddOther(into.OthersJson, into.Text, o);
+                if (q.LastSeenAt > into.LastSeenAt) into.LastSeenAt = q.LastSeenAt;
+                into.UpdatedAt = now;
+                q.Status = "dismissed"; q.UpdatedAt = now;
+                merged++;
+            }
+            await _db.SaveChangesAsync(ct);
+            return (aside, merged);
         }
 
         /// <summary>Adds questions to the bank, or counts them on the one that reads the same. Caller-independent: saves.</summary>
@@ -291,10 +403,10 @@ namespace SeemanchalOutreach.Api.Services
                 foreach (var piece in Regex.Split(f.Text, @"(?<=[?？।])\s+|\n+"))
                 {
                     var text = BrandRules.Clean(piece);
-                    if (text == null || !BrandRules.LooksLikeQuestion(text)) continue;
+                    if (text == null || BrandRules.WhyNot(text) != null) continue;
                     var norm = BrandRules.Norm(text);
                     var lang = BrandRules.Language(text);
-                    var same = bank.FirstOrDefault(b => b.Norm == norm) ?? bank.Where(b => b.Language == lang)
+                    var same = bank.FirstOrDefault(b => b.Norm == norm) ?? bank.Where(b => BrandRules.Script(b.Language) == BrandRules.Script(lang))
                         .Select(b => (b, s: BrandRules.Alike(b.Text, text))).Where(x => x.s >= BrandRules.SameQuestion).OrderByDescending(x => x.s).Select(x => x.b).FirstOrDefault();
                     if (same != null)
                     {
