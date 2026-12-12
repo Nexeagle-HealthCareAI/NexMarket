@@ -13,11 +13,14 @@ const when = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', 
 /** The status and message of an API error ("API … → 401: {…}"). */
 function failure(e: unknown): { status: number; message: string } {
   const raw = e instanceof Error ? e.message : '';
-  const m = raw.match(/→ (\d{3}): ([\s\S]*)$/);
+  // "API … → 401: {json}" from a POST, or just "API GET … → 401" from a GET.
+  const m = raw.match(/→ (\d{3})(?::\s*([\s\S]*))?$/);
   if (!m) return { status: 0, message: 'Can’t reach NexMarket. Check the internet connection and try again.' };
+  const status = Number(m[1]);
   let message = '';
-  try { message = (JSON.parse(m[2]) as { message?: string }).message ?? ''; } catch { message = ''; }
-  return { status: Number(m[1]), message: message || 'Something went wrong. Please try again.' };
+  try { message = (JSON.parse(m[2] ?? '') as { message?: string }).message ?? ''; } catch { message = ''; }
+  if (!message && status === 400) message = 'This link has expired. In Claude, press Connect again.';
+  return { status, message: message || 'Something went wrong. Please try again.' };
 }
 
 const CAN = [
