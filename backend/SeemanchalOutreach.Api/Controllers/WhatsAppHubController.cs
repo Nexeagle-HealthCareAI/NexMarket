@@ -132,24 +132,61 @@ namespace SeemanchalOutreach.Api.Controllers
                 var digits = new string(s.Where(char.IsDigit).ToArray());
                 all = all.Where(c => c.Name.ToLower().Contains(s) || (digits.Length >= 4 && c.Phone.Contains(digits)) || (c.LastMessage != null && c.LastMessage.ToLower().Contains(s)));
             }
+            // A chat that only got a broadcast (and nothing since) waits in the Broadcasts folder, out of Open, until they write back.
+            var msgs = _db.WaMessages.AsNoTracking();
+            var bcOnly = all.Where(c => (c.LastDirection == "out" && c.LastMessage != null && c.LastMessage.StartsWith("Broadcast: "))
+                || (c.LastInboundAt == null && c.LastMessage == null && msgs.Any(m => m.Phone == c.Phone && m.BroadcastId != null)));
+            var working = all.Where(c => !((c.LastDirection == "out" && c.LastMessage != null && c.LastMessage.StartsWith("Broadcast: "))
+                || (c.LastInboundAt == null && c.LastMessage == null && msgs.Any(m => m.Phone == c.Phone && m.BroadcastId != null))));
+            var bcAll = all.Where(c => msgs.Any(m => m.Phone == c.Phone && m.BroadcastId != null && m.Status != "blocked"));
+            var bcReplied = all.Where(c => c.LastInboundAt != null && msgs.Any(m => m.Phone == c.Phone && m.BroadcastId != null && m.Status != "blocked" && m.CreatedAt < c.LastInboundAt));
+            var bcFailed = all.Where(c => msgs.Any(m => m.Phone == c.Phone && m.BroadcastId != null && m.Status == "failed"));
+            var leadsQ = _db.Leads.AsNoTracking();
+            var withLead = all.Where(c => c.LeadId != null);
+            var dayAgo = DateTime.UtcNow.AddHours(-24);
+            IQueryable<WaConversation> LeadIn(params string[] st) => withLead.Where(c => leadsQ.Any(l => l.Id == c.LeadId && st.Contains(l.Status)));
+            var leadReply = withLead.Where(c => c.Status == "open" && c.LastDirection == "in");
+            var leadFollow = LeadIn("new", "contacted").Where(c => c.LastDirection == "out" && c.LastMessageAt < dayAgo);
+            var leadMine = withLead.Where(c => c.AssignedTo == me || leadsQ.Any(l => l.Id == c.LeadId && l.OwnerId == me));
             var counts = new
             {
-                open = await all.CountAsync(c => c.Status == "open", ct),
+                open = await working.CountAsync(c => c.Status == "open", ct),
                 unread = await all.CountAsync(c => c.Unread > 0, ct),
-                mine = await all.CountAsync(c => c.AssignedTo == me && c.Status == "open", ct),
-                unassigned = await all.CountAsync(c => c.AssignedTo == null && c.Status == "open", ct),
+                mine = await working.CountAsync(c => c.AssignedTo == me && c.Status == "open", ct),
+                unassigned = await working.CountAsync(c => c.AssignedTo == null && c.Status == "open", ct),
                 done = await all.CountAsync(c => c.Status == "done", ct),
+                broadcasts = await bcAll.CountAsync(ct),
+                bc_noreply = await bcOnly.CountAsync(ct),
+                bc_replied = await bcReplied.CountAsync(ct),
+                bc_failed = await bcFailed.CountAsync(ct),
+                lead_reply = await leadReply.CountAsync(ct),
+                lead_new = await LeadIn("new").CountAsync(ct),
+                lead_contacted = await LeadIn("contacted").CountAsync(ct),
+                lead_appointment = await LeadIn("appointment").CountAsync(ct),
+                lead_followup = await leadFollow.CountAsync(ct),
+                lead_mine = await leadMine.CountAsync(ct),
+                leads = await withLead.CountAsync(ct),
             };
             var list = filter switch
             {
                 "unread" => all.Where(c => c.Unread > 0),
-                "mine" => all.Where(c => c.AssignedTo == me && c.Status == "open"),
-                "unassigned" => all.Where(c => c.AssignedTo == null && c.Status == "open"),
-                "leads" => all.Where(c => c.LeadId != null),
+                "mine" => working.Where(c => c.AssignedTo == me && c.Status == "open"),
+                "unassigned" => working.Where(c => c.AssignedTo == null && c.Status == "open"),
+                "leads" => withLead,
                 "partners" => all.Where(c => c.PartnerClientId != null),
                 "done" => all.Where(c => c.Status == "done"),
+                "broadcasts" => bcAll,
+                "bc_noreply" => bcOnly,
+                "bc_replied" => bcReplied,
+                "bc_failed" => bcFailed,
+                "lead_reply" => leadReply,
+                "lead_new" => LeadIn("new"),
+                "lead_contacted" => LeadIn("contacted"),
+                "lead_appointment" => LeadIn("appointment"),
+                "lead_followup" => leadFollow,
+                "lead_mine" => leadMine,
                 "all" => all,
-                _ => all.Where(c => c.Status == "open"),
+                _ => working.Where(c => c.Status == "open"),
             };
             var total = await list.CountAsync(ct);
             var rows = await list.OrderByDescending(c => c.Unread > 0).ThenByDescending(c => c.LastMessageAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
@@ -157,7 +194,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var pids = rows.Where(r => r.PartnerClientId != null).Select(r => r.PartnerClientId!).Distinct().ToList();
             var partners = pids.Count == 0 ? new Dictionary<string, string>() : await _db.Contacts.AsNoTracking().Where(c => pids.Contains(c.ClientId)).ToDictionaryAsync(c => c.ClientId, c => c.Name, ct);
             var lids = rows.Where(r => r.LeadId != null).Select(r => r.LeadId!.Value).ToList();
-            var leads = lids.Count == 0 ? new Dictionary<Guid, string>() : await _db.Leads.AsNoTracking().Where(l => lids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Status, ct);
+            var leadRows = lids.Count == 0 ? new Dictionary<Guid, (string Status, string Source)>() : (await _db.Leads.AsNoTracking().Where(l => lids.Contains(l.Id)).Select(l => new { l.Id, l.Status, l.Source }).ToListAsync(ct)).ToDictionary(l => l.Id, l => (l.Status, l.Source));
             return Ok(new
             {
                 items = rows.Select(c => new
@@ -165,7 +202,8 @@ namespace SeemanchalOutreach.Api.Controllers
                     phone = c.Phone, name = c.Name, status = c.Status, unread = c.Unread, optOut = c.OptOut,
                     lastMessage = c.LastMessage, lastDirection = c.LastDirection, lastMessageAt = c.LastMessageAt, windowOpen = WindowOpen(c),
                     assignedTo = c.AssignedTo, assignedName = c.AssignedTo != null ? names.GetValueOrDefault(c.AssignedTo) : null,
-                    leadId = c.LeadId, leadStatus = c.LeadId != null ? leads.GetValueOrDefault(c.LeadId.Value) : null,
+                    leadId = c.LeadId, leadStatus = c.LeadId != null && leadRows.TryGetValue(c.LeadId.Value, out var lr) ? lr.Status : null,
+                    leadSource = c.LeadId != null && leadRows.TryGetValue(c.LeadId.Value, out var lr2) ? LeadInbox.SourceLabel(lr2.Source) : null,
                     partnerClientId = c.PartnerClientId, partnerName = c.PartnerClientId != null ? partners.GetValueOrDefault(c.PartnerClientId) : null,
                 }),
                 total, page, pageSize, counts,
@@ -215,11 +253,22 @@ namespace SeemanchalOutreach.Api.Controllers
         /// stored on our side; Meta keeps media for 30 days, after which it can only be seen on the phone.
         /// </summary>
         [HttpGet("messages/{id:guid}/media")]
-        public async Task<IActionResult> Media(Guid id, [FromServices] IHttpClientFactory http, [FromServices] IConfiguration config, CancellationToken ct)
+        public async Task<IActionResult> Media(Guid id, [FromServices] IHttpClientFactory http, [FromServices] IConfiguration config, [FromServices] IFileStore files, CancellationToken ct)
         {
             var m = await _db.WaMessages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
             if (m == null) return NotFound();
             if (LeadInbox.MediaOf(m) is not { } media) return NotFound(new { message = "This message has no photo or file we can open. Messages from before 27 Nov can only be seen on the phone." });
+            if (m.Direction == "out")
+            {
+                // A file the desk sent: NexMarket kept its own copy.
+                var kept = await files.OpenAsync(media.Id, ct);
+                if (kept == null) return StatusCode(410, new { message = "This file is no longer kept here." });
+                var kt = (media.Mime ?? kept.Value.ContentType).Split(';')[0].Trim().ToLowerInvariant();
+                Response.Headers["Cache-Control"] = "private, max-age=3600";
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                if (kt is "image/jpeg" or "image/png" or "image/webp" or "application/pdf") return File(kept.Value.Content, kt);
+                return File(kept.Value.Content, "application/octet-stream", SafeFileName(media.File) ?? "file");
+            }
             var cfg = LeadInbox.Wa(_settings, config);
             if (!cfg.IsConfigured) return StatusCode(503, new { message = "WhatsApp isn't connected." });
             var client = http.CreateClient("meta");
@@ -313,6 +362,136 @@ namespace SeemanchalOutreach.Api.Controllers
             await AfterReplyAsync(c, msg, ct);
             await _db.SaveChangesAsync(ct);
             if (msg.Status != "sent") return BadRequest(new { message = msg.Error ?? "WhatsApp didn't accept the message." });
+            return Ok(new { id = msg.Id });
+        }
+
+        // ─── Documents: saved files the desk sends in two taps, and files sent in a chat ───
+
+        public class WaDoc
+        {
+            public string Id { get; set; } = "";
+            public string Name { get; set; } = "";
+            public string FileKey { get; set; } = "";
+            public string Mime { get; set; } = "";
+            public string FileName { get; set; } = "";
+            public long Size { get; set; }
+            public string? By { get; set; }
+            public DateTime At { get; set; }
+        }
+
+        private const string DocsKey = "whatsapp.documents";
+        private const long MaxDocBytes = 16L << 20;
+
+        private List<WaDoc> Docs()
+        {
+            var raw = _settings.Get(DocsKey);
+            if (string.IsNullOrWhiteSpace(raw)) return new();
+            try { return JsonSerializer.Deserialize<List<WaDoc>>(raw) ?? new(); } catch (JsonException) { return new(); }
+        }
+
+        private static string? DocMime(byte[] b)
+        {
+            var m = MetaUpload.Sniff(b);
+            if (m is "image/jpeg" or "image/png" or "application/pdf") return m;
+            if (b.Length > 12 && b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) return "image/webp";
+            return null;
+        }
+
+        private static async Task<(byte[]? Bytes, string? Mime, string? Error)> ReadDocAsync(IFormFile? file, CancellationToken ct)
+        {
+            if (file == null || file.Length == 0) return (null, null, "Choose a file.");
+            if (file.Length > MaxDocBytes) return (null, null, "WhatsApp takes files up to 16 MB.");
+            await using var ms = new System.IO.MemoryStream();
+            await file.CopyToAsync(ms, ct);
+            var bytes = ms.ToArray();
+            var mime = DocMime(bytes);
+            if (mime == null) return (null, null, "Send a PDF or a photo (JPG, PNG or WebP).");
+            if (mime.StartsWith("image/") && bytes.Length > 5L << 20) return (null, null, "Photos can be up to 5 MB on WhatsApp.");
+            return (bytes, mime, null);
+        }
+
+        /// <summary>The saved documents anyone on the desk can send: OPD timings, maps, camp posters, leaflets.</summary>
+        [HttpGet("documents")]
+        public IActionResult ListDocuments()
+            => Ok(Docs().OrderByDescending(d => d.At).Select(d => new { id = d.Id, name = d.Name, mime = d.Mime, fileName = d.FileName, size = d.Size, at = d.At }));
+
+        [HttpPost("documents")]
+        [RequestSizeLimit(17 * 1024 * 1024)]
+        public async Task<IActionResult> AddDocument([FromForm] IFormFile? file, [FromForm] string? name, [FromServices] IFileStore files, CancellationToken ct)
+        {
+            var (bytes, mime, err) = await ReadDocAsync(file, ct);
+            if (bytes == null) return BadRequest(new { message = err });
+            var fileName = MetaUpload.SafeName(file!.FileName, mime == "application/pdf" ? "document.pdf" : "photo");
+            var label = (name ?? "").Trim();
+            if (label.Length == 0) label = System.IO.Path.GetFileNameWithoutExtension(fileName);
+            if (label.Length > 80) label = label[..80];
+            await using var stream = new System.IO.MemoryStream(bytes);
+            var key = await files.SaveAsync("wa-documents", $"{Guid.NewGuid():N}-{fileName}", stream, mime!, ct);
+            var list = Docs();
+            if (list.Count >= 200) return BadRequest(new { message = "Up to 200 saved documents. Remove one first." });
+            var doc = new WaDoc { Id = Guid.NewGuid().ToString("N")[..12], Name = label, FileKey = key, Mime = mime!, FileName = fileName, Size = bytes.Length, By = User.AgentIdOf(), At = DateTime.UtcNow };
+            list.Add(doc);
+            await _settings.SetAsync(new Dictionary<string, string?> { [DocsKey] = JsonSerializer.Serialize(list) }, WhatsAppConfig.SecretKeys.ToList(), User.AgentIdOf(), ct);
+            return Ok(new { id = doc.Id, name = doc.Name });
+        }
+
+        /// <summary>Takes a document off the list (the stored file stays: nothing is deleted).</summary>
+        [HttpPost("documents/{id}/remove")]
+        public async Task<IActionResult> RemoveDocument(string id, CancellationToken ct)
+        {
+            var list = Docs();
+            if (list.RemoveAll(d => d.Id == id) == 0) return NotFound();
+            await _settings.SetAsync(new Dictionary<string, string?> { [DocsKey] = JsonSerializer.Serialize(list) }, WhatsAppConfig.SecretKeys.ToList(), User.AgentIdOf(), ct);
+            return Ok(new { ok = true });
+        }
+
+        [HttpGet("documents/{id}/file")]
+        public async Task<IActionResult> DocumentFile(string id, [FromServices] IFileStore files, CancellationToken ct)
+        {
+            var d = Docs().FirstOrDefault(x => x.Id == id);
+            if (d == null) return NotFound();
+            var f = await files.OpenAsync(d.FileKey, ct);
+            if (f == null) return StatusCode(410, new { message = "This file is no longer kept here." });
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(f.Value.Content, d.Mime);
+        }
+
+        /// <summary>
+        /// Sends a document or photo in an open chat: a file picked now, or one of the saved documents (docId). WhatsApp only
+        /// allows this within 24 hours of their last message.
+        /// </summary>
+        [HttpPost("conversations/{phone}/document")]
+        [RequestSizeLimit(17 * 1024 * 1024)]
+        public async Task<IActionResult> SendDocument(string phone, [FromForm] IFormFile? file, [FromForm] string? docId, [FromForm] string? caption,
+            [FromServices] IFileStore files, [FromServices] IHttpClientFactory http, CancellationToken ct)
+        {
+            var c = await FindAsync(phone, ct);
+            if (c == null) return NotFound();
+            if (!WindowOpen(c)) return BadRequest(new { message = "It's been more than 24 hours since they last wrote, so WhatsApp only allows an approved template. Send one first; when they reply you can send files.", windowClosed = true });
+            if ((caption ?? "").Length > 1000) return BadRequest(new { message = "The caption is too long." });
+            byte[] bytes; string mime; string fileName; string key;
+            if (!string.IsNullOrWhiteSpace(docId))
+            {
+                var d = Docs().FirstOrDefault(x => x.Id == docId);
+                if (d == null) return NotFound(new { message = "That document isn't in the list any more." });
+                var f = await files.OpenAsync(d.FileKey, ct);
+                if (f == null) return StatusCode(410, new { message = "That document's file is no longer kept here." });
+                await using (var s = f.Value.Content) { await using var ms = new System.IO.MemoryStream(); await s.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
+                mime = d.Mime; fileName = d.FileName; key = d.FileKey;
+            }
+            else
+            {
+                var (b, m, err) = await ReadDocAsync(file, ct);
+                if (b == null) return BadRequest(new { message = err });
+                bytes = b; mime = m!;
+                fileName = MetaUpload.SafeName(file!.FileName, mime == "application/pdf" ? "document.pdf" : "photo");
+                await using var stream = new System.IO.MemoryStream(bytes);
+                key = await files.SaveAsync("wa-sent", $"{Guid.NewGuid():N}-{fileName}", stream, mime, ct);
+            }
+            var msg = await _outbox.SendMediaAsync(http, c.Phone, bytes, mime, fileName, caption, key, "inbox", User.AgentIdOf(), c.LeadId, ct);
+            await AfterReplyAsync(c, msg, ct);
+            await _db.SaveChangesAsync(ct);
+            if (msg.Status != "sent") return BadRequest(new { message = msg.Error ?? "WhatsApp didn't accept the file." });
             return Ok(new { id = msg.Id });
         }
 

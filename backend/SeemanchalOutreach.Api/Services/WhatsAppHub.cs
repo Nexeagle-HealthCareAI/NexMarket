@@ -205,6 +205,48 @@ namespace SeemanchalOutreach.Api.Services
             return msg;
         }
 
+        /// <summary>
+        /// A document or photo sent in an open chat (within 24 hours of their last message). The file goes to WhatsApp as
+        /// media, and a copy kept in NexMarket's private storage (<paramref name="fileKey"/>) lets the inbox open it later.
+        /// </summary>
+        public async Task<WaMessage> SendMediaAsync(System.Net.Http.IHttpClientFactory http, string phone, byte[] bytes, string mime, string fileName,
+            string? caption, string fileKey, string source, string? by, Guid? leadId, CancellationToken ct)
+        {
+            var kind = mime.StartsWith("image/") ? "image" : "document";
+            var text = !string.IsNullOrWhiteSpace(caption) ? caption.Trim() : (kind == "image" ? "📷 Photo" : "📄 " + fileName);
+            var msg = new WaMessage
+            {
+                Phone = phone, LeadId = leadId, Direction = "out", Type = kind, Text = text, SentBy = by, Source = source, CreatedAt = DateTime.UtcNow,
+                ParamsJson = JsonSerializer.Serialize(new Dictionary<string, string?> { ["fileKey"] = fileKey, ["mime"] = mime, ["file"] = fileName }),
+            };
+            var blocked = await BlockedAsync(phone, false, ct);
+            if (blocked != null) { msg.Status = "blocked"; msg.Error = blocked; await RecordAsync(msg, ct); return msg; }
+            var cfg = Config;
+            var to = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.NormalizeIndianPhone(phone);
+            if (to == null) { msg.Status = "failed"; msg.Error = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.BadNumber; await RecordAsync(msg, ct); return msg; }
+            var (mediaId, err) = await MetaUpload.MediaAsync(http, cfg, bytes, mime, fileName, ct);
+            if (mediaId == null) { msg.Status = "failed"; msg.Error = err; await RecordAsync(msg, ct); return msg; }
+            var media = new Dictionary<string, object?> { ["id"] = mediaId };
+            if (kind == "document") media["filename"] = fileName;
+            if (!string.IsNullOrWhiteSpace(caption)) media["caption"] = caption.Trim();
+            var payload = new Dictionary<string, object?> { ["messaging_product"] = "whatsapp", ["to"] = to, ["type"] = kind, [kind] = media };
+            var r = await _wa.GraphPostAsync($"{cfg.PhoneNumberId}/messages", payload, ct);
+            msg.Status = r.Ok ? "sent" : "failed";
+            msg.Error = r.Error;
+            if (r.Ok && r.Json != null)
+            {
+                try
+                {
+                    using var d = JsonDocument.Parse(r.Json);
+                    if (d.RootElement.TryGetProperty("messages", out var ms) && ms.ValueKind == JsonValueKind.Array && ms.GetArrayLength() > 0 && ms[0].TryGetProperty("id", out var id))
+                        msg.WaMessageId = id.GetString();
+                }
+                catch (JsonException) { }
+            }
+            await RecordAsync(msg, ct);
+            return msg;
+        }
+
         /// <summary>An approved template by name. <paramref name="preview"/> is what the log and inbox show.</summary>
         public Task<WaMessage> SendTemplateAsync(string phone, string template, string language, IReadOnlyList<string> values, string preview,
             string source, string? by, Guid? leadId, Guid? broadcastId, CancellationToken ct)

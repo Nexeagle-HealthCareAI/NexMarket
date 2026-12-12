@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, FileText, Inbox, Lock, MessageCircle, Phone, PhoneCall, Plus, QrCode, Search, Send,
-  StickyNote, UserPlus, X,
+  StickyNote, TrendingUp, UserPlus, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { brandDoctor, canEdit, orgName, useAccess, place } from '@/lib/crm/access';
@@ -158,6 +158,7 @@ function LeadsPage() {
     <main className={`crm-page ld-page${selected ? ' has-sel' : ''}`}>
       <PageHead title="Leads inbox" sub="Everyone who might become a patient: WhatsApp messages, partner QR codes, camps, ads and calls to the desk. Reply fast, give each lead an owner, and follow it until they arrive.">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden /> Conversion & learnings</Link>
           <button type="button" className="crm-btn is-secondary" onClick={() => setCampQr(true)}><QrCode size={16} aria-hidden /> Camp / poster QR</button>
           {editable && <button type="button" className="crm-btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add lead</button>}
         </div>

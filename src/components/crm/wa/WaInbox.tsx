@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, Ban, Check, Download, Play, CheckCheck, CheckCircle2, Clock, FileText, Inbox, Lock, MessageSquarePlus, Phone, PhoneCall, RotateCcw, Search, Send, Sparkles, UserPlus, Users, X,
+  ArrowLeft, Ban, Check, Download, Play, CheckCheck, CheckCircle2, Clock, FileText, Inbox, Lock, Megaphone, MessageSquarePlus, Paperclip, Phone, PhoneCall, RotateCcw, Search, Send, Share2, Sparkles, UserPlus, Users, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { useLiveEvents, useNow } from '@/lib/crm/live';
@@ -11,13 +11,17 @@ import { Pager } from '@/components/crm/Pager';
 import { Empty, ErrorBox, friendlyError, initials, Pill, Skeleton } from '@/components/crm/ui';
 import { dayLabel, istDay, istTime, showPhone, sourceLabel, TemplateSender, when, type WaStatus } from './shared';
 import { place } from '@/lib/crm/access';
+import { DocPicker } from './DocPicker';
+import { MediaViewer, type ViewItem } from './MediaViewer';
+import { LeadJourney } from '@/components/crm/leads/LeadJourney';
+import './wa-leads.css';
 
 interface Conv {
   phone: string; name: string; status: string; unread: number; optOut: boolean; lastMessage?: string | null; lastDirection?: string | null;
   lastMessageAt: string; windowOpen: boolean; assignedTo?: string | null; assignedName?: string | null;
-  leadId?: string | null; leadStatus?: string | null; partnerClientId?: string | null; partnerName?: string | null;
+  leadId?: string | null; leadStatus?: string | null; leadSource?: string | null; partnerClientId?: string | null; partnerName?: string | null;
 }
-interface ListRes { items: Conv[]; total: number; counts: { open: number; unread: number; mine: number; unassigned: number; done: number } }
+interface ListRes { items: Conv[]; total: number; counts: Record<string, number> }
 interface Msg { id: string; at: string; direction: string; type: string; text: string; status: string; error?: string | null; source: string; template?: string | null; byName?: string | null; broadcast?: string | null; media?: { mime?: string | null; file?: string | null } | null }
 interface Detail {
   conversation: { phone: string; name: string; status: string; unread: number; optOut: boolean; assignedTo?: string | null; assignedName?: string | null; lastInboundAt?: string | null; createdAt: string };
@@ -30,15 +34,25 @@ interface Person { agentId: string; name: string; open: number }
 
 const FILTERS = [
   { key: 'open', label: 'Open' }, { key: 'unread', label: 'Unread' }, { key: 'mine', label: 'Mine' }, { key: 'unassigned', label: 'Nobody’s' },
-  { key: 'leads', label: 'Leads' }, { key: 'partners', label: 'Partners' }, { key: 'done', label: 'Done' }, { key: 'all', label: 'All' },
+  { key: 'partners', label: 'Partners' }, { key: 'broadcasts', label: 'Broadcasts' }, { key: 'done', label: 'Done' }, { key: 'all', label: 'All' },
+] as const;
+/** The Broadcasts folder: people who only got a broadcast stay here, out of Open, until they write back. */
+const BC_FILTERS = [
+  { key: 'broadcasts', label: 'Everyone' }, { key: 'bc_replied', label: 'Replied' }, { key: 'bc_noreply', label: 'No reply' }, { key: 'bc_failed', label: 'Failed' },
+] as const;
+/** The Leads tab: only chats with leads, sorted for working them. */
+const LEAD_FILTERS = [
+  { key: 'lead_reply', label: 'Needs reply' }, { key: 'lead_new', label: 'New' }, { key: 'lead_contacted', label: 'Contacted' }, { key: 'lead_appointment', label: 'Appointment' },
+  { key: 'lead_followup', label: 'Follow-up due' }, { key: 'lead_mine', label: 'Mine' }, { key: 'leads', label: 'All leads' },
 ] as const;
 const LEAD_LABEL: Record<string, string> = { new: 'New lead', contacted: 'Contacted', appointment: 'Appointment', arrived: 'Arrived', admitted: 'Admitted', lost: 'Not interested' };
 const mins = (n: number) => (n < 60 ? `${Math.max(1, Math.round(n))} min` : `${Math.floor(n / 60)} h ${Math.round(n % 60)} min`);
 
-export function WaInbox({ status, selected, onSelect, onChanged, toast }: {
-  status: WaStatus | null; selected: string | null; onSelect: (phone: string | null) => void; onChanged: () => void; toast: (m: string) => void;
+export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = 'inbox' }: {
+  status: WaStatus | null; selected: string | null; onSelect: (phone: string | null) => void; onChanged: () => void; toast: (m: string) => void; mode?: 'inbox' | 'leads';
 }) {
-  const [filter, setFilter] = useState<string>('open');
+  const leadsMode = mode === 'leads';
+  const [filter, setFilter] = useState<string>(leadsMode ? 'lead_reply' : 'open');
   const [q, setQ] = useState('');
   const [qd, setQd] = useState('');
   const [page, setPage] = useState(1);
@@ -75,17 +89,30 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast }: {
             <button type="button" className="crm-btn is-sm" onClick={() => setStarting(true)} title="Message someone new"><MessageSquarePlus size={15} aria-hidden /> New</button>
           </div>
           <div className="crm-chips wa-filters" role="tablist">
-            {FILTERS.map((f) => {
-              const n = list ? (list.counts as Record<string, number>)[f.key] : undefined;
+            {(leadsMode ? LEAD_FILTERS : FILTERS).map((f) => {
+              const n = list ? list.counts[f.key] : undefined;
+              const on = filter === f.key || (f.key === 'broadcasts' && filter.startsWith('bc_'));
               return (
-                <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); }}>
-                  {f.label}{n ? <span className="ld-chip-n">{n}</span> : null}
+                <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={on} onClick={() => { setFilter(f.key); setPage(1); }}>
+                  {f.key === 'broadcasts' && <Megaphone size={13} aria-hidden />}{f.label}{n ? <span className="ld-chip-n">{n}</span> : null}
                 </button>
               );
             })}
           </div>
+          {!leadsMode && (filter === 'broadcasts' || filter.startsWith('bc_')) && (
+            <>
+              <p className="wa-bc-note">People who only got a broadcast wait here, out of Open. When someone replies, the chat moves to Open too.</p>
+              <div className="crm-chips wa-filters wa-bc-sub" role="tablist" aria-label="Broadcast replies">
+                {BC_FILTERS.map((f) => (
+                  <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); }}>
+                    {f.label}{list?.counts[f.key] ? <span className="ld-chip-n">{list.counts[f.key]}</span> : null}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {!list ? <div style={{ padding: 12 }}><Skeleton h={320} /></div> : list.items.length === 0 ? (
-            <div style={{ padding: 16 }}><Empty title={qd ? 'No conversation matches' : 'Nothing here'}><span className="crm-sub">Messages to the {place()}&apos;s WhatsApp number appear here as they arrive.</span></Empty></div>
+            <div style={{ padding: 16 }}><Empty title={qd ? 'No conversation matches' : 'Nothing here'}><span className="crm-sub">{leadsMode ? 'Chats with leads appear here: people who wrote in, form fills, ad and camp enquiries.' : <>Messages to the {place()}&apos;s WhatsApp number appear here as they arrive.</>}</span></Empty></div>
           ) : (
             <ul className="ld-rows">
               {list.items.map((c) => (
@@ -100,6 +127,7 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast }: {
                       </span>
                       <span className="ld-row-tags">
                         {c.leadStatus && <Pill tone="accent">{LEAD_LABEL[c.leadStatus] ?? c.leadStatus}</Pill>}
+                        {leadsMode && c.leadSource && <Pill tone="neutral">{c.leadSource}</Pill>}
                         {c.partnerName && <Pill tone="info">Partner</Pill>}
                         {c.optOut && <Pill tone="bad">Opted out</Pill>}
                         {c.status === 'done' && <Pill tone="neutral">Done</Pill>}
@@ -114,8 +142,8 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast }: {
           )}
           {list && <Pager page={page} pages={Math.max(1, Math.ceil(list.total / 30))} total={list.total} size={30} onPage={setPage} noun="conversations" compact />}
         </aside>
-        <section className="ld-pane" aria-label="Conversation">
-          {selected ? <Conversation key={selected} phone={selected} ping={ping} status={status} onBack={() => onSelect(null)} onChanged={changed} toast={toast} /> : (
+        <section className={`ld-pane${leadsMode ? ' wa-lead-pane' : ''}`} aria-label="Conversation">
+          {selected ? <Conversation key={selected} phone={selected} ping={ping} status={status} onBack={() => onSelect(null)} onChanged={changed} toast={toast} withJourney={leadsMode} /> : (
             <div className="ch-empty">
               <Inbox size={22} aria-hidden />
               <strong>Pick a conversation</strong>
@@ -135,9 +163,12 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast }: {
   );
 }
 
-function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
-  phone: string; ping: number; status: WaStatus | null; onBack: () => void; onChanged: () => void; toast: (m: string) => void;
+function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourney }: {
+  phone: string; ping: number; status: WaStatus | null; onBack: () => void; onChanged: () => void; toast: (m: string) => void; withJourney?: boolean;
 }) {
+  const [attaching, setAttaching] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [journeyOpen, setJourneyOpen] = useState(false);
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -197,6 +228,12 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
   const closesIn = d.windowClosesAt ? Math.max(0, (new Date(d.windowClosesAt).getTime() - clock) / 60000) : 0;
   const blocked = !status?.connected ? 'WhatsApp isn’t connected yet.' : status.paused ? 'Sending is paused for everyone (WhatsApp → Automation).' : c.optOut ? 'They asked not to get WhatsApp messages.' : null;
 
+  const media: ViewItem[] = d.messages.filter((m) => m.media).map((m) => ({
+    id: m.id, mime: m.media?.mime, name: m.media?.file, caption: m.text && !PLACEHOLDERS.test(m.text) ? m.text : null,
+    at: istTime.format(new Date(m.at)), from: m.direction === 'out' ? (m.byName ?? 'Sent by the desk') : c.name,
+  }));
+  const openMedia = (id: string) => { const i = media.findIndex((x) => x.id === id); if (i >= 0) setViewing(i); };
+
   const rows: ({ day: string } | Msg)[] = [];
   let last = '';
   for (const m of d.messages) {
@@ -206,6 +243,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
   }
 
   return (
+    <div className={withJourney && d.lead ? `wa-with-journey${journeyOpen ? ' is-journey' : ''}` : undefined} style={withJourney && d.lead ? undefined : { display: 'contents' }}>
     <div className="ch-conv">
       <header className="ch-head ld-head">
         <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label="Back to conversations"><ArrowLeft size={18} /></button>
@@ -215,6 +253,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
           <span className="crm-cell-sub" style={{ display: 'block' }}>{showPhone(c.phone)} · since {when(c.createdAt)}</span>
         </span>
         <a className="ld-head-btn" href={`tel:+${c.phone}`} title="Call"><PhoneCall size={16} aria-hidden /> <span>Call</span></a>
+        {withJourney && d.lead && <button type="button" className="ld-head-btn wa-journey-toggle" onClick={() => setJourneyOpen((v) => !v)} aria-pressed={journeyOpen}><Share2 size={16} aria-hidden /> <span>Journey</span></button>}
         {c.status === 'open'
           ? <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'done' }, 'Marked done.')} title="Nothing more to do"><CheckCircle2 size={16} aria-hidden /> <span>Done</span></button>
           : <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'open' }, 'Opened again.')}><RotateCcw size={16} aria-hidden /> <span>Reopen</span></button>}
@@ -250,7 +289,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
 
       <div className="ch-body ld-body" role="log" aria-live="polite" ref={bodyRef}>
         <div className="ch-secure"><Lock size={12} aria-hidden /> Messages with the {place()}&apos;s WhatsApp number. Everyone on the desk can see this conversation.</div>
-        {rows.map((r, i) => 'day' in r ? <div key={`d${i}`} className="ch-day"><span>{dayLabel(r.day)}</span></div> : <Bubble key={r.id} m={r} />)}
+        {rows.map((r, i) => 'day' in r ? <div key={`d${i}`} className="ch-day"><span>{dayLabel(r.day)}</span></div> : <Bubble key={r.id} m={r} onOpen={openMedia} />)}
       </div>
 
       <footer className="ch-compose ld-compose">
@@ -267,6 +306,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
                 </div>
               )}
               <div className="ch-compose-row">
+                <button type="button" className="ch-icon wa-attach" aria-label="Send a document or photo" title="Send a document or photo" disabled={busy} onClick={() => setAttaching(true)}><Paperclip size={18} /></button>
                 <label className="crm-sr" htmlFor="wa-input">Reply</label>
                 <textarea id="wa-input" rows={text.length > 90 || text.includes('\n') ? 4 : 1} value={text} maxLength={4000} placeholder="Reply on WhatsApp…" onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) void send(); } }} />
@@ -280,6 +320,8 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
             </div>
           )}
       </footer>
+      {attaching && <DocPicker phone={c.phone} name={c.name} onClose={() => setAttaching(false)} onSent={() => { setAttaching(false); toast('Sent.'); void load(); onChanged(); }} />}
+      {viewing != null && <MediaViewer items={media} start={viewing} onClose={() => setViewing(null)} />}
       {tplOpen && (
         <TemplateSender title={`Template to ${c.name}`} defaultName={c.name.startsWith('+') ? undefined : c.name.split(' ')[0]} onClose={() => setTplOpen(false)}
           onSend={async (b) => {
@@ -288,17 +330,19 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast }: {
           }} />
       )}
     </div>
+    {withJourney && d.lead && <LeadJourney key={d.lead.id} leadId={d.lead.id} onChanged={onChanged} toast={toast} />}
+    </div>
   );
 }
 
-function Bubble({ m }: { m: Msg }) {
+function Bubble({ m, onOpen }: { m: Msg; onOpen: (id: string) => void }) {
   const out = m.direction === 'out';
   const failed = m.status === 'failed' || m.status === 'blocked';
   return (
     <div className={`ch-msg${out ? ' is-mine' : ''}${failed ? ' is-failed' : ''}${m.source === 'broadcast' ? ' is-broadcast' : ''}`}>
       <div className="ch-bubble">
         {out && <span className="ch-sender">{m.source === 'broadcast' ? `Broadcast${m.broadcast ? `: ${m.broadcast}` : ''}` : m.byName ?? sourceLabel(m.source)}{m.template ? ` · ${m.template}` : ''}</span>}
-        {!out && m.media && <WaMedia m={m} />}
+        {m.media && <WaMedia m={m} onOpen={() => onOpen(m.id)} />}
         {!out && !m.media && m.type !== 'text' && m.type !== 'button' && <span className="ld-media"><FileText size={13} aria-hidden /> They sent {m.type === 'image' ? 'a photo' : m.type === 'audio' ? 'a voice message' : m.type === 'document' ? 'a document' : m.type === 'location' ? 'a location' : 'something'}.{m.type === 'image' || m.type === 'audio' || m.type === 'document' ? ' It came before photos could be opened here: see it on the phone.' : ''}</span>}
         {!(m.media && PLACEHOLDERS.test(m.text)) && <span className="ch-text">{m.text}</span>}
         <span className="ch-meta">
@@ -319,7 +363,7 @@ export const PLACEHOLDERS = /^(📷 Photo|🎥 Video|🎤 Voice message|Sticker|
  * A photo, video, voice note or document someone sent. Photos load straight away; the rest load when tapped, so the
  * inbox doesn't pull every file from WhatsApp. The file comes through NexMarket from Meta and isn't stored.
  */
-export function WaMedia({ m }: { m: Pick<Msg, 'id' | 'type' | 'text' | 'media'> }) {
+export function WaMedia({ m, onOpen }: { m: Pick<Msg, 'id' | 'type' | 'text' | 'media'>; onOpen?: () => void }) {
   const mime = (m.media?.mime ?? '').split(';')[0].trim();
   const kind = m.type === 'image' || mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : m.type === 'audio' || mime.startsWith('audio/') ? 'audio' : 'file';
   const [url, setUrl] = useState<string | null>(null);
@@ -356,16 +400,25 @@ export function WaMedia({ m }: { m: Pick<Msg, 'id' | 'type' | 'text' | 'media'> 
 
   if (state === 'error') return <span className="ld-media wa-media-err"><FileText size={13} aria-hidden /> {err}</span>;
   if (kind === 'image') {
+    const alt = m.text && !PLACEHOLDERS.test(m.text) ? m.text : 'Photo';
+    if (url && onOpen) {
+      return (
+        <button type="button" className="wa-media-img" onClick={onOpen} title="Open">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private blob, not a page image */}
+          <img src={url} alt={alt} />
+        </button>
+      );
+    }
     return url
       ? <a className="wa-media-img" href={url} target="_blank" rel="noopener noreferrer" title="Open full size">
         {/* eslint-disable-next-line @next/next/no-img-element -- a private blob, not a page image */}
-        <img src={url} alt={m.text && !PLACEHOLDERS.test(m.text) ? m.text : 'Photo they sent'} /></a>
+        <img src={url} alt={alt} /></a>
       : <span className="wa-media-img is-loading" aria-label="Loading the photo" />;
   }
   if (url && kind === 'video') return <video className="wa-media-video" src={url} controls preload="metadata" />;
   if (url && kind === 'audio') return <audio className="wa-media-audio" src={url} controls />;
   return (
-    <button type="button" className="crm-btn is-secondary is-sm wa-media-btn" disabled={state === 'loading'} onClick={() => void (kind === 'file' ? openFile() : load())}>
+    <button type="button" className="crm-btn is-secondary is-sm wa-media-btn" disabled={state === 'loading'} onClick={() => (onOpen && kind === 'file' ? onOpen() : void (kind === 'file' ? openFile() : load()))}>
       {kind === 'video' ? <Play size={14} aria-hidden /> : kind === 'audio' ? <Play size={14} aria-hidden /> : <Download size={14} aria-hidden />}
       {state === 'loading' ? 'Opening…' : kind === 'video' ? 'Play video' : kind === 'audio' ? 'Play voice message' : `Open ${m.media?.file || 'document'}`}
     </button>

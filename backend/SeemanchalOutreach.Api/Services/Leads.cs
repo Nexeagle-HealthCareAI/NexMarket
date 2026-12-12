@@ -166,11 +166,11 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>The media id kept on an incoming message, or null.</summary>
         public static (string Id, string? Mime, string? File)? MediaOf(WaMessage m)
         {
-            if (m.Direction != "in" || string.IsNullOrEmpty(m.ParamsJson) || !m.ParamsJson.Contains("mediaId")) return null;
+            if (string.IsNullOrEmpty(m.ParamsJson) || !(m.Direction == "in" ? m.ParamsJson.Contains("mediaId") : m.ParamsJson.Contains("fileKey"))) return null;
             try
             {
                 var d = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(m.ParamsJson);
-                var id = d?.GetValueOrDefault("mediaId");
+                var id = d?.GetValueOrDefault(m.Direction == "in" ? "mediaId" : "fileKey");
                 return string.IsNullOrWhiteSpace(id) ? null : (id!, d!.GetValueOrDefault("mime"), d.GetValueOrDefault("file"));
             }
             catch (System.Text.Json.JsonException) { return null; }

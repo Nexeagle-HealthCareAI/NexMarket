@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Bot, Inbox, ListChecks, Megaphone, Pause, Play, ScrollText, Settings2, Store, Wallet, Workflow } from 'lucide-react';
+import { AlertTriangle, Bot, Inbox, ListChecks, Megaphone, Pause, Play, ScrollText, Settings2, Store, UserPlus, Wallet, Workflow } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canView, useAccess, place } from '@/lib/crm/access';
 import { friendlyError, PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
@@ -20,6 +20,7 @@ import { showPhone, when, type WaStatus } from '@/components/crm/wa/shared';
 /** Who sees each tab: everyone on the WhatsApp page, those who can open broadcasts, those who manage WhatsApp, or only admins. */
 const TABS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, who: 'all' },
+  { key: 'leads', label: 'Leads', icon: UserPlus, who: 'all' },
   { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone, who: 'whatsapp' },
   { key: 'messages', label: 'All messages', icon: ScrollText, who: 'all' },
   { key: 'templates', label: 'Templates', icon: ListChecks, who: 'all' },
@@ -66,7 +67,7 @@ function WhatsAppHub() {
     const t = next.tab ?? tab;
     if (t !== 'inbox') sp.set('tab', t);
     const c = next.c === undefined ? selected : next.c;
-    if (c && t === 'inbox') sp.set('c', c);
+    if (c && (t === 'inbox' || t === 'leads')) sp.set('c', c);
     router.replace(`/admin/whatsapp${sp.size ? `?${sp}` : ''}`, { scroll: false });
   };
   const togglePause = async () => {
@@ -83,7 +84,7 @@ function WhatsAppHub() {
   const used = status && status.dailyLimit > 0 ? Math.min(100, Math.round((status.templatesToday / status.dailyLimit) * 100)) : 0;
 
   return (
-    <main className={`crm-page wh-page${tab === 'inbox' && selected ? ' ld-page has-sel' : ''}`}>
+    <main className={`crm-page wh-page${(tab === 'inbox' || tab === 'leads') && selected ? ' ld-page has-sel' : ''}`}>
       <PageHead title="WhatsApp" sub={status?.displayPhone ? `${status.hospital} · ${showPhone(status.displayPhone)}` : 'Everything WhatsApp in one place: conversations, broadcasts, every message, templates, rules and setup.'}
         badge={status ? (!status.connected ? <Pill tone="warn" dot>Not connected</Pill> : status.paused ? <Pill tone="bad" dot>Sending paused</Pill> : <Pill tone="ok" dot>Live</Pill>) : undefined}>
         <div className="wh-controls">
@@ -135,6 +136,7 @@ function WhatsAppHub() {
       </div>
 
       {tab === 'inbox' && <WaInbox status={status} selected={selected} onSelect={(c) => go({ c })} onChanged={loadStatus} toast={showToast} />}
+      {tab === 'leads' && <WaInbox key="leads" mode="leads" status={status} selected={selected} onSelect={(c) => go({ c })} onChanged={loadStatus} toast={showToast} />}
       {tab === 'messages' && <WaLog onOpen={(c) => go({ tab: 'inbox', c })} toast={showToast} canManage />}
       {tab === 'templates' && <WaTemplates canManage={!!status?.canManage} toast={showToast} />}
       {tab === 'broadcasts' && <WaBroadcasts />}
