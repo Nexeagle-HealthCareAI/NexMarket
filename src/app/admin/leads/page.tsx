@@ -8,7 +8,7 @@ import {
   StickyNote, UserPlus, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { canEdit, orgName, useAccess, place } from '@/lib/crm/access';
+import { brandDoctor, canEdit, orgName, useAccess, place } from '@/lib/crm/access';
 import { useLiveEvents, useNow } from '@/lib/crm/live';
 import { useAgentStore } from '@/store/agent-store';
 import { Pager } from '@/components/crm/Pager';
@@ -505,12 +505,22 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   );
 }
 
-const quick = () => [
+const quick = () => {
+  const dr = brandDoctor();
+  if (dr) return [
+    `नमस्ते! आप ${dr.name} (${dr.title}) की टीम से बात कर रहे हैं। बताइए, किस परेशानी के लिए दिखाना चाहते हैं?`,
+    `Namaste! ${dr.name} (${dr.title}) ki team se baat kar rahe hain. Bataiye, kis pareshani ke liye dikhana chahte hain?`,
+    `${dr.short} की OPD सुबह 9 बजे से दोपहर 2 बजे तक है। किस दिन आना ठीक रहेगा?`,
+    `${dr.short} के साथ आपका appointment बुक हो गया है। आते समय पुरानी रिपोर्ट साथ लाएं।`,
+    `Thank you! ${dr.short}'s team will call you shortly.`,
+  ];
+  return [
   `नमस्ते! हम ${orgName()} से बात कर रहे हैं। आप किस समस्या के लिए दिखाना चाहते हैं?`,
   'OPD सुबह 9 बजे से दोपहर 2 बजे तक है। किस दिन आना ठीक रहेगा?',
   'आपका appointment बुक हो गया है। आते समय पुरानी रिपोर्ट साथ लाएं।',
   'Thank you! Our desk will call you shortly.',
-];
+  ];
+};
 
 function dayLabelOf(iso: string) {
   const d = istDay(iso), today = istDay(new Date().toISOString()), y = istDay(new Date(Date.now() - 864e5).toISOString());

@@ -70,6 +70,15 @@ export function orgName(form: 'short' | 'full' = 'short'): string {
   return 'Glisan Akbari Hospital';
 }
 
+/**
+ * The doctor this organisation markets as its face, or null. The first organisation is built around
+ * Dr Md Taquedis Noori, so patient-facing wording names him first and the hospital second.
+ */
+export function brandDoctor(): { name: string; short: string; title: string } | null {
+  if (cached && cached.orgFirst === false) return null;
+  return { name: 'Dr Md Taquedis Noori', short: 'Dr Noori', title: 'MCh Urologist, Purnea' };
+}
+
 // ─── The organisation's everyday word ("hospital", "clinic", "lab"…) ───────────
 // Screens say "the hospital's WhatsApp number"; a lab should read "the lab's WhatsApp number".
 // The word comes with sign-in and is kept in this browser, so wording is right from the first screen.
