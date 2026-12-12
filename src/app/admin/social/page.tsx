@@ -21,7 +21,7 @@ const TABS = [
   { key: 'publish', label: 'Publish', icon: Send, admin: false },
   { key: 'posts', label: 'All posts', icon: Newspaper, admin: false },
   { key: 'forms', label: 'Lead forms', icon: ClipboardList, admin: false },
-  { key: 'ads', label: 'Ads & results', icon: BarChart3, admin: false },
+  { key: 'ads', label: 'Ads', icon: BarChart3, admin: false },
   { key: 'ai', label: 'AI analyst', icon: Bot, admin: false },
   { key: 'setup', label: 'Setup', icon: Settings2, admin: true },
 ] as const;
@@ -94,7 +94,7 @@ function Social() {
       {tab === 'publish' && <SocialPublish isAdmin={!!status?.isAdmin} onSetup={() => go({ tab: 'setup', c: null })} onChanged={loadStatus} toast={showToast} />}
       {tab === 'posts' && <SocialPosts connected={!!status?.connected} canManage={!!status?.canManage} toast={showToast} />}
       {tab === 'forms' && <SocialForms canManage={!!status?.canManage} connected={!!status?.connected} toast={showToast} />}
-      {tab === 'ads' && <SocialAds hasAds={!!status?.hasAds} isAdmin={!!status?.isAdmin} onSetup={() => go({ tab: 'setup', c: null })} />}
+      {tab === 'ads' && <SocialAds hasAds={!!status?.hasAds} isAdmin={!!status?.isAdmin} onSetup={() => go({ tab: 'setup', c: null })} toast={showToast} />}
       {tab === 'ai' && (
         <AnalystPanel scope="social"
           intro="The analyst reads the Facebook Page and Instagram account: which posts work (by topic, format and day), Lead Ads forms and how many of those people came in, ad spend per patient, and how fast Messenger and Instagram messages are answered, and turns them into actions. It writes a new briefing every week."

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -44,6 +44,7 @@ namespace SeemanchalOutreach.Api.Services
             ("work", "Team board: changes on my work (given to me, moved, comments, sprints)", "updates"),
             ("work_mention", "Team board: someone @mentions me", "chat"),
             ("work_due", "Team board: a morning reminder of what is due today and late", "updates"),
+            ("ads", "Ads: an automatic rule paused or changed a campaign", "updates"),
         };
         public static string ChannelOf(string kind) => All.FirstOrDefault(k => k.Kind == kind).Channel ?? "updates";
         public static bool IsKnown(string kind) => All.Any(k => k.Kind == kind);

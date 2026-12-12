@@ -933,6 +933,102 @@ namespace SeemanchalOutreach.Domain.Entities
     }
 
     /// <summary>
+    /// A Facebook and Instagram ad made in Social → Ads: kept as a draft here, then sent to the ad account as one
+    /// campaign, one ad set and one ad. The ad account's own campaigns are read from Meta and not kept here.
+    /// </summary>
+    public class MetaAd
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Name { get; set; } = string.Empty;
+        /// <summary>whatsapp | form | calls | web</summary>
+        public string Goal { get; set; } = "whatsapp";
+        /// <summary>[{ "name": "Purnia", "lat": 25.77, "lng": 87.47, "km": 25 }]</summary>
+        public string PlacesJson { get; set; } = "[]";
+        public int AgeMin { get; set; } = 25;
+        /// <summary>65 means 65 and over.</summary>
+        public int AgeMax { get; set; } = 65;
+        /// <summary>Comma-separated: hi, en.</summary>
+        public string Languages { get; set; } = "hi,en";
+        public string Text { get; set; } = string.Empty;
+        public string? Headline { get; set; }
+        /// <summary>The Lead Ads form, for a form goal.</summary>
+        public string? FormId { get; set; }
+        public string? FormName { get; set; }
+        /// <summary>The website page a web ad opens.</summary>
+        public string? PagePath { get; set; }
+        /// <summary>The number a call ad rings, with country code (+91…).</summary>
+        public string? Phone { get; set; }
+        public string? MediaKey { get; set; }
+        public string? MediaType { get; set; }
+        public string? MediaName { get; set; }
+        public string? MediaToken { get; set; }
+        public string? MediaUrl { get; set; }
+        /// <summary>Whole rupees (or the account's currency) per day.</summary>
+        public int DailyBudget { get; set; } = 500;
+        public DateOnly? StartOn { get; set; }
+        public DateOnly? EndOn { get; set; }
+        /// <summary>draft | publishing | published | failed</summary>
+        public string Status { get; set; } = "draft";
+        public string? Error { get; set; }
+        public string? CampaignId { get; set; }
+        public string? AdSetId { get; set; }
+        public string? AdId { get; set; }
+        public string? CreativeId { get; set; }
+        /// <summary>The tracked code given when it was published.</summary>
+        public Guid? LinkId { get; set; }
+        /// <summary>The Publish post it was made from.</summary>
+        public Guid? HubPostId { get; set; }
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? PublishedAt { get; set; }
+        public string? PublishedBy { get; set; }
+    }
+
+    /// <summary>
+    /// An automatic rule on the ad account, checked each morning against patients in the CRM: pause a campaign that
+    /// costs too much per patient, raise the budget of one that costs little, or tell someone when one spends with no leads.
+    /// </summary>
+    public class MetaAdRule
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        /// <summary>pause | raise | alert</summary>
+        public string Kind { get; set; } = "pause";
+        public bool IsOn { get; set; } = true;
+        /// <summary>One campaign, or null for every running campaign.</summary>
+        public string? CampaignId { get; set; }
+        public string? CampaignName { get; set; }
+        /// <summary>Spent at least this much in the window before the rule looks at it.</summary>
+        public int MinSpend { get; set; } = 3000;
+        /// <summary>pause: more than this per patient. raise: less than this per patient.</summary>
+        public int CostPerPatient { get; set; } = 2500;
+        public int WindowDays { get; set; } = 7;
+        /// <summary>raise: by this percent.</summary>
+        public int RaisePercent { get; set; } = 20;
+        /// <summary>raise: never above this per day.</summary>
+        public int RaiseCap { get; set; } = 1000;
+        public DateTime? LastRunAt { get; set; }
+        public string? LastAction { get; set; }
+        public DateTime? LastActionAt { get; set; }
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>Something done to a campaign from NexMarket: switched on or off, budget changed, published, or a rule's action.</summary>
+    public class MetaAdChange
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string CampaignId { get; set; } = string.Empty;
+        public string? CampaignName { get; set; }
+        /// <summary>status | budget | publish | rule | alert</summary>
+        public string Kind { get; set; } = "status";
+        public string Text { get; set; } = string.Empty;
+        public string By { get; set; } = string.Empty;
+        public Guid? RuleId { get; set; }
+        public DateTime At { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// A post written once in Social → Publish and sent to several platforms. Each platform it goes to is a
     /// <see cref="SocialHubTarget"/>, with its own text, tracked link and result.
     /// </summary>

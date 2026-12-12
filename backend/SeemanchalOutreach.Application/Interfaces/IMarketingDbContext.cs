@@ -31,6 +31,9 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<SocialPost> SocialPosts { get; }
         DbSet<SocialHubPost> SocialHubPosts { get; }
         DbSet<SocialHubTarget> SocialHubTargets { get; }
+        DbSet<MetaAd> MetaAds { get; }
+        DbSet<MetaAdRule> MetaAdRules { get; }
+        DbSet<MetaAdChange> MetaAdChanges { get; }
         DbSet<ChannelMetric> ChannelMetrics { get; }
         DbSet<GoogleReview> GoogleReviews { get; }
         DbSet<FieldSurvey> FieldSurveys { get; }

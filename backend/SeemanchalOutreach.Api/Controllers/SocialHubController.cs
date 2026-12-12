@@ -404,7 +404,7 @@ namespace SeemanchalOutreach.Api.Controllers
 
     /// <summary>
     /// A post's picture, for Instagram, Threads and Google to fetch when posting (they need a public address). Not behind
-    /// the CRM login; the address carries a random 32-character key, and only pictures added in Social → Publish are here.
+    /// the CRM login; the address carries a random 32-character key, and only pictures added in Social → Publish and Ads are here.
     /// </summary>
     [ApiController]
     [AllowAnonymous]
@@ -419,7 +419,8 @@ namespace SeemanchalOutreach.Api.Controllers
         public async Task<IActionResult> Get(string token, CancellationToken ct)
         {
             if (token.Length != 32 || !token.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')) return NotFound();
-            var post = await _db.SocialHubPosts.AsNoTracking().FirstOrDefaultAsync(p => p.MediaToken == token, ct);
+            var post = await _db.SocialHubPosts.AsNoTracking().Where(p => p.MediaToken == token).Select(p => new { p.MediaKey, p.MediaType }).FirstOrDefaultAsync(ct)
+                ?? await _db.MetaAds.AsNoTracking().Where(p => p.MediaToken == token).Select(p => new { p.MediaKey, p.MediaType }).FirstOrDefaultAsync(ct);
             if (post?.MediaKey == null) return NotFound();
             var f = await _files.OpenAsync(post.MediaKey, ct);
             if (f == null) return NotFound();

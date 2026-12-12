@@ -34,6 +34,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
         public DbSet<SocialHubPost> SocialHubPosts => Set<SocialHubPost>();
         public DbSet<SocialHubTarget> SocialHubTargets => Set<SocialHubTarget>();
+        public DbSet<MetaAd> MetaAds => Set<MetaAd>();
+        public DbSet<MetaAdRule> MetaAdRules => Set<MetaAdRule>();
+        public DbSet<MetaAdChange> MetaAdChanges => Set<MetaAdChange>();
         public DbSet<ChannelMetric> ChannelMetrics => Set<ChannelMetric>();
         public DbSet<GoogleReview> GoogleReviews => Set<GoogleReview>();
         public DbSet<FieldSurvey> FieldSurveys => Set<FieldSurvey>();
@@ -296,6 +299,26 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.Channel, e.ExternalId }).IsUnique();
                 entity.HasIndex(e => e.PostedAt);
+            });
+            modelBuilder.Entity<MetaAd>(entity =>
+            {
+                entity.ToTable("meta_ads");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.Status);
+                entity.HasIndex(e => e.CampaignId);
+                entity.HasIndex(e => e.MediaToken).IsUnique();
+            });
+            modelBuilder.Entity<MetaAdRule>(entity =>
+            {
+                entity.ToTable("meta_ad_rules");
+                entity.HasKey(e => e.Id);
+            });
+            modelBuilder.Entity<MetaAdChange>(entity =>
+            {
+                entity.ToTable("meta_ad_changes");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.CampaignId, e.At });
+                entity.HasIndex(e => e.At);
             });
             modelBuilder.Entity<SocialHubPost>(entity =>
             {
