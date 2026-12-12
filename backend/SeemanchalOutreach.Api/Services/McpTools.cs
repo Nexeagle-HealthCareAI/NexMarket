@@ -33,6 +33,22 @@ namespace SeemanchalOutreach.Api.Services
             "Website edits are saved as drafts and go for approval (website_page_submit); never present a draft as live. " +
             "Ad changes spend real money: state the campaign and the amount, and ask first. Dates are yyyy-MM-dd in India time.";
 
+        private static JsonObject TemplateSchema(bool create)
+        {
+            var props = new List<(string, JsonObject)>
+            {
+                ("name", P("string", "Template name, e.g. nx_lead_followup.")),
+                ("language", P("string", "Language code, e.g. hi or en.")),
+                ("category", P("string", "MARKETING or UTILITY.", "MARKETING", "UTILITY")),
+                ("header", P("string", "Text at the top (up to 60 characters), or empty.")),
+                ("body", P("string", "The message, with {{1}}, {{2}}… for the values filled in when sending.")),
+                ("footer", P("string", "Small text at the bottom, or empty.")),
+                ("examples", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "A sample value for each {{n}}, in order, for Meta's review." }),
+            };
+            if (!create) props.Insert(0, ("id", P("string", "The template's id from whatsapp_templates.")));
+            return S(create ? new[] { "name", "language", "category", "body" } : new[] { "id", "name", "language", "category", "body" }, props.ToArray());
+        }
+
         private static JsonObject P(string type, string description, params string[] options)
         {
             var o = new JsonObject { ["type"] = type, ["description"] = description };
@@ -115,6 +131,23 @@ namespace SeemanchalOutreach.Api.Services
                 "PATCH", "/api/v1/whatsapp/conversations/{phone}", S(new[] { "phone" }, ("phone", P("string", "The number.")),
                     ("assignedTo", P("string", "User id; empty string for nobody.")), ("status", P("string", "open or done.", "open", "done")),
                     ("name", P("string", "Contact name."))), false),
+            new("whatsapp_greetings_set", "Set WhatsApp greetings", "Admins only. Changes the instant auto-reply, the message a QR scan pre-fills, or the hospital name filled into templates. Leave out what stays the same. Show the user the new text first.",
+                "PUT", "/api/v1/settings/whatsapp", S(None,
+                    ("autoReply", P("string", "Instant reply to a new message (up to 1000 characters).")),
+                    ("qrGreeting", P("string", "Message pre-filled when someone scans the WhatsApp QR code (up to 300 characters).")),
+                    ("hospitalName", P("string", "Name filled into templates as {{2}} where they name the hospital."))),
+                false, OpenWorld: true,
+                Body: a =>
+                {
+                    var f = new JsonObject();
+                    foreach (var k in new[] { "autoReply", "qrGreeting", "hospitalName" })
+                        if (a[k] is JsonNode v) f[k] = v.DeepClone();
+                    return new JsonObject { ["fields"] = f };
+                }),
+            new("whatsapp_template_create", "Create a WhatsApp template", "Sends a new message template to Meta for approval (minutes to a day). Name: lowercase letters, numbers and underscores. Show the user the full template first.",
+                "POST", "/api/v1/whatsapp/templates", TemplateSchema(true), false, OpenWorld: true),
+            new("whatsapp_template_edit", "Edit a WhatsApp template", "Rewrites an existing template (id from whatsapp_templates); Meta reviews it again and allows only a few edits a day. Keep the same number of {{n}} placeholders: NexMarket fills them when sending. Show the user the full template first.",
+                "POST", "/api/v1/whatsapp/templates/{id}", TemplateSchema(false), false, OpenWorld: true),
 
             // ── Facebook & Instagram ──
             new("social_conversations", "Facebook & Instagram messages", "Messages to the hospital's Facebook Page and Instagram account.",
