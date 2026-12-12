@@ -471,6 +471,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     clientId = G("linkedin", "clientId"), clientSecret = SecretInfo("linkedin", "clientSecret"), version = G("linkedin", "version") ?? SocialAdapters.DefaultLinkedInVersion,
                     redirectUri = RedirectUri(Request, "linkedin"), orgId = G("linkedin", "orgId"), signedIn = G("linkedin", "accessToken") != null,
+                    postAs = G("linkedin", "postAs") ?? "page", personName = G("linkedin", "personName"),
                     renews = G("linkedin", "refreshToken") != null, status = St("linkedin"),
                 },
                 threads = new { appId = G("threads", "appId"), appSecret = SecretInfo("threads", "appSecret"), redirectUri = RedirectUri(Request, "threads"), status = St("threads") },
@@ -512,6 +513,12 @@ namespace SeemanchalOutreach.Api.Controllers
                         if (v.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(v, @"^20\d{4}$")) return BadRequest(new { message = "The LinkedIn version looks like 202605 (year and month)." });
                         save["version"] = v;
                     }
+                    // The company page or one person's own profile. Changing it signs out: the two need different LinkedIn permissions.
+                    if (platform == "linkedin" && Has("postAs"))
+                    {
+                        var postAs = V("postAs") == "person" ? "person" : "page";
+                        if (postAs != (G("linkedin", "postAs") ?? "page")) { save["postAs"] = postAs; SignOut(platform, save); }
+                    }
                     break;
                 }
                 case "telegram":
@@ -540,7 +547,7 @@ namespace SeemanchalOutreach.Api.Controllers
             save["accessToken"] = null; save["refreshToken"] = null; save["expiresAt"] = null; save["connectedAt"] = null;
             if (platform == "x") save["handle"] = null;
             if (platform == "threads") { save["userId"] = null; save["username"] = null; }
-            if (platform == "linkedin") { save["orgId"] = null; save["orgName"] = null; }
+            if (platform == "linkedin") { save["orgId"] = null; save["orgName"] = null; save["personId"] = null; save["personName"] = null; }
         }
 
         private sealed record TelegramCheck(string? ChatId, string? Title, string? Username, string? Error);
@@ -592,7 +599,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 }
                 case "linkedin":
                     url = $"https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id={Uri.EscapeDataString(id)}&redirect_uri={redirect}" +
-                          $"&state={state}&scope={Uri.EscapeDataString("r_organization_social w_organization_social rw_organization_admin")}";
+                          $"&state={state}&scope={Uri.EscapeDataString(G("linkedin", "postAs") == "person" ? "openid profile w_member_social" : "r_organization_social w_organization_social rw_organization_admin")}";
                     break;
                 default:
                     url = $"https://threads.net/oauth/authorize?client_id={Uri.EscapeDataString(id)}&redirect_uri={redirect}" +
@@ -736,6 +743,15 @@ namespace SeemanchalOutreach.Api.Controllers
                     {
                         ["accessToken"] = access, ["refreshToken"] = SocialAdapters.Str(r.Root, "refresh_token"), ["expiresAt"] = now.AddSeconds(secs).ToString("o"), ["connectedAt"] = now.ToString("o"),
                     }, "linkedin", ct);
+                    // Posting as a person: who signed in is who the posts come from (OpenID userinfo gives their member id).
+                    if (G("postAs") == "person")
+                    {
+                        var me = await _a.SendAsync(new HttpRequestMessage(HttpMethod.Get, "https://api.linkedin.com/v2/userinfo") { Headers = { Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", access) } }, ct);
+                        var sub = SocialAdapters.Str(me.Root, "sub");
+                        if (!me.Ok || sub == null) return Done("LinkedIn didn't say who signed in. Check the app has \"Sign In with LinkedIn using OpenID Connect\" and \"Share on LinkedIn\".");
+                        await SocialKeys.SaveAsync(_settings, "linkedin", new() { ["personId"] = sub, ["personName"] = SocialAdapters.Str(me.Root, "name") }, "linkedin", ct);
+                        return Done(null);
+                    }
                     // One page: picked straight away. Several: the admin picks in Setup.
                     var (pages, _) = await SocialPlatformsSettingsController.LinkedInPagesAsync(_a, ct);
                     if (pages.Count == 1) await SocialKeys.SaveAsync(_settings, "linkedin", new() { ["orgId"] = pages[0].Id, ["orgName"] = pages[0].Name }, "linkedin", ct);

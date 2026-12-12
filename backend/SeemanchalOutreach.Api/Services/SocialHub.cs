@@ -32,7 +32,7 @@ namespace SeemanchalOutreach.Api.Services
             new("instagram", "Instagram", "IG", "instagram", true, 2200, true, false, false, null, "Needs a JPG picture. Links in captions can't be clicked, so the post ends with the WhatsApp code line."),
             new("gbp", "Google Business Profile", "GBP", "google", true, 1500, false, false, false, null, "Shows on Google Search and Maps. The link becomes the post's Learn more button. No phone numbers in the text."),
             new("x", "X (Twitter)", "X", "x", true, 280, false, true, false, null, "280 characters; emoji count double. X bills each post to the developer account."),
-            new("linkedin", "LinkedIn page", "LI", "linkedin", true, 3000, false, true, false, null, "Posts as the company page. Needs LinkedIn's Community Management API approval."),
+            new("linkedin", "LinkedIn", "LI", "linkedin", true, 3000, false, true, false, null, "Posts as the company page (needs LinkedIn's Community Management API) or as one person's own profile, as chosen in Setup."),
             new("threads", "Threads", "TH", "threads", true, 500, false, true, false, null, "Posts as the Instagram-linked Threads profile."),
             new("telegram", "Telegram channel", "TG", "telegram", true, 4096, false, true, false, null, "Posts through a bot that is an admin of the channel."),
             new("quora", "Quora", "QR", "quora", false, 20000, false, true, false, "Question link (optional)", "No Quora API: copy the answer, paste it on Quora, then paste the answer's link here."),
@@ -127,9 +127,10 @@ namespace SeemanchalOutreach.Api.Services
                 case "linkedin":
                 {
                     var exp = Date(s, "linkedin", "expiresAt");
-                    var ok = Get(s, "linkedin", "accessToken") != null && Get(s, "linkedin", "orgId") != null
+                    var person = Get(s, "linkedin", "postAs") == "person";
+                    var ok = Get(s, "linkedin", "accessToken") != null && Get(s, "linkedin", person ? "personId" : "orgId") != null
                         && (exp == null || exp > DateTime.UtcNow || Get(s, "linkedin", "refreshToken") != null);
-                    return (ok, Get(s, "linkedin", "orgName"), exp);
+                    return (ok, Get(s, "linkedin", person ? "personName" : "orgName"), exp);
                 }
                 case "threads":
                     return (Get(s, "threads", "accessToken") != null && Get(s, "threads", "userId") != null,
@@ -391,9 +392,20 @@ namespace SeemanchalOutreach.Api.Services
         {
             var (token, err) = await LinkedInTokenAsync(ct);
             if (token == null) return SocialResult.Fail(err!);
-            var orgId = SocialKeys.Get(_settings, "linkedin", "orgId");
-            if (orgId == null) return SocialResult.Fail("Pick the LinkedIn page in Social → Setup.");
-            var org = $"urn:li:organization:{orgId}";
+            // As the company page, or as one person's own profile (Setup → LinkedIn → "Post as").
+            string org;
+            if (SocialKeys.Get(_settings, "linkedin", "postAs") == "person")
+            {
+                var personId = SocialKeys.Get(_settings, "linkedin", "personId");
+                if (personId == null) return SocialResult.Fail("Sign in to LinkedIn again in Social → Setup, with the profile the posts go out from.");
+                org = $"urn:li:person:{personId}";
+            }
+            else
+            {
+                var orgId = SocialKeys.Get(_settings, "linkedin", "orgId");
+                if (orgId == null) return SocialResult.Fail("Pick the LinkedIn page in Social → Setup.");
+                org = $"urn:li:organization:{orgId}";
+            }
             object? content = null;
             if (picture != null)
             {

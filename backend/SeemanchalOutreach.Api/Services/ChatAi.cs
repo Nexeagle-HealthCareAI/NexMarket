@@ -84,7 +84,7 @@ namespace SeemanchalOutreach.Api.Services
     /// first). The AI only suggests: nothing is sent, saved or changed until a person taps. Private details are hidden
     /// first (<see cref="Redactor"/>); results are kept in memory only, never in the database.
     /// </summary>
-    public class ChatAiService
+    public partial class ChatAiService
     {
         public static readonly Dictionary<ChatAiFeature, string> Keys = new()
         {

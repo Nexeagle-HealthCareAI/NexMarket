@@ -15,7 +15,7 @@ import {
   PanelLeftClose, PanelLeftOpen, Activity, Grid2x2Check, CalendarCheck, History, MessagesSquare, ChevronRight, UserPlus, Tent,
   AtSign, Search, Route, Signpost, KanbanSquare, Download, IndianRupee, Globe,
   ChevronDown,
-  CreditCard, Waypoints, Tags, BookUser,
+  CreditCard, Waypoints, Tags, BookUser, Megaphone,
 } from 'lucide-react';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
 import { FEATURES } from '@/lib/crm/features';
@@ -30,7 +30,7 @@ type IconType = ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidde
 interface NavItem {
   href: string;
   label: string;
-  page: PageKey | 'admin' | 'chat' | 'leads' | 'wa' | 'referrals' | 'everyone' | 'ai' | 'platform';
+  page: PageKey | 'admin' | 'chat' | 'leads' | 'wa' | 'referrals' | 'everyone' | 'ai' | 'platform' | 'brand';
   icon: IconType;
   /** extra paths that should highlight this item */
   match?: string[];
@@ -65,6 +65,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: '/admin/lead-sources', label: 'Lead sources', page: 'leads', icon: Waypoints },
       { href: '/admin/contacts', label: 'All contacts', page: 'leads', icon: BookUser },
       { href: '/admin/keywords', label: 'Keywords', page: 'social', icon: Tags },
+      { href: '/admin/brand', label: 'Brand Studio', page: 'brand', icon: Megaphone },
       { href: '/admin/whatsapp', label: 'WhatsApp', page: 'wa', icon: MessageCircle, match: ['/admin/broadcasts', '/admin/whatsapp-setup'] },
       { href: '/admin/social', label: 'Facebook & Instagram', page: 'social', icon: AtSign },
       { href: '/admin/google', label: 'Google', page: 'social', icon: Search },
@@ -230,6 +231,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         : i.page === 'leads' || i.page === 'wa' ? canView(access, 'desk') || canView(access, 'whatsapp')
           // Referrals: the front desk and the pipeline are one board now.
           : i.page === 'referrals' ? canView(access, 'desk') || canView(access, 'pipeline')
+            // Brand Studio: whoever works on social posts, and whoever approves medical content (the doctor).
+            : i.page === 'brand' ? canView(access, 'social') || (access?.pages?.website_review ?? 0) >= 2
             : canView(access, i.page))),
   })).filter((g) => g.items.length > 0), [access]);
 

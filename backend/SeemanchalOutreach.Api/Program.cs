@@ -60,6 +60,9 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.MetaAdsService>();
 builder.Services.AddHttpClient("mcp-loopback", c => c.Timeout = TimeSpan.FromSeconds(100));
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.McpLoopback>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.MetaAdsWorker>();
+// Brand Studio: questions patients ask, answered by the doctor and spread to every channel.
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.BrandStudioService>();
+builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.BrandCollector>();
 // The hospital's own Google accounts (Business Profile, Search Console, GA4, YouTube, Google Ads), read directly from Google.
 builder.Services.AddHttpClient("google", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.GoogleApi>();

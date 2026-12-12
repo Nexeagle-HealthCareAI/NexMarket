@@ -2236,4 +2236,72 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? LiveAt { get; set; }
     }
+
+    /// <summary>
+    /// Brand Studio: one question patients ask, gathered from the CRM's own data (searches, WhatsApp and Instagram
+    /// messages, field agents' notes, reviews) or added by a person. Questions that read the same are kept as one, with
+    /// a count of how often they came up.
+    /// </summary>
+    public class BrandQuestion
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Text { get; set; } = string.Empty;
+        /// <summary>Lower case, no punctuation: how two wordings are matched.</summary>
+        public string Norm { get; set; } = string.Empty;
+        /// <summary>en | hi | hinglish | bn | ur</summary>
+        public string Language { get; set; } = "en";
+        public string Topic { get; set; } = "Other";
+        /// <summary>Comma-separated: search, whatsapp, instagram, facebook, agents, reviews, quora, reddit, youtube, person.</summary>
+        public string Sources { get; set; } = string.Empty;
+        public int Times { get; set; } = 1;
+        /// <summary>Up to five other ways people asked it, as a JSON list.</summary>
+        public string OthersJson { get; set; } = "[]";
+        /// <summary>new | writing | waiting | published | dismissed</summary>
+        public string Status { get; set; } = "new";
+        public Guid? AnswerId { get; set; }
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Brand Studio: the doctor's answer to one question, written once (with Hindi, Bengali and Urdu copies) and a short
+    /// version for each channel. Nothing goes out until the doctor approves it; approval makes the website article and
+    /// the Social → Publish post.
+    /// </summary>
+    public class BrandAnswer
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid QuestionId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        /// <summary>The full answer in English, paragraphs separated by blank lines.</summary>
+        public string Body { get; set; } = string.Empty;
+        /// <summary>{"hi": "...", "bn": "...", "ur": "..."}</summary>
+        public string BodiesJson { get; set; } = "{}";
+        /// <summary>[{"platform":"linkedin","text":"...","on":true}]: one short version per channel.</summary>
+        public string ChannelsJson { get; set; } = "[]";
+        /// <summary>Sentences the check found that the doctor should confirm: [{"text":"...","why":"..."}]</summary>
+        public string ClaimsJson { get; set; } = "[]";
+        /// <summary>draft | waiting | approved | sent_back</summary>
+        public string Status { get; set; } = "draft";
+        public bool AiDrafted { get; set; }
+        public int Version { get; set; } = 1;
+        /// <summary>The doctor's note when he sends it back.</summary>
+        public string? Note { get; set; }
+        public string? SubmittedBy { get; set; }
+        public DateTime? SubmittedAt { get; set; }
+        public string? ApprovedBy { get; set; }
+        public string? ApprovedByName { get; set; }
+        public DateTime? ApprovedAt { get; set; }
+        /// <summary>The website article made on approval.</summary>
+        public Guid? ArticleId { get; set; }
+        /// <summary>The article's page ("/blogs/..."), so visits and leads from it count here.</summary>
+        public string? PagePath { get; set; }
+        /// <summary>The Social → Publish post made on approval.</summary>
+        public Guid? HubPostId { get; set; }
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
 }

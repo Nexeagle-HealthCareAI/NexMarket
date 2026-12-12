@@ -12,7 +12,7 @@ import { MARK } from './SocialPublish';
 interface Status { connected: boolean; account?: string | null; expiresAt?: string | null; connectedAt?: string | null }
 interface Data {
   x: { clientId?: string | null; clientSecret: SecretInfo; redirectUri: string; status: Status };
-  linkedin: { clientId?: string | null; clientSecret: SecretInfo; version: string; redirectUri: string; orgId?: string | null; signedIn: boolean; renews: boolean; status: Status };
+  linkedin: { clientId?: string | null; clientSecret: SecretInfo; version: string; redirectUri: string; orgId?: string | null; signedIn: boolean; renews: boolean; status: Status; postAs?: 'page' | 'person'; personName?: string | null };
   threads: { appId?: string | null; appSecret: SecretInfo; redirectUri: string; status: Status };
   telegram: { botToken: SecretInfo; chatId?: string | null; chatUsername?: string | null; status: Status };
 }
@@ -64,9 +64,14 @@ export function SocialMorePlatforms({ toast }: { toast: (m: string) => void }) {
             <>App → <em>Keys and tokens</em> → OAuth 2.0 Client ID and Client Secret: paste them here and Save.</>,
             <>Press <strong>Connect</strong> and sign in with the {place()}&apos;s X account.</>,
           ]} />
-        <OAuthCard platform="linkedin" title="LinkedIn page" data={data.linkedin} idLabel="Client ID" secretLabel="Primary Client Secret" idKey="clientId" secretKey="clientSecret"
+        <OAuthCard platform="linkedin" title={data.linkedin.postAs === 'person' ? 'LinkedIn profile' : 'LinkedIn page'} data={data.linkedin} idLabel="Client ID" secretLabel="Primary Client Secret" idKey="clientId" secretKey="clientSecret"
           onSaved={setData} toast={toast}
-          steps={[
+          steps={data.linkedin.postAs === 'person' ? [
+            <>At <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noreferrer">linkedin.com/developers</a>, create an app (it still has to be linked to a company page).</>,
+            <>Products → add <strong>Share on LinkedIn</strong> and <strong>Sign In with LinkedIn using OpenID Connect</strong>. Both are granted straight away.</>,
+            <>Auth → add the redirect URL below, then copy the Client ID and Primary Client Secret here and Save.</>,
+            <>Press <strong>Connect</strong> and sign in as the person the posts come from (for Brand Studio, the doctor). LinkedIn asks to sign in again every 60 days.</>,
+          ] : [
             <>At <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noreferrer">linkedin.com/developers</a>, create an app linked to the {place()}&apos;s LinkedIn page; a page admin confirms the link.</>,
             <>Products → request <strong>Community Management API</strong>. LinkedIn reviews it (a registered business is needed, and it can take a few weeks). Posting works only after approval.</>,
             <>Auth → add the redirect URL below, then copy the Client ID and Primary Client Secret here and Save.</>,
@@ -192,12 +197,24 @@ function LinkedInExtra({ data, onSaved, toast }: { data: Data['linkedin']; onSav
     setBusy(true);
     try { onSaved(await crm.put<Data>('/api/v1/settings/social-platforms/linkedin/page', { orgId })); toast('Page picked.'); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
+  const setPostAs = async (postAs: 'page' | 'person') => {
+    if (postAs === (data.postAs ?? 'page')) return;
+    if (data.signedIn && !confirm('Changing this signs LinkedIn out. You then press Connect again. Go on?')) return;
+    setBusy(true);
+    try { onSaved(await crm.put<Data>('/api/v1/settings/social-platforms/linkedin', { postAs })); toast('Saved. Press Connect to sign in.'); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
+  };
   const saveVersion = async () => {
     setBusy(true);
     try { onSaved(await crm.put<Data>('/api/v1/settings/social-platforms/linkedin', { version })); toast('Saved.'); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
   return (
     <>
+      <div className="wa-field" role="radiogroup" aria-label="Post as">
+        <span className="wa-label">Post as</span>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 36 }}><input type="radio" name="li-post-as" checked={(data.postAs ?? 'page') === 'page'} disabled={busy} onChange={() => void setPostAs('page')} /> The {place()}&apos;s company page</label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 36 }}><input type="radio" name="li-post-as" checked={data.postAs === 'person'} disabled={busy} onChange={() => void setPostAs('person')} /> One person&apos;s own profile (the doctor, for Brand Studio){data.postAs === 'person' && data.personName ? `: ${data.personName}` : ''}</label>
+        <span className="wa-hint">A doctor&apos;s own profile reaches other doctors and patients who follow him; the company page needs LinkedIn&apos;s Community Management API approval.</span>
+      </div>
       <label className="wa-field">
         <span className="wa-label">LinkedIn API version</span>
         <div className="wa-copy" style={{ maxWidth: 260 }}>
@@ -206,7 +223,7 @@ function LinkedInExtra({ data, onSaved, toast }: { data: Data['linkedin']; onSav
         </div>
         <span className="wa-hint">Year and month. LinkedIn keeps each version for about a year; if it says the version is no longer supported, put a newer month here.</span>
       </label>
-      {data.signedIn && (
+      {data.signedIn && data.postAs !== 'person' && (
         <div className="wa-field">
           <span className="wa-label">Page</span>
           {pages ? (

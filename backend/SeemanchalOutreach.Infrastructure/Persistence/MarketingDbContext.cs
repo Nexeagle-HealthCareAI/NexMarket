@@ -37,6 +37,8 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<MetaAd> MetaAds => Set<MetaAd>();
         public DbSet<MetaAdRule> MetaAdRules => Set<MetaAdRule>();
         public DbSet<MetaAdChange> MetaAdChanges => Set<MetaAdChange>();
+        public DbSet<BrandQuestion> BrandQuestions => Set<BrandQuestion>();
+        public DbSet<BrandAnswer> BrandAnswers => Set<BrandAnswer>();
         public DbSet<ChannelMetric> ChannelMetrics => Set<ChannelMetric>();
         public DbSet<GoogleReview> GoogleReviews => Set<GoogleReview>();
         public DbSet<FieldSurvey> FieldSurveys => Set<FieldSurvey>();
@@ -319,6 +321,20 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.CampaignId, e.At });
                 entity.HasIndex(e => e.At);
+            });
+            modelBuilder.Entity<BrandQuestion>(entity =>
+            {
+                entity.ToTable("brand_questions");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.Norm);
+                entity.HasIndex(e => e.Status);
+            });
+            modelBuilder.Entity<BrandAnswer>(entity =>
+            {
+                entity.ToTable("brand_answers");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.QuestionId);
+                entity.HasIndex(e => e.Status);
             });
             modelBuilder.Entity<SocialHubPost>(entity =>
             {

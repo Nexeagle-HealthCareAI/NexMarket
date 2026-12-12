@@ -34,6 +34,8 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<MetaAd> MetaAds { get; }
         DbSet<MetaAdRule> MetaAdRules { get; }
         DbSet<MetaAdChange> MetaAdChanges { get; }
+        DbSet<BrandQuestion> BrandQuestions { get; }
+        DbSet<BrandAnswer> BrandAnswers { get; }
         DbSet<ChannelMetric> ChannelMetrics { get; }
         DbSet<GoogleReview> GoogleReviews { get; }
         DbSet<FieldSurvey> FieldSurveys { get; }

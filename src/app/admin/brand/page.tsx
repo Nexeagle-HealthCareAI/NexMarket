@@ -1,0 +1,77 @@
+'use client';
+
+import { Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { BarChart3, CheckCircle2, HelpCircle, PenLine } from 'lucide-react';
+import { canEdit, canView, useAccess } from '@/lib/crm/access';
+import { PageHead, Skeleton, useToast } from '@/components/crm/ui';
+import { BrandQuestions } from '@/components/crm/brand/BrandQuestions';
+import { BrandWrite } from '@/components/crm/brand/BrandWrite';
+import { BrandApprovals } from '@/components/crm/brand/BrandApprovals';
+import { BrandChannels } from '@/components/crm/brand/BrandChannels';
+
+const TABS = [
+  { key: 'questions', label: 'Questions', icon: HelpCircle },
+  { key: 'write', label: 'Write', icon: PenLine },
+  { key: 'approvals', label: 'Approvals', icon: CheckCircle2 },
+  { key: 'channels', label: 'Channels', icon: BarChart3 },
+] as const;
+type TabKey = typeof TABS[number]['key'];
+
+export default function BrandWrap() {
+  return (
+    <Suspense fallback={<main className="crm-page"><Skeleton h={520} /></main>}>
+      <Brand />
+    </Suspense>
+  );
+}
+
+/**
+ * Brand Studio: the questions patients ask, answered by the doctor in his own name, approved by him, published on his
+ * website and spread to every channel through Social → Publish, with what each channel brings in.
+ */
+function Brand() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const { access } = useAccess();
+  const social = canView(access, 'social');
+  const approver = canEdit(access, 'website_review');
+  // Someone who only approves (the doctor) sees just the Approvals tab.
+  const tabs = TABS.filter((t) => social || t.key === 'approvals');
+  const asked = (params.get('tab') ?? (params.get('a') ? 'write' : social ? 'questions' : 'approvals')) as TabKey;
+  const tab: TabKey = access && !tabs.some((t) => t.key === asked) ? tabs[0]?.key ?? 'approvals' : asked;
+  const answerId = params.get('a');
+  const [toast, showToast] = useToast();
+
+  const go = (next: { tab: TabKey; a?: string | null }) => {
+    const sp = new URLSearchParams();
+    if (next.tab !== 'questions') sp.set('tab', next.tab);
+    if (next.a) sp.set('a', next.a);
+    router.replace(`/admin/brand${sp.size ? `?${sp}` : ''}`, { scroll: false });
+  };
+
+  if (access && !social && !approver) {
+    return <main className="crm-page"><PageHead title="Brand Studio" sub="You don't have access to this page. An admin can give it in Users & roles." /></main>;
+  }
+
+  return (
+    <main className="crm-page bs-page">
+      <PageHead title="Brand Studio" sub="Answer the questions patients really ask, in the doctor's name, approved by him, on every channel." />
+      <nav className="crm-tabs" role="tablist" aria-label="Brand Studio">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => go({ tab: t.key, a: t.key === 'write' ? answerId : null })}>
+              <Icon size={15} aria-hidden /> {t.label}
+            </button>
+          );
+        })}
+      </nav>
+      {tab === 'questions' && <BrandQuestions toast={showToast} onOpen={(id) => go({ tab: 'write', a: id })} />}
+      {tab === 'write' && <BrandWrite answerId={answerId} toast={showToast} onBack={() => go({ tab: 'questions' })} onSent={() => go({ tab: 'questions' })} />}
+      {tab === 'approvals' && <BrandApprovals toast={showToast} onOpen={social ? (id) => go({ tab: 'write', a: id }) : undefined} />}
+      {tab === 'channels' && <BrandChannels />}
+      {toast}
+    </main>
+  );
+}
