@@ -56,6 +56,9 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SocialHubService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SocialHubWorker>();
 // Social → Ads: the Meta ad account run from the CRM, with automatic rules each morning.
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.MetaAdsService>();
+// The NexMarket connector for Claude: /mcp calls the CRM's own API on this server with the person's token.
+builder.Services.AddHttpClient("mcp-loopback", c => c.Timeout = TimeSpan.FromSeconds(100));
+builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.McpLoopback>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.MetaAdsWorker>();
 // The hospital's own Google accounts (Business Profile, Search Console, GA4, YouTube, Google Ads), read directly from Google.
 builder.Services.AddHttpClient("google", c => c.Timeout = TimeSpan.FromSeconds(60));

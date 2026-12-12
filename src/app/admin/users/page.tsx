@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Copy, History, KeyRound, Pencil, Laptop, Lock, MessageCircle, MessageSquare, Plus, Send, Smartphone, Tablet, UserCog, UserPlus, X } from 'lucide-react';
+import { Copy, History, KeyRound, Pencil, Laptop, Lock, MessageCircle, MessageSquare, Plus, Send, Smartphone, Sparkles, Tablet, UserCog, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { crm } from '@/lib/sync/api-client';
 import { useAccess, type PageKey, place } from '@/lib/crm/access';
@@ -13,8 +13,8 @@ interface RoleInfo { role: string; label: string; users: number; editable: boole
 interface FieldRoleInfo { role: string; label: string; description?: string | null; custom: boolean; users: number }
 interface RolesResponse { pages: PageKey[]; roles: RoleInfo[]; fieldAgents: number; fieldRoles?: FieldRoleInfo[] }
 interface Person { agentId: string; name: string; phone: string; email?: string | null; role: string; kind: 'field' | 'dashboard'; district: string; block: string; isActive: boolean; lastSignIn?: string | null; onOneTimePassword?: boolean; sessions?: Session[]; fieldBlock?: string | null; photoUrl?: string | null }
-interface Session { id: string; deviceType: 'desktop' | 'tablet' | 'phone'; signedInAt: string; lastSeenAt?: string | null; device?: string | null; ip?: string | null }
-const DEV = { desktop: { label: 'Laptop', icon: Laptop }, tablet: { label: 'Tablet', icon: Tablet }, phone: { label: 'Phone', icon: Smartphone } } as const;
+interface Session { id: string; deviceType: 'desktop' | 'tablet' | 'phone' | 'claude'; signedInAt: string; lastSeenAt?: string | null; device?: string | null; ip?: string | null }
+const DEV = { desktop: { label: 'Laptop', icon: Laptop }, tablet: { label: 'Tablet', icon: Tablet }, phone: { label: 'Phone', icon: Smartphone }, claude: { label: 'Claude', icon: Sparkles } } as const;
 
 const PAGE_LABELS: Record<PageKey, string> = {
   dashboard: 'Command centre', calls: 'Daily calls', desk: 'Referral desk', pipeline: 'Referral pipeline', partners: 'Partners',

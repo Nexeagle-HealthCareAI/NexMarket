@@ -2,7 +2,7 @@
 
 import { Fragment, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, History, Laptop, LogIn, LogOut, Minus, Pencil, Plus, RotateCcw, Search, Smartphone, Tablet, UserX, KeyRound } from 'lucide-react';
+import { ChevronDown, ChevronRight, History, Laptop, LogIn, LogOut, Minus, Pencil, Plus, RotateCcw, Search, Smartphone, Sparkles, Tablet, UserX, KeyRound } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, fmt, initials, Modal, PageHead, Pill, Skeleton, useLoader, type Tone } from '@/components/crm/ui';
 import { Pager } from '@/components/crm/Pager';
@@ -28,6 +28,7 @@ const ACTIONS: Record<string, { label: string; tone: Tone; icon: typeof Plus }> 
 };
 const DEVICES: Record<string, { label: string; icon: typeof Laptop }> = {
   desktop: { label: 'Laptop', icon: Laptop }, tablet: { label: 'Tablet', icon: Tablet }, phone: { label: 'Phone', icon: Smartphone },
+  claude: { label: 'Claude', icon: Sparkles },
 };
 
 const istDay = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -76,7 +77,7 @@ function Who({ row }: { row: AuditRow }) {
         <span className="crm-cell-sub" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           {row.actorId !== 'system' && <span>{row.actorId}</span>}
           {D && <span className="au-dev" title={D.label}><D.icon size={12} aria-hidden /> {D.label}</span>}
-          <span>{D ? '· ' : ''}{row.source === 'app' ? 'App' : row.source === 'crm' ? 'CRM' : 'Automatic'}</span>
+          <span>{D ? '· ' : ''}{row.source === 'app' ? 'App' : row.source === 'crm' ? 'CRM' : row.source === 'claude' ? 'Claude' : 'Automatic'}</span>
         </span>
       </span>
     </span>

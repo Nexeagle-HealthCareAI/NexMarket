@@ -15,8 +15,10 @@ namespace SeemanchalOutreach.Api.Services
     public static class DeviceKinds
     {
         public const string Desktop = "desktop", Tablet = "tablet", Phone = "phone";
+        /// <summary>A Claude connection (the NexMarket connector): its own kind, so signing in on a laptop never ends it.</summary>
+        public const string Claude = "claude";
 
-        public static string Label(string? kind) => kind switch { Phone => "phone", Tablet => "tablet", _ => "laptop or desktop" };
+        public static string Label(string? kind) => kind switch { Phone => "phone", Tablet => "tablet", Claude => "Claude connection", _ => "laptop or desktop" };
 
         /// <summary>The app says what it is (X-Device-Type); otherwise the browser's user agent decides.</summary>
         public static string Detect(HttpRequest req)
@@ -49,6 +51,7 @@ namespace SeemanchalOutreach.Api.Services
         public string? ActorName => U?.FindFirst(ClaimTypes.Name)?.Value ?? (Ctx == null ? "System" : null);
         public string? ActorRole => U?.FindFirst(ClaimTypes.Role)?.Value;
         public string Source => Ctx == null ? "system"
+            : U?.FindFirst("dtype")?.Value == DeviceKinds.Claude ? "claude"
             : string.Equals(Ctx.Request.Headers["X-Client"].ToString(), "mobile", StringComparison.OrdinalIgnoreCase) ? "app" : "crm";
         public string? DeviceId => U?.FindFirst("did")?.Value;
         public string? DeviceType => U?.FindFirst("dtype")?.Value ?? (Ctx == null ? null : DeviceKinds.Detect(Ctx.Request));

@@ -421,38 +421,6 @@ namespace SeemanchalOutreach.Api.Controllers
             Response.Cookies.Delete(AuthCookies.RefreshToken, new CookieOptions { Path = "/api/v1/auth" });
         }
 
-        private string GenerateJwt(FieldAgent agent, AgentRefreshToken session)
-        {
-            var signingKey = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured.");
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
-            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            double.TryParse(_config["Jwt:ExpiryHours"], out var expiryHours);
-            if (expiryHours <= 0) expiryHours = 12;
-
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, agent.Id.ToString()),
-                new Claim("agentId", agent.AgentId),
-                new Claim(ClaimTypes.Name, agent.Name),
-                new Claim(ClaimTypes.Role, agent.Role),
-                // Which session this token belongs to: checked on every request, so a session
-                // replaced by a newer sign-in stops working straight away.
-                new Claim("sid", session.Id.ToString()),
-                new Claim("did", session.DeviceId),
-                new Claim("dtype", session.DeviceType ?? DeviceKinds.Desktop),
-                // Which organisation this person belongs to: every request with this token goes to that organisation's database.
-                new Claim(OrgDirectory.Claim, OrgScope.Current?.Key ?? ""),
-            };
-
-            var token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddHours(expiryHours),
-                signingCredentials: credentials);
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
-        }
+        private string GenerateJwt(FieldAgent agent, AgentRefreshToken session) => AuthTokens.Jwt(_config, agent, session);
     }
 }

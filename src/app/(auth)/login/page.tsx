@@ -23,6 +23,8 @@ function clearSignedOut() {
 }
 
 const LAST_USER_KEY = 'nx.lastUserId';
+/** A page to return to after signing in (set by /connect/claude). */
+const NEXT_KEY = 'nx.next';
 
 /** The server's reason, without the request details ("API /api/v1/auth/login → 401: {…}"). */
 function loginError(err: unknown): { message: string; lockedUntil?: number } {
@@ -199,8 +201,13 @@ export default function LoginPage() {
 
       rememberPlace(auth.orgPlace);   // the organisation's own wording, right from the first screen
 
+      // Sent here from another page that needs a sign-in (for now only Claude's Allow page): go back to it.
+      let next = '';
+      try { next = sessionStorage.getItem(NEXT_KEY) ?? ''; sessionStorage.removeItem(NEXT_KEY); } catch { /* storage off */ }
       if (auth.mustChangePassword) {
         router.push('/change-password');
+      } else if (next.startsWith('/connect/')) {
+        router.push(next);
       } else if (isDashboardRole(auth.role)) {
         router.push('/admin/dashboard');
       } else {
