@@ -55,7 +55,11 @@ function Allow() {
   useEffect(() => {
     let off = false;
     (async () => {
-      if (!req) { setError('Nothing to connect right now. In Claude, open Settings → Connectors → NexMarket and press Connect; Claude opens this page with its request.'); void loadList(); return; }
+      if (!req) {
+        // Lets an admin's trace show that this page opened without Claude's request.
+        crm.get('/api/v1/connect/claude/request?req=').catch(() => undefined);
+        setError('Nothing to connect right now. In Claude, open Settings → Connectors → NexMarket and press Connect; Claude opens this page with its request.'); void loadList(); return;
+      }
       try {
         const a = await crm.get<Ask>(`/api/v1/connect/claude/request?req=${encodeURIComponent(req)}`);
         if (!off) { setAsk(a); void loadList(); }

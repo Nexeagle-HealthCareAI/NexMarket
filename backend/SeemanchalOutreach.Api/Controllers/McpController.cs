@@ -39,6 +39,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var bearer = Request.Headers.Authorization.ToString();
             if (User.Identity?.IsAuthenticated != true || !bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
+                ClaudeConnector.Trace("mcp", false, $"no valid token (header {(bearer.Length > 0 ? "sent" : "missing")}) · {Request.Headers.UserAgent}");
                 Response.Headers.WWWAuthenticate =
                     $"Bearer resource_metadata=\"{ClaudeConnectController.Base(Request)}/.well-known/oauth-protected-resource\", scope=\"{ClaudeConnector.Scope}\"";
                 return Unauthorized(new { error = "invalid_token", error_description = "Sign in to NexMarket." });
@@ -73,6 +74,7 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 case "initialize":
                 {
+                    ClaudeConnector.Trace("mcp", true, $"Claude started a session as {User.AgentIdOf()}");
                     var asked = prms?["protocolVersion"]?.GetValue<string>();
                     return Result(id, new JsonObject
                     {

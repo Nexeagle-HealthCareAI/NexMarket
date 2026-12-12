@@ -84,6 +84,15 @@ namespace SeemanchalOutreach.Api.Services
             return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(hashed), Encoding.ASCII.GetBytes(challenge));
         }
 
+        // ── Trace ── the last steps of connecting, so an admin can see where a connection stops (no tokens or codes kept).
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<object> _trace = new();
+        public static void Trace(string step, bool ok, string detail)
+        {
+            _trace.Enqueue(new { at = DateTime.UtcNow, step, ok, detail = detail.Length > 300 ? detail[..300] : detail });
+            while (_trace.Count > 60) _trace.TryDequeue(out _);
+        }
+        public static object[] TraceList() => _trace.Reverse().ToArray();
+
         public static bool Expired(long unixSeconds) => DateTimeOffset.UtcNow.ToUnixTimeSeconds() > unixSeconds;
         public static long In(TimeSpan t) => DateTimeOffset.UtcNow.Add(t).ToUnixTimeSeconds();
 

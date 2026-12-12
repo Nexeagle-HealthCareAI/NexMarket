@@ -66,6 +66,7 @@ namespace SeemanchalOutreach.Api.Controllers
         [AllowAnonymous]
         public IActionResult ProtectedResource()
         {
+            ClaudeConnector.Trace("discovery", true, "protected-resource " + Request.Path + " · " + Agent());
             var b = Base(Request);
             return Ok(new
             {
@@ -82,6 +83,7 @@ namespace SeemanchalOutreach.Api.Controllers
         [AllowAnonymous]
         public IActionResult AuthorizationServer()
         {
+            ClaudeConnector.Trace("discovery", true, "authorization-server " + Request.Path + " · " + Agent());
             var b = Base(Request);
             return Ok(new
             {
@@ -108,8 +110,10 @@ namespace SeemanchalOutreach.Api.Controllers
         public IActionResult Register([FromBody] ClaudeRegisterDto dto)
         {
             var uris = (dto.Redirect_uris ?? new()).Where(u => !string.IsNullOrWhiteSpace(u)).Distinct().Take(10).ToList();
+            ClaudeConnector.Trace("register", true, $"asked: {dto.Client_name} → {string.Join(", ", uris)} · {Agent()}");
             if (uris.Count == 0) return BadRequest(new { error = "invalid_redirect_uri", error_description = "Give at least one redirect_uri." });
             var bad = uris.FirstOrDefault(u => !ClaudeConnector.AllowedRedirect(u));
+            if (bad != null) ClaudeConnector.Trace("register", false, "refused redirect " + bad);
             if (bad != null) return BadRequest(new { error = "invalid_redirect_uri", error_description = "NexMarket only connects to Claude (claude.ai, claude.com or this computer)." });
             var name = (dto.Client_name ?? "Claude").Trim();
             if (name.Length is 0 or > 80) name = "Claude";
@@ -137,12 +141,16 @@ namespace SeemanchalOutreach.Api.Controllers
             [FromQuery(Name = "code_challenge_method")] string? method, [FromQuery] string? state)
         {
             var client = ClaudeConnector.Read<ClaudeClient>(_config, "client", clientId);
+            ClaudeConnector.Trace("authorize", client != null, $"type={responseType} method={method} redirect={redirectUri} challenge={(challenge?.Length ?? 0)} chars, client {(client == null ? "NOT recognised" : client.N)} · {Agent()}");
             if (client == null) return Oops("This connection to NexMarket isn't recognised. Remove the connector in Claude and add it again.");
             var redirect = redirectUri ?? (client.R.Count == 1 ? client.R[0] : null);
             if (redirect == null || !client.R.Contains(redirect)) return Oops("Claude asked to be sent back to an address it didn't register.");
             // From here on, problems go back to Claude, which shows them to the person.
-            IActionResult Back(string error, string text) =>
-                Redirect(Url(redirect, ("error", error), ("error_description", text), ("state", state)));
+            IActionResult Back(string error, string text)
+            {
+                ClaudeConnector.Trace("authorize", false, error + ": " + text);
+                return Redirect(Url(redirect, ("error", error), ("error_description", text), ("state", state)));
+            }
             if (responseType != "code") return Back("unsupported_response_type", "NexMarket only supports response_type=code.");
             if (method != "S256" || string.IsNullOrWhiteSpace(challenge) || challenge.Length is < 43 or > 128)
                 return Back("invalid_request", "NexMarket needs PKCE with S256.");
@@ -150,7 +158,9 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 C = clientId!, N = client.N, R = redirect, S = state, Ch = challenge, X = ClaudeConnector.In(ClaudeConnector.RequestLife),
             });
-            return Redirect($"{Frontend()}/connect/claude?req={Uri.EscapeDataString(req)}");
+            var to = $"{Frontend()}/connect/claude?req={Uri.EscapeDataString(req)}";
+            ClaudeConnector.Trace("authorize", true, "sent the browser to " + to[..Math.Min(to.Length, 70)] + "…");
+            return Redirect(to);
         }
 
         private static ContentResult Oops(string text) => new()
@@ -171,6 +181,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public async Task<IActionResult> Request_([FromQuery] string? req, [FromServices] IMarketingDbContext db, CancellationToken ct)
         {
             var r = ClaudeConnector.Read<ClaudeAuthRequest>(_config, "request", req);
+            ClaudeConnector.Trace("allow-page", r != null && !ClaudeConnector.Expired(r.X), $"{User.AgentIdOf()} opened the Allow page, request {(r == null ? (string.IsNullOrEmpty(req) ? "MISSING" : "NOT valid") : ClaudeConnector.Expired(r.X) ? "expired" : "ok")}");
             if (r == null || ClaudeConnector.Expired(r.X)) return BadRequest(new { message = "This link has expired. Start again from Claude." });
             var me = await db.Agents.AsNoTracking().FirstOrDefaultAsync(a => a.AgentId == User.AgentIdOf(), ct);
             if (me == null) return Unauthorized();
@@ -193,6 +204,7 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var r = ClaudeConnector.Read<ClaudeAuthRequest>(_config, "request", dto.Req);
             if (r == null || ClaudeConnector.Expired(r.X)) return BadRequest(new { message = "This link has expired. Start again from Claude." });
+            ClaudeConnector.Trace("approve", r != null, $"{User.AgentIdOf()} pressed {(dto.Allow ? "Allow" : "Cancel")}");
             if (!dto.Allow) return Ok(new { redirect = Url(r.R, ("error", "access_denied"), ("error_description", "Not allowed in NexMarket."), ("state", r.S)) });
 
             var me = await db.Agents.FirstOrDefaultAsync(a => a.AgentId == User.AgentIdOf(), ct);
@@ -233,6 +245,7 @@ namespace SeemanchalOutreach.Api.Controllers
             [FromForm(Name = "client_id")] string? clientId, [FromForm(Name = "refresh_token")] string? refresh, CancellationToken ct)
         {
             Response.Headers.CacheControl = "no-store";
+            ClaudeConnector.Trace("token", true, $"grant={grant} code={(code == null ? "none" : "yes")} verifier={(verifier == null ? "none" : "yes")} redirect={redirectUri} · {Agent()}");
             if (grant == "authorization_code")
             {
                 var c = ClaudeConnector.Read<ClaudeCode>(_config, "code", code);
@@ -264,7 +277,12 @@ namespace SeemanchalOutreach.Api.Controllers
             return Fail("unsupported_grant_type", "Use authorization_code or refresh_token.");
         }
 
-        private static ObjectResult Fail(string error, string text) => new(new { error, error_description = text }) { StatusCode = StatusCodes.Status400BadRequest };
+        private static ObjectResult Fail(string error, string text)
+        {
+            ClaudeConnector.Trace("token", false, error + ": " + text);
+            return Fail0(error, text);
+        }
+        private static ObjectResult Fail0(string error, string text) => new(new { error, error_description = text }) { StatusCode = StatusCodes.Status400BadRequest };
 
         /// <summary>Nobody is signed in to the token endpoint, so the organisation comes from the code or the refresh token.</summary>
         private async Task<IActionResult> InOrgAsync(string orgKey, Func<IMarketingDbContext, Task<IActionResult>> work)
@@ -293,6 +311,7 @@ namespace SeemanchalOutreach.Api.Controllers
             await db.SaveChangesAsync(ct);
             SessionGuard.Forget(_cache, s.Id);
             var hours = AuthTokens.ExpiryHours(_config);
+            ClaudeConnector.Trace("token", true, $"issued tokens to {agent.AgentId}");
             return Ok(new
             {
                 access_token = AuthTokens.Jwt(_config, agent, s),
@@ -302,6 +321,17 @@ namespace SeemanchalOutreach.Api.Controllers
                 scope = ClaudeConnector.Scope,
             });
         }
+
+        private string Agent()
+        {
+            var ua = Request.Headers.UserAgent.ToString();
+            return (ua.Length > 60 ? ua[..60] : ua) + " " + DeviceKinds.Ip(HttpContext);
+        }
+
+        /// <summary>Admins: the last steps of connecting Claude, to see where a connection stops.</summary>
+        [HttpGet("api/v1/connect/claude/trace")]
+        [Authorize(Roles = "Admin,admin")]
+        public IActionResult TraceList() => Ok(ClaudeConnector.TraceList());
 
         // ── The person's own Claude connections ──────────────────────────────────────
 
