@@ -197,9 +197,24 @@ namespace SeemanchalOutreach.Api.Services
                 if (heading.Length == 0 && paras.Count == 0 && points.Count == 0) continue;
                 var s = new JsonObject { ["heading"] = heading, ["paragraphs"] = Arr(paras) };
                 if (points.Count > 0) s["points"] = Arr(points);
+                // Lines after the list: the website shows them below the points.
+                if (Texts(sec["closing"], 20) is { Count: > 0 } closing) s["closing"] = Arr(closing);
                 sections.Add(s);
             }
             o["sections"] = sections;
+            // The opening paragraphs, the questions at the end and the title and description in Google.
+            // The website shows all of them; without them here, editing an article in the CRM would drop them.
+            if (Texts(d["intro"], 10) is { Count: > 0 } intro) o["intro"] = Arr(intro);
+            var faqs = new JsonArray();
+            foreach (var f in (d["faqs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Take(15))
+            {
+                var q = Text(f["question"]); var a = Text(f["answer"]);
+                if (q.Length == 0 || a.Length == 0) continue;
+                faqs.Add(new JsonObject { ["question"] = q, ["answer"] = a });
+            }
+            if (faqs.Count > 0) o["faqs"] = faqs;
+            if (Text(d["seoTitle"]) is { Length: > 0 } seoTitle) o["seoTitle"] = seoTitle.Length > 120 ? seoTitle[..120] : seoTitle;
+            if (Text(d["seoDescription"]) is { Length: > 0 } seoDesc) o["seoDescription"] = seoDesc.Length > 300 ? seoDesc[..300] : seoDesc;
             var refs = new JsonArray();
             foreach (var r in (d["references"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Take(20))
             {
@@ -386,7 +401,11 @@ namespace SeemanchalOutreach.Api.Services
             var img = d["image"] as JsonObject;
             var src = pictureUrl ?? Text(img?["src"]);
             if (src.Length > 0) o["image"] = new JsonObject { ["src"] = src, ["alt"] = Text(img?["alt"]) };
+            if (d["seoTitle"] != null) o["seoTitle"] = d["seoTitle"]!.DeepClone();
+            if (d["seoDescription"] != null) o["seoDescription"] = d["seoDescription"]!.DeepClone();
+            if (d["intro"] != null) o["intro"] = d["intro"]!.DeepClone();
             o["sections"] = d["sections"]!.DeepClone();
+            if (d["faqs"] != null) o["faqs"] = d["faqs"]!.DeepClone();
             if (d["references"] != null) o["references"] = d["references"]!.DeepClone();
             if (d["related"] != null) o["related"] = d["related"]!.DeepClone();
             return o;

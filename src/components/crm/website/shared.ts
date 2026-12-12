@@ -29,7 +29,7 @@ export interface Data {
   me: { write: boolean; review: boolean; publish: boolean; develop: boolean }; setup: Setup; aiOn: boolean; items: Row[]; publishes: Job[];
   faqCategories: string[]; siteFields: { key: string; label: string }[]; limits: { title: number; excerptMin: number; excerptMax: number }; types: TypeDef[];
 }
-export interface Section { heading: string; paragraphs: string[]; points?: string[] }
+export interface Section { heading: string; paragraphs: string[]; points?: string[]; closing?: string[] }
 export interface Doc {
   slug?: string; title?: string; excerpt?: string; departmentId?: string; author?: string; image?: { src?: string; alt?: string };
   sections?: Section[]; references?: { label: string; url: string }[];

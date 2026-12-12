@@ -28,7 +28,8 @@ export function StatusPills({ r }: { r: Row }) {
   );
 }
 
-interface EditSection { heading: string; text: string; points: string }
+/** closing: lines shown after the list; kept as they are, since the editor doesn't show them yet. */
+interface EditSection { heading: string; text: string; points: string; closing?: string[] }
 
 export function Editor({ id, data, embedded, onBack, onOpen, onChanged, say }: { id: string; data: Data; embedded?: boolean; onBack: () => void; onOpen?: (id: string) => void; onChanged: () => void; say: (m: string) => void }) {
   const [one, setOne] = useState<One | null>(null);
@@ -58,7 +59,7 @@ export function Editor({ id, data, embedded, onBack, onOpen, onChanged, say }: {
     try {
       const o = await crm.get<One>(`/api/v1/website/${id}`);
       setOne(o); setDoc(o.data);
-      setSecs((o.data.sections ?? []).map((s) => ({ heading: s.heading, text: toParas(s.paragraphs), points: toLines(s.points) })));
+      setSecs((o.data.sections ?? []).map((s) => ({ heading: s.heading, text: toParas(s.paragraphs), points: toLines(s.points), closing: s.closing })));
       setDirty(false); setErr(null);
     } catch (e) { setErr(errText(e)); }
   }, [id]);
@@ -78,7 +79,7 @@ export function Editor({ id, data, embedded, onBack, onOpen, onChanged, say }: {
   }, [dirty]);
 
   const built = useMemo<Doc>(() => (one?.item.type === 'article'
-    ? { ...doc, sections: secs.map((s) => ({ heading: s.heading, paragraphs: fromParas(s.text), points: fromLines(s.points) })) } : doc), [doc, secs, one?.item.type]);
+    ? { ...doc, sections: secs.map((s) => ({ heading: s.heading, paragraphs: fromParas(s.text), points: fromLines(s.points), ...(s.closing?.length ? { closing: s.closing } : {}) })) } : doc), [doc, secs, one?.item.type]);
 
   // Autosave: a few seconds after the last change, the draft is saved without leaving the page.
   const canWrite = !!one && me.write && !one.item.archived && one.item.status !== 'publishing';
