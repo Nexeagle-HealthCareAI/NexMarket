@@ -578,7 +578,7 @@ namespace SeemanchalOutreach.Api.Services
         {
             var g = GoogleConfig.Load(_settings);
             if (!g.Connected || g.GbpAccount == null || g.GbpLocation == null) return SocialResult.Fail("Google Business Profile isn't connected. Pick the profile in Google → Setup.");
-            var body = new Dictionary<string, object> { ["languageCode"] = "en", ["summary"] = text, ["topicType"] = "STANDARD" };
+            var body = new Dictionary<string, object> { ["languageCode"] = Regex.IsMatch(text, @"[\u0900-\u097F]") ? "hi" : "en", ["summary"] = text, ["topicType"] = "STANDARD" };
             if (linkUrl != null) body["callToAction"] = new { actionType = "LEARN_MORE", url = linkUrl };
             if (picture?.PublicUrl != null) body["media"] = new[] { new { mediaFormat = "PHOTO", sourceUrl = picture.PublicUrl } };
             var r = await _google.PostAsync(g, $"https://mybusiness.googleapis.com/v4/{g.GbpAccount}/{g.GbpLocation}/localPosts", body, ct);

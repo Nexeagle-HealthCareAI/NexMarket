@@ -93,6 +93,37 @@ namespace SeemanchalOutreach.Api.Services
             return new BrandDraft(title, body, chans, missed);
         }
 
+        public sealed record GPostDraft(string Title, List<string> Points, string Text);
+
+        /// <summary>
+        /// A post for the doctor's Google Business Profile: the card's headline and three short points, and the post text,
+        /// in Hindi (Devanagari), Hinglish or English. Only the topic and search phrase go to the AI.
+        /// </summary>
+        public async Task<GPostDraft> GooglePostDraftAsync(string who, string topic, string search, string lang, string doctor, CancellationToken ct)
+        {
+            SpendWebsite(who);
+            var language = lang switch
+            {
+                "hi" => "simple Hindi in Devanagari script",
+                "en" => "simple English",
+                _ => "simple Hinglish (Hindi in Roman letters, as people type on WhatsApp)",
+            };
+            var schema = Schema(Obj(("title", Str()), ("points", Arr(Str(), 3)), ("text", Str())), "title", "points", "text");
+            var user = $"Topic: {topic}\nSearch it should answer on Google: {search}\nThe doctor: {doctor}\nLanguage: {language}\n\nWrite a Google Business Profile post:\n" +
+                "- title: the card headline, under 45 characters, a question or a plain statement.\n" +
+                "- points: exactly 3 short points for the card, each under 40 characters, in the same language.\n" +
+                "- text: the post, 350 to 700 characters, in the same language. The first sentence answers the question, because Google shows only the start. " +
+                "Use the place name Purnia once, naturally. Say when to see a doctor the same day. No phone numbers, no links, no hashtags, no emoji, " +
+                "no medicine names. End with a new line: '– " + doctor.Split(',')[0].Trim() + ", MCh Urologist, Purnia'.";
+            var json = await AskJsonAsync(who, BrandVoice, user, "google_post", schema, fast: false, ct, temperature: 0.4);
+            var title = json["title"]?.ToString()?.Trim() ?? "";
+            var points = (json["points"] as JsonArray)?.Select(x => x?.ToString()?.Trim() ?? "").Where(x => x.Length > 0).Take(3).ToList() ?? new();
+            var text = json["text"]?.ToString()?.Trim() ?? "";
+            if (title.Length == 0 || text.Length < 80 || points.Count < 2) throw new ChatAiException(502, "The AI's post came back incomplete. Try again.");
+            if (title.Length > 70) title = title[..70];
+            return new GPostDraft(title, points.Select(x => x.Length > 60 ? x[..60] : x).ToList(), text);
+        }
+
         /// <summary>The answer in Hindi, Bengali or Urdu, keeping its meaning exactly; for the doctor to check.</summary>
         public async Task<string> BrandTranslateAsync(string who, string body, string language, CancellationToken ct)
         {

@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, Globe, LayoutDashboard, Lightbulb, MapPin, Megaphone, PlaySquare, Search, Settings2, Star } from 'lucide-react';
+import { Bot, Globe, LayoutDashboard, Lightbulb, MapPin, Megaphone, Newspaper, PlaySquare, Search, Settings2, Star } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, canView, useAccess, place } from '@/lib/crm/access';
 import AnalystPanel from '@/components/crm/AnalystPanel';
@@ -14,6 +14,7 @@ import { AdsTab, ListingTab, SearchTab, WebsiteTab, YoutubeTab } from '@/compone
 import { SOURCE_COLOR } from '@/components/crm/google/shared';
 import { GoogleSetup } from '@/components/crm/google/GoogleSetup';
 import { KeywordPlanner } from '@/components/crm/google/KeywordPlanner';
+import { GooglePosts } from '@/components/crm/google/GooglePosts';
 
 /** One tab per Google account, each with its own numbers and breakdowns, around an overview, the reviews, the analyst and setup. */
 const TABS = [
@@ -22,6 +23,7 @@ const TABS = [
   { key: 'website', label: 'Website', icon: Globe, admin: false, dates: true, source: 'ga4' },
   { key: 'listing', label: 'Maps listing', icon: MapPin, admin: false, dates: true, source: 'gbp' },
   { key: 'reviews', label: 'Reviews', icon: Star, admin: false, dates: false, source: null },
+  { key: 'posts', label: 'Posts', icon: Newspaper, admin: false, dates: false, source: null },
   { key: 'youtube', label: 'YouTube', icon: PlaySquare, admin: false, dates: true, source: 'youtube' },
   { key: 'ads', label: 'Google Ads', icon: Megaphone, admin: false, dates: true, source: 'google_ads' },
   { key: 'planner', label: 'Keyword Planner', icon: Lightbulb, admin: false, dates: false, source: null },
@@ -116,6 +118,7 @@ function GooglePage() {
       {tab === 'search' && <SearchTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'website' && <WebsiteTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'listing' && <ListingTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'posts' && <GooglePosts canEdit={canEdit(access, 'social')} canApprove={canEdit(access, 'website_review')} toast={showToast} />}
       {tab === 'reviews' && <GoogleReviews canReply={canEdit(access, 'social')} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'youtube' && <YoutubeTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ads' && <AdsTab range={range} onTab={(t) => go(t)} toast={showToast} />}
