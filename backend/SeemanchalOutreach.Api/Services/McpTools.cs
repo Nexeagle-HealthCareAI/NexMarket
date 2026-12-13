@@ -230,6 +230,38 @@ namespace SeemanchalOutreach.Api.Services
                     ("daily", P("number", "New daily budget in rupees.")), ("confirm", P("boolean", "The user agreed to a big raise."))),
                 false, Destructive: true, OpenWorld: true),
 
+            // ── Health camps: disease data ──
+            new("camp_disease_options", "Disease data options", "What the disease register accepts: the condition list, age bands, districts with their blocks and panchayats, recent camps (id, title, date, block) and the most rows one save takes.",
+                "GET", "/api/v1/camps/disease/options", S(None), true),
+            new("camp_disease_rows", "Disease data records", "The disease register as a table, newest first: date, disease, age group, gender, place, count, readings and the camp. No names are kept.",
+                "GET", "/api/v1/camps/disease/rows", S(None, From, To,
+                    ("block", P("string", "Only this block.")), ("campId", P("string", "Only rows linked to this camp.")),
+                    ("disease", P("string", "Only this disease.")), Page, ("pageSize", P("integer", "10 to 200. Default 50.")))), true),
+            new("camp_disease_add", "Add disease data", "Adds rows to the disease register, as the Add data grid does: one row per person (count 1, with readings) or per group. Never put names or phone numbers in any field. Run with dryRun true first: every row is checked and nothing is saved if any row needs fixing. Show the user what will be added before saving for real.",
+                "POST", "/api/v1/camps/disease/rows", S(new[] { "rows" },
+                    ("rows", new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["description"] = "The rows. Every value is text.",
+                        ["items"] = S(new[] { "disease" },
+                            ("date", P("string", "yyyy-MM-dd. Default today.")),
+                            ("disease", P("string", "Disease or complaint as written, up to 80 characters.")),
+                            ("age", P("string", "Age in years, or a band: 0-5, 6-14, 15-29, 30-44, 45-59, 60+. Empty if not noted.")),
+                            ("sex", P("string", "M, F or O. Empty if not noted.")),
+                            ("district", P("string", "District.")), ("block", P("string", "Block (needed).")),
+                            ("panchayat", P("string", "Panchayat; kept as text if not in the list.")),
+                            ("count", P("string", "How many people. Default 1; must be 1 when readings are given.")),
+                            ("bp", P("string", "e.g. 140/90.")), ("sugar", P("string", "mg/dL.")), ("weight", P("string", "kg.")),
+                            ("height", P("string", "cm.")), ("spo2", P("string", "%.")), ("pulse", P("string", "Per minute.")), ("temp", P("string", "°F."))),
+                    }),
+                    ("campId", P("string", "The camp these rows came from (id from camp_disease_options).")),
+                    ("dryRun", P("boolean", "true to check without saving.")),
+                    ("source", P("string", "upload for a typed-up sheet, grid for a few rows.", "upload", "grid"))),
+                false, Body: a => { a["source"] ??= "upload"; return a; }),
+            new("camp_disease_batch_remove", "Undo a disease data save", "Takes every row of one save (its batchId from camp_disease_add) out of the counts. Rows are kept, marked removed. Ask the user first.",
+                "POST", "/api/v1/camps/disease/batches/{batchId}/remove", S(new[] { "batchId" }, ("batchId", P("string", "The batchId camp_disease_add returned."))),
+                false, Destructive: true),
+
             // ── Team ──
             new("work_board", "Work board", "The team's work board: cards by status, owner and due date.",
                 "GET", "/api/v1/work", S(None), true),
@@ -353,6 +385,8 @@ namespace SeemanchalOutreach.Api.Services
                 403 => "This person's NexMarket role isn't allowed to do this.",
                 404 => "Not found in NexMarket.",
                 409 => "NexMarket wants a confirmation first.",
+                // 422 carries the per-row problems: hand them back so they can be fixed.
+                422 => "Nothing was saved. " + (body.Length < MaxText ? body : body[..MaxText]),
                 _ => $"NexMarket said {status}.",
             };
             return msg != null ? $"{msg} ({why})" : why + (body.Length is > 0 and < 500 ? " " + body : "");
