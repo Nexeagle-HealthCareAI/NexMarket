@@ -98,6 +98,7 @@ builder.Services.AddHttpClient("linkcheck", c => { c.Timeout = TimeSpan.FromSeco
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GitHubClient>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SitePublisher>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteInsights>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteIndexing>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteStarter>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SitePublishWorker>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.PresenceTracker>();

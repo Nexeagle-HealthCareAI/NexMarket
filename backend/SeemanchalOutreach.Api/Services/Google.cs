@@ -945,7 +945,15 @@ namespace SeemanchalOutreach.Api.Services
                     var last = DateTime.TryParse(cfg.SyncedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : (DateTime?)null;
                     var due = last == null || IstClock.StartOfDayUtc(last.Value) < IstClock.TodayStartUtc;
                     if (cfg.Connected && cfg.AnySource && due && IstClock.NowIst.Hour >= 6)
+                    {
                         await scope.ServiceProvider.GetRequiredService<GoogleSyncService>().SyncAsync("auto", stoppingToken);
+                        // Then whether Google has indexed each website page (Search Console URL Inspection).
+                        if (cfg.GscSite != null)
+                        {
+                            try { await scope.ServiceProvider.GetRequiredService<SiteIndexing>().RunAsync("auto", stoppingToken); }
+                            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Website index check failed"); }
+                        }
+                    }
                 });
                 try { await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); }
                 catch (OperationCanceledException) { break; }
