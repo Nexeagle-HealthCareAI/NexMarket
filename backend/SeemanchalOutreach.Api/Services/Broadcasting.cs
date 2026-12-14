@@ -103,11 +103,31 @@ namespace SeemanchalOutreach.Api.Services
             };
         }
 
+        /// <summary>A broadcast's language: hi, en, bn or ur (anything else is Hindi).</summary>
+        public static string Lang(string? language) => language is "en" or "bn" or "ur" ? language : "hi";
+
         public static string Preview(string kind, string language, Dictionary<string, string> p, string recipientName)
         {
             var name = string.IsNullOrWhiteSpace(recipientName) ? "[Name]" : recipientName;
-            bool hi = language != "en";
             string note = Get(p, "note");
+            string extra = note != "" ? $"\n{note}" : "";
+            if (language == "bn")
+                return kind switch
+                {
+                    "doctor_availability" => $"প্রিয় {name},\n{Get(p, "doctorName")} ({Get(p, "department")}) {Get(p, "date")} তারিখে {Get(p, "timing")} OPD-তে রোগী দেখবেন।" + extra,
+                    "schedule_change" => $"প্রিয় {name},\n{Get(p, "doctorName")} ({Get(p, "department")})-এর OPD সময়ে পরিবর্তন: {Get(p, "details")}",
+                    "camp_invite" => $"প্রিয় {name},\n{Get(p, "place")}-তে {Get(p, "date")} তারিখে স্বাস্থ্য শিবির। {Get(p, "details")}".TrimEnd(),
+                    _ => $"প্রিয় {name},\n{Get(p, "message")}",
+                };
+            if (language == "ur")
+                return kind switch
+                {
+                    "doctor_availability" => $"آداب {name}،\n{Get(p, "doctorName")} ({Get(p, "department")}) {Get(p, "date")} کو {Get(p, "timing")} OPD میں موجود رہیں گے۔" + extra,
+                    "schedule_change" => $"آداب {name}،\n{Get(p, "doctorName")} ({Get(p, "department")}) کے OPD وقت میں تبدیلی: {Get(p, "details")}",
+                    "camp_invite" => $"آداب {name}،\n{Get(p, "place")} میں {Get(p, "date")} کو ہیلتھ کیمپ۔ {Get(p, "details")}".TrimEnd(),
+                    _ => $"آداب {name}،\n{Get(p, "message")}",
+                };
+            bool hi = language != "en";
             switch (kind)
             {
                 case "doctor_availability":

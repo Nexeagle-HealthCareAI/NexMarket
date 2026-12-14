@@ -332,7 +332,8 @@ namespace SeemanchalOutreach.Api.Services
                 await RecordAsync(msg, ct);
                 return msg;
             }
-            return await SendTemplateAsync(phone, name, lang == "en" ? cfg.EnglishCode : cfg.HindiCode, values, preview, source, by, leadId, broadcastId, ct);
+            var code = lang switch { "en" => cfg.EnglishCode, "bn" or "ur" => lang, _ => cfg.HindiCode };
+            return await SendTemplateAsync(phone, name, code, values, preview, source, by, leadId, broadcastId, ct);
         }
 
         private async Task RecordAsync(WaMessage msg, CancellationToken ct)

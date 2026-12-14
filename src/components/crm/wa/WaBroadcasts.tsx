@@ -52,6 +52,19 @@ const DEFAULT_TYPES = ['rmp_doctor', 'asha_worker', 'nursing_home', 'independent
 const NAME = '{name}';
 const WISH_TEMPLATE = 'nx_wishes';
 
+type Lang = 'hi' | 'en' | 'bn' | 'ur';
+const LANGS: { key: Lang; label: string; font?: string }[] = [
+  { key: 'hi', label: 'हिन्दी', font: "'Noto Sans Devanagari', Inter, sans-serif" },
+  { key: 'en', label: 'English' },
+  { key: 'bn', label: 'বাংলা', font: "'Noto Sans Bengali', Inter, sans-serif" },
+  { key: 'ur', label: 'اردو', font: "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Inter, sans-serif" },
+];
+/** Which approved template a ready-made message uses, by its "used for" label (WhatsApp → Account setup). */
+const USE_LABEL: Record<string, string> = {
+  doctor_availability: 'Broadcast: doctor available', schedule_change: 'Broadcast: schedule change',
+  camp_invite: 'Broadcast: health camp invite', general_update: 'Broadcast: general update',
+};
+
 function localInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -108,7 +121,7 @@ export function WaBroadcasts() {
   const [kind, setKind] = useState('wishes');
   const [params, setParams] = useState<Record<string, string>>({});
   const [doctorId, setDoctorId] = useState('');
-  const [language, setLanguage] = useState<'hi' | 'en'>('hi');
+  const [pickedLang, setLanguage] = useState<Lang>('hi');
   const [tplKey, setTplKey] = useState('');
   const [values, setValues] = useState<string[]>([]);
   const [media, setMedia] = useState<Media | null>(null);
@@ -138,6 +151,16 @@ export function WaBroadcasts() {
   }, [audienceBody]);
 
   const ready = !['template', 'wishes'].includes(kind);
+  // Templates that can go to many people: approved, with blanks only in the message.
+  const approved = useMemo(() => (tplL.data?.items ?? []).filter((t) => t.status === 'APPROVED' && (!t.headerFormat || t.headerFormat === 'TEXT' ? !/\{\{/.test(t.header ?? '') : true)), [tplL.data]);
+  // Only the languages this message has an approved template in, so nothing fails with "template doesn't exist".
+  const langs = useMemo(() => {
+    const have = new Set(approved.filter((t) => (kind === 'wishes' ? t.name === WISH_TEMPLATE : t.usedFor?.includes(USE_LABEL[kind] ?? '')))
+      .map((t) => t.language.split('_')[0]));
+    const list = LANGS.filter((l) => have.has(l.key));
+    return list.length ? list : LANGS.slice(0, 1);
+  }, [approved, kind]);
+  const language: Lang = langs.some((l) => l.key === pickedLang) ? pickedLang : langs[0].key;
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => {
@@ -147,9 +170,7 @@ export function WaBroadcasts() {
   }, [ready, kind, language, params]);
   useEffect(() => () => { if (media?.url) URL.revokeObjectURL(media.url); }, [media]);
 
-  // Templates that can go to many people: approved, with blanks only in the message.
-  const approved = useMemo(() => (tplL.data?.items ?? []).filter((t) => t.status === 'APPROVED' && (!t.headerFormat || t.headerFormat === 'TEXT' ? !/\{\{/.test(t.header ?? '') : true)), [tplL.data]);
-  const wishTpl = approved.find((t) => t.name === WISH_TEMPLATE);
+  const wishTpl = approved.find((t) => t.name === WISH_TEMPLATE && t.language.split('_')[0] === language) ?? approved.find((t) => t.name === WISH_TEMPLATE);
   const tpl = kind === 'wishes' ? wishTpl : approved.find((t) => `${t.name}|${t.language}` === tplKey);
   const needMedia = mediaKind(tpl?.headerFormat);
 
@@ -196,6 +217,23 @@ export function WaBroadcasts() {
   const sendKind = ready ? kind : 'template';
   const canLinkCamp = kind === 'camp_invite' || kind === 'template' || kind === 'general_update';
   const upcoming = (campsL.data ?? []).filter((c) => c.date >= todayIso);
+
+  const pickLang = (l: Lang) => {
+    setLanguage(l);
+    // The wishes template differs per language: start its blanks again from that language's sample.
+    if (kind === 'wishes') {
+      const t = approved.find((x) => x.name === WISH_TEMPLATE && x.language.split('_')[0] === l);
+      if (t) setValues(startValues(t));
+    }
+  };
+  const langPicker = (
+    <div role="group" aria-label="Language" className="crm-chips" style={{ alignItems: 'center' }}>
+      <span style={{ fontSize: 13, fontWeight: 600, marginRight: 6 }}>Language</span>
+      {langs.map((l) => (
+        <button key={l.key} type="button" className="crm-chip" aria-pressed={language === l.key} onClick={() => pickLang(l.key)} style={l.font ? { fontFamily: l.font } : undefined}>{l.label}</button>
+      ))}
+    </div>
+  );
 
   const problem = (): string | null => {
     if (ready) return missing.length ? 'Fill in the highlighted details first.' : null;
@@ -399,13 +437,10 @@ export function WaBroadcasts() {
                   {kind === 'schedule_change' && field('details', 'What changed', 'e.g. OPD moves to Tuesday and Thursday from next week', true)}
                   {kind === 'camp_invite' && field('details', "What's offered (optional)", 'e.g. Free BP, sugar and eye check-up', true)}
                   {kind === 'general_update' && field('message', 'Message', 'e.g. 24 × 7 emergency and ambulance now available', true)}
-                  <div role="group" aria-label="Language" className="crm-chips" style={{ alignItems: 'center' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, marginRight: 6 }}>Language</span>
-                    <button type="button" className="crm-chip" aria-pressed={language === 'hi'} onClick={() => setLanguage('hi')} style={{ fontFamily: "'Noto Sans Devanagari', Inter, sans-serif" }}>हिन्दी</button>
-                    <button type="button" className="crm-chip" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
-                  </div>
+                  {langPicker}
                 </>
               )}
+              {kind === 'wishes' && wishTpl && langs.length > 1 && langPicker}
 
               {kind === 'wishes' && !wishTpl && (
                 <div className="crm-note">{tplL.data ? <>The wishes template <code>{WISH_TEMPLATE}</code> isn&apos;t approved yet. Open the <strong>Templates</strong> tab → NexEagle templates → Install, then wait for Meta&apos;s approval (usually under an hour).</> : 'Loading templates…'}</div>

@@ -163,7 +163,7 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpPost("preview")]
         public IActionResult Preview([FromBody] BroadcastRequestDto dto)
         {
-            return Ok(new { text = PreviewFor(dto.Kind, dto.Language, dto.Params, "") });
+            return Ok(new { text = PreviewFor(dto.Kind, BroadcastComposer.Lang(dto.Language), dto.Params, "") });
         }
 
         [HttpPost("test")]
@@ -173,7 +173,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (err != null) return BadRequest(err);
             var phone = LeadInbox.NormalizePhone(dto.Phone);
             if (phone == null) return BadRequest("Enter a 10-digit mobile number.");
-            var lang = dto.Language == "en" ? "en" : "hi";
+            var lang = BroadcastComposer.Lang(dto.Language);
             var msg = dto.Kind == BroadcastComposer.AnyTemplate
                 ? await _outbox.SendTemplateAsync(phone, dto.Params["template"], dto.Params["templateLanguage"], ValuesFor(dto.Kind, dto.Params, "Test"),
                     BroadcastComposer.HeaderOf(dto.Params), PreviewFor(dto.Kind, lang, dto.Params, "Test"), "test", User.AgentIdOf(), null, null, ct)
@@ -188,7 +188,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var err = Check(dto.Kind, dto.Params);
             if (err != null) return BadRequest(err);
             if (BroadcastPeople.GroupsOf(dto.Audience).Count == 0) return BadRequest("Choose who to send it to.");
-            var lang = dto.Language == "en" ? "en" : "hi";
+            var lang = BroadcastComposer.Lang(dto.Language);
             var (people, _) = await BroadcastPeople.ResolveAsync(_db, dto.Audience, ct);
             int count = people.Count;
             if (count == 0) return BadRequest("Nobody matches this audience.");
