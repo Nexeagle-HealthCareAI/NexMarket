@@ -962,6 +962,12 @@ namespace SeemanchalOutreach.Api.Services
                             try { await scope.ServiceProvider.GetRequiredService<SeoListing>().RefreshAsync("auto", stoppingToken); }
                             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Listing check failed"); }
                         }
+                        // Mondays: how fast the main pages load on a phone (PageSpeed Insights, a few minutes in the background).
+                        if (AttendanceService.TodayIst.DayOfWeek == DayOfWeek.Monday)
+                        {
+                            try { await scope.ServiceProvider.GetRequiredService<SeoSpeed>().StartAsync("auto", stoppingToken); }
+                            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Page speed check failed to start"); }
+                        }
                     }
                 });
                 try { await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); }

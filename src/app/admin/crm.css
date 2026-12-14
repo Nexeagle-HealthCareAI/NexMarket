@@ -6139,3 +6139,4 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .seo-stars li { display: grid; grid-template-columns: 28px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
 .seo-stars .seo-meter { margin-top: 0; }
 @media (max-width: 640px) { .seo-review-split { grid-template-columns: 1fr; } }
+.seo-bad-text { color: var(--bad); font-weight: 700; }

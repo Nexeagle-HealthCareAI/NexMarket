@@ -275,7 +275,7 @@ namespace SeemanchalOutreach.Api.Services
             _ when path.StartsWith("/doctors/") => ("Physician", new[] { "Physician" }),
             _ when path.StartsWith("/blogs/") => ("MedicalWebPage or Article", new[] { "MedicalWebPage", "Article", "BlogPosting", "MedicalScholarlyArticle" }),
             _ when path.StartsWith("/services/") => ("MedicalWebPage or MedicalProcedure", new[] { "MedicalWebPage", "MedicalProcedure", "MedicalTherapy", "Service", "MedicalSpecialty" }),
-            _ when path.StartsWith("/areas/") => ("MedicalClinic or WebPage with areaServed", new[] { "MedicalClinic", "Hospital", "MedicalOrganization", "WebPage", "LocalBusiness", "Place" }),
+            _ when path.StartsWith("/areas/") => ("MedicalWebPage with the doctor and the town", new[] { "MedicalWebPage", "Physician", "MedicalClinic", "Hospital" }),
             _ => null,
         };
 
@@ -567,6 +567,13 @@ namespace SeemanchalOutreach.Api.Services
                 if (dirPrev >= 5 && dir7 <= dirPrev * 0.6) alerts.Add(new("directions", $"Direction requests fell to {dir7:0} last week from {dirPrev:0}.", "bad"));
             }
             if (snap.HasGoogleUpdated) alerts.Add(new("listing", "Google changed something on the listing. Check its suggested edits in the Business Profile.", "warn"));
+
+            // Speed on phones (part of technical health; checked on Mondays)
+            var speed = Load(SeoSpeed.Key, () => new SpeedReport());
+            foreach (var sp in SeoSpeed.Slow(speed).Take(5))
+                todos.Add(new($"speed:{sp.Path}", "Technical", $"{sp.Path} loads slowly on phones",
+                    $"Speed score {sp.Score?.ToString() ?? "–"} of 100" + (sp.Lcp != null ? $", main content after {sp.Lcp / 1000:0.0} s" : "") + (sp.Field == "SLOW" ? "; real visitors find it slow" : "")
+                    + (sp.Fixes.Count > 0 ? ". Biggest fixes: " + string.Join("; ", sp.Fixes) : "") + ".", "Developer", 60, sp.Path, ItemOf(sp.Path), "#81"));
 
             // Ranks (15)
             var ranks = await RanksAsync(8, ct);

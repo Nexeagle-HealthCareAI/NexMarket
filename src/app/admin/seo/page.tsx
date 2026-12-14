@@ -9,6 +9,7 @@ import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from
 import { SeoToday } from '@/components/crm/seo/Today';
 import { SeoRanks } from '@/components/crm/seo/Ranks';
 import { SeoPages } from '@/components/crm/seo/Pages';
+import { SeoSpeedCard } from '@/components/crm/seo/Speed';
 import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
 import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/shared';
 
@@ -38,11 +39,11 @@ function RanksTab({ toast, editable, reloadKey }: { toast: (m: string) => void; 
   return <SeoRanks data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
 }
 
-function PagesTab({ reloadKey }: { reloadKey: number }) {
+function PagesTab({ reloadKey, editable, isAdmin, toast }: { reloadKey: number; editable: boolean; isAdmin: boolean; toast: (m: string) => void }) {
   const { data, error, loading, reload } = useLoader(() => crm.get<PagesData>('/api/v1/seo/pages'), [reloadKey]);
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
-  return <SeoPages data={data} />;
+  return <div className="seo-today"><SeoSpeedCard editable={editable} isAdmin={isAdmin} toast={toast} /><SeoPages data={data} /></div>;
 }
 
 function ListingTab({ toast, canSend, reloadKey }: { toast: (m: string) => void; canSend: boolean; reloadKey: number }) {
@@ -92,7 +93,7 @@ function Seo() {
       </nav>
       {tab === 'today' && <TodayTab toast={showToast} reloadKey={reloadKey} />}
       {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
-      {tab === 'pages' && <PagesTab reloadKey={reloadKey} />}
+      {tab === 'pages' && <PagesTab reloadKey={reloadKey} editable={editable} isAdmin={!!access?.isAdmin} toast={showToast} />}
       {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} reloadKey={reloadKey} />}
       {toast}
     </main>
