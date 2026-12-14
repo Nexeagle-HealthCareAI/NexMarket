@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, FileText, Inbox, Lock, MessageCircle, Phone, PhoneCall, Plus, QrCode, Search, Send,
+  AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, Clock, FileText, Inbox, Lock, MessageCircle, Phone, PhoneCall, Plus, QrCode, Search, Send,
   StickyNote, TrendingUp, UserPlus, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
@@ -15,6 +15,7 @@ import { Pager } from '@/components/crm/Pager';
 import { QrPosterModal, type QrPosterInfo } from '@/components/crm/QrPoster';
 import { Empty, ErrorBox, friendlyError, initials, Modal, PageHead, Pill, Skeleton, useToast, type Tone } from '@/components/crm/ui';
 import { PLACEHOLDERS, WaMedia } from '@/components/crm/wa/WaInbox';
+import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '@/components/crm/leads/LeadProgress';
 
 // ─── Types ───
 interface Lead {
@@ -32,7 +33,7 @@ interface ListRes {
   counts: Record<string, number>; overdue: number; unread: number; replyTargetMinutes: number; whatsappConfigured: boolean;
 }
 interface Summary {
-  today: number; month: number; booked: number; arrived: number; admitted: number; medianReplyMinutes: number | null;
+  today: number; month: number; period?: { key: string; label: string; from: string; to: string }; booked: number; arrived: number; admitted: number; medianReplyMinutes: number | null;
   bySource: { source: string; label: string; n: number; arrived: number }[];
 }
 interface TimelineItem { id: string; at: string; type: 'activity' | 'message'; kind: string; msgType?: string | null; text: string; status?: string | null; error?: string | null; by?: string | null; byName?: string | null; media?: { mime?: string | null; file?: string | null } | null }
@@ -112,6 +113,11 @@ function LeadsPage() {
   const [ping, setPing] = useState(0);
   const [adding, setAdding] = useState(false);
   const [campQr, setCampQr] = useState(false);
+  const [period, setPeriod] = useState<PeriodPick>({ key: 'month' });
+  const [onlyPeriod, setOnlyPeriod] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
+  const periodQs = periodQuery(period);
+  const periodLabel = period.key === 'custom' ? (summary?.period?.label ?? 'Picked dates') : PERIODS.find((p) => p.key === period.key)?.label ?? 'This month';
   const [toast, showToast] = useToast();
 
   useEffect(() => { const t = setTimeout(() => setQDebounced(q.trim()), 300); return () => clearTimeout(t); }, [q]);
@@ -122,8 +128,9 @@ function LeadsPage() {
     if (qDebounced) sp.set('q', qDebounced);
     if (mine) sp.set('mine', 'true');
     if (unassigned) sp.set('unassigned', 'true');
-    return sp.toString();
-  }, [tab, source, qDebounced, mine, unassigned, page, size]);
+    const base = sp.toString();
+    return onlyPeriod ? `${base}&${periodQs}` : base;
+  }, [tab, source, qDebounced, mine, unassigned, page, size, onlyPeriod, periodQs]);
 
   const load = useCallback(async () => {
     try {
@@ -133,8 +140,8 @@ function LeadsPage() {
     } catch (e) { setError(friendlyError(e)); }
   }, [qs]);
   const loadSummary = useCallback(() => {
-    crm.get<Summary>('/api/v1/leads/summary').then(setSummary).catch(() => undefined);
-  }, []);
+    crm.get<Summary>(`/api/v1/leads/summary?${periodQs}`).then(setSummary).catch(() => undefined);
+  }, [periodQs]);
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
     const t = setInterval(() => { if (!document.hidden) void load(); }, 20000);
@@ -158,6 +165,7 @@ function LeadsPage() {
     <main className={`crm-page ld-page${selected ? ' has-sel' : ''}`}>
       <PageHead title="Leads inbox" sub="Everyone who might become a patient: WhatsApp messages, partner QR codes, camps, ads and calls to the desk. Reply fast, give each lead an owner, and follow it until they arrive.">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="crm-btn is-secondary" aria-pressed={showProgress} onClick={() => setShowProgress(!showProgress)}><BarChart3 size={16} aria-hidden /> {showProgress ? 'Hide progress' : 'Progress'}</button>
           <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden /> Conversion & learnings</Link>
           <button type="button" className="crm-btn is-secondary" onClick={() => setCampQr(true)}><QrCode size={16} aria-hidden /> Camp / poster QR</button>
           {editable && <button type="button" className="crm-btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add lead</button>}
@@ -173,9 +181,12 @@ function LeadsPage() {
         </div>
       )}
 
-      <section className="ld-kpis" aria-label="This month">
+      <PeriodBar value={period} onChange={(p) => { setPeriod(p); setPage(1); }} label="Period for the numbers" />
+      {showProgress && <LeadProgress period={period} />}
+
+      <section className="ld-kpis" aria-label={periodLabel}>
         <Kpi label="New today" value={summary?.today} />
-        <Kpi label="Leads this month" value={summary?.month} />
+        <Kpi label={`Leads: ${periodLabel.toLowerCase()}`} value={summary?.month} />
         <Kpi label="Booked" value={summary?.booked} sub={summary && summary.month ? `${Math.round((summary.booked / summary.month) * 100)}% of leads` : undefined} />
         <Kpi label="Arrived" value={summary?.arrived} sub={summary && summary.month ? `${Math.round((summary.arrived / summary.month) * 100)}% of leads` : undefined} tone="ok" />
         <Kpi label="Typical first reply" value={summary ? (summary.medianReplyMinutes == null ? '–' : mins(summary.medianReplyMinutes)) : undefined}
@@ -187,7 +198,7 @@ function LeadsPage() {
           <button type="button" className="crm-chip" aria-pressed={!source} onClick={() => resetPage(setSource)('')}>All sources</button>
           {summary.bySource.map((s) => (
             <button key={s.source} type="button" className="crm-chip" aria-pressed={source === s.source} onClick={() => resetPage(setSource)(source === s.source ? '' : s.source)}
-              title={`${s.n} this month, ${s.arrived} arrived`}>
+              title={`${s.n} in ${periodLabel.toLowerCase()}, ${s.arrived} arrived`}>
               {s.label} <span className="ld-chip-n">{s.n}</span>
             </button>
           ))}
@@ -224,6 +235,7 @@ function LeadsPage() {
               <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, phone, camp or department" />
             </label>
             <button type="button" className="crm-chip" aria-pressed={mine} onClick={() => { setMine(!mine); setUnassigned(false); setPage(1); }}>Mine</button>
+            <button type="button" className="crm-chip" aria-pressed={onlyPeriod} onClick={() => { setOnlyPeriod(!onlyPeriod); setPage(1); }} title="Only leads that came in during the period above">Came {periodLabel.toLowerCase()}</button>
             <button type="button" className="crm-chip" aria-pressed={unassigned} onClick={() => { setUnassigned(!unassigned); setMine(false); setPage(1); }}>Nobody&apos;s</button>
           </div>
           {!list ? <div style={{ padding: 12 }}><Skeleton h={320} /></div> : list.items.length === 0 ? (

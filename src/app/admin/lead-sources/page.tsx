@@ -11,9 +11,10 @@ import { ContentReport } from '@/components/crm/leadsources/ContentReport';
 import { LinksTab } from '@/components/crm/leadsources/LinksTab';
 import { AddSource } from '@/components/crm/leadsources/AddSource';
 import { SetupTab, setupSteps } from '@/components/crm/leadsources/SetupTab';
+import { LeadProgress } from '@/components/crm/leads/LeadProgress';
 import { KINDS, pct, type Hoarding, type LinkItem, type LinksRes, type Report, type Row, type Tab } from '@/components/crm/leadsources/shared';
 
-const PERIODS = [{ d: 7, l: '7 days' }, { d: 30, l: '30 days' }, { d: 90, l: '3 months' }, { d: 365, l: '12 months' }, { d: 0, l: 'All time' }];
+const PERIODS = [{ d: 1, l: 'Today' }, { d: 7, l: '7 days' }, { d: 30, l: '30 days' }, { d: 90, l: '3 months' }, { d: 365, l: '12 months' }, { d: 0, l: 'All time' }];
 const weekFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export default function LeadSourcesWrap() {
@@ -44,6 +45,8 @@ function LeadSourcesPage() {
   const selected = params.get('item');
 
   const [days, setDays] = useState(90);
+  const [showProgress, setShowProgress] = useState(false);
+  const progressKey = days === 1 ? 'today' : days === 7 ? '7' : days === 30 ? '30' : days === 90 ? '90' : null;
   const [toast, showToast] = useToast();
   const [copyBox, copy] = useCopy(showToast);
   const report = useLoader(() => crm.get<Report>(`/api/v1/lead-sources/report?days=${days}`), [days]);
@@ -85,11 +88,13 @@ function LeadSourcesPage() {
 
       <div id="ls-panel" role="tabpanel" aria-labelledby={`ls-tab-${tab}`} className="ls-panel">
         {tab === 'overview' && <>
-          <div className="ls-period">
+          <div className="ls-period" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div className="crm-chips" role="group" aria-label="Period">
               {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
             </div>
+            {progressKey && <button type="button" className="crm-btn is-secondary is-sm" aria-pressed={showProgress} onClick={() => setShowProgress(!showProgress)}>{showProgress ? 'Hide team progress' : 'Team progress'}</button>}
           </div>
+          {showProgress && progressKey && <LeadProgress period={{ key: progressKey }} />}
 
           {report.error && <ErrorBox message={report.error} onRetry={report.reload} />}
           {!r ? <Skeleton h={140} /> : (

@@ -96,7 +96,8 @@ namespace SeemanchalOutreach.Api.Controllers
 
         [HttpGet]
         public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? source, [FromQuery] string? q,
-            [FromQuery] bool mine = false, [FromQuery] bool unassigned = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default)
+            [FromQuery] bool mine = false, [FromQuery] bool unassigned = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 30,
+            [FromQuery] string? period = null, [FromQuery] string? from = null, [FromQuery] string? to = null, CancellationToken ct = default)
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 100);
@@ -106,6 +107,12 @@ namespace SeemanchalOutreach.Api.Controllers
             if (mine) all = all.Where(l => l.OwnerId == me);
             if (unassigned) all = all.Where(l => l.OwnerId == null);
             if (!string.IsNullOrWhiteSpace(source)) all = all.Where(l => l.Source == source);
+            // Only the leads that came in during a period (Today, This week…), when one is asked for.
+            if (!string.IsNullOrWhiteSpace(period))
+            {
+                var pr = LeadPeriod.Resolve(period, from, to);
+                all = all.Where(l => l.CreatedAt >= pr.FromUtc && l.CreatedAt < pr.ToUtc);
+            }
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var s = q.Trim().ToLower();
@@ -143,18 +150,19 @@ namespace SeemanchalOutreach.Api.Controllers
 
         /// <summary>Headline numbers for the top of the page: this month's leads by source and how many became patients.</summary>
         [HttpGet("summary")]
-        public async Task<IActionResult> Summary(CancellationToken ct)
+        public async Task<IActionResult> Summary([FromQuery] string? period, [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct)
         {
-            var monthStart = IstClock.MonthStartUtc;
+            var pr = LeadPeriod.Resolve(period, from, to);
             var today = IstClock.TodayStartUtc;
-            var month = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= monthStart)
+            var month = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= pr.FromUtc && l.CreatedAt < pr.ToUtc)
                 .Select(l => new { l.Source, l.Status, l.CreatedAt, l.FirstResponseAt }).ToListAsync(ct);
             var responded = month.Where(l => l.FirstResponseAt != null).Select(l => (l.FirstResponseAt!.Value - l.CreatedAt).TotalMinutes).OrderBy(x => x).ToList();
             double? median = responded.Count == 0 ? null : Math.Round(responded[responded.Count / 2]);
             return Ok(new
             {
-                today = month.Count(l => l.CreatedAt >= today),
+                today = await _db.Leads.AsNoTracking().CountAsync(l => l.CreatedAt >= today, ct),
                 month = month.Count,
+                period = pr.View,
                 booked = month.Count(l => l.Status is "appointment" or "arrived" or "admitted"),
                 arrived = month.Count(l => l.Status is "arrived" or "admitted"),
                 admitted = month.Count(l => l.Status == "admitted"),

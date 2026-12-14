@@ -293,8 +293,8 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpGet("content")]
         public async Task<IActionResult> Content([FromQuery] int days = 90, CancellationToken ct = default)
         {
-            days = days is 7 or 30 or 90 or 365 ? days : days <= 0 ? 0 : 90;
-            var since = days == 0 ? DateTime.MinValue : DateTime.UtcNow.AddDays(-days);
+            days = days is 1 or 7 or 30 or 90 or 365 ? days : days <= 0 ? 0 : 90;
+            var since = days == 0 ? DateTime.MinValue : days == 1 ? IstClock.TodayStartUtc : DateTime.UtcNow.AddDays(-days);
             var links = await _db.TrackedLinks.AsNoTracking().ToListAsync(ct);
             var per = await LeadsPerLinkAsync(links, since, ct);
             var bTouches = await _db.LeadTouches.AsNoTracking().Where(t => t.BroadcastId != null && t.At >= since).Select(t => new { t.BroadcastId, t.LeadId, t.IsFirst, t.LinkId }).ToListAsync(ct);
@@ -403,8 +403,8 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpGet("report")]
         public async Task<IActionResult> Report([FromQuery] int days = 90, CancellationToken ct = default)
         {
-            days = days is 7 or 30 or 90 or 365 ? days : days <= 0 ? 0 : 90;
-            var since = days == 0 ? DateTime.MinValue : DateTime.UtcNow.AddDays(-days);
+            days = days is 1 or 7 or 30 or 90 or 365 ? days : days <= 0 ? 0 : 90;
+            var since = days == 0 ? DateTime.MinValue : days == 1 ? IstClock.TodayStartUtc : DateTime.UtcNow.AddDays(-days);
             var leads = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= since).ToListAsync(ct);
 
             var bySource = leads.GroupBy(l => l.Source).Select(g => Count(g.Key, LeadInbox.SourceLabel(g.Key), g)).OrderByDescending(r => r.Leads).ToList();

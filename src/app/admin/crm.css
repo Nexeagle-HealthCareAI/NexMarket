@@ -1056,6 +1056,30 @@
 .ld-filters { display: flex; gap: 6px; align-items: center; padding: 10px; flex-shrink: 0; flex-wrap: wrap; }
 .ld-filters .ch-search { flex: 1 1 200px !important; }
 .ld-top { display: flex; flex-direction: column; gap: inherit; }
+/* Leads → period and progress */
+.lp-periods { align-items: center; margin: 0; }
+.lp-dates { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.lp-dates .crm-input { width: auto; height: 34px; font-size: 13px; padding: 0 8px; }
+.lp-wrap { display: flex; flex-direction: column; gap: 16px; }
+.lp-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.lp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.lp-stat { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.lp-stat-label { font-size: 12.5px; color: var(--text-2, #4b5563); }
+.lp-stat-value { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.lp-stat.is-bad .lp-stat-value { color: var(--bad, #b42318); }
+.lp-stat.is-ok .lp-stat-value { color: #0b6b4a; }
+.lp-now { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--grey-soft, #f4f6f9); }
+.lp-now .is-bad { color: var(--bad, #b42318); font-weight: 600; }
+.lp-now .is-warn { color: #8a5a00; font-weight: 600; }
+.lp-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+.lp-h { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--crm-muted, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
+.lp-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-table td.lp-bad { color: var(--bad, #b42318); font-weight: 700; }
+.lp-funnel { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.lp-funnel strong { font-variant-numeric: tabular-nums; }
+.lp-bar-cell { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.lp-bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+@media (max-width: 860px) { .lp-grid { grid-template-columns: 1fr; } }
 .ld-filters .crm-chip { height: 40px; white-space: nowrap; }
 .ld-rows { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
 .ld-row { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; font: inherit; color: var(--text); }
