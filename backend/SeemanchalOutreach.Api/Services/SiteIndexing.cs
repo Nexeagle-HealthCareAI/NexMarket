@@ -137,14 +137,21 @@ namespace SeemanchalOutreach.Api.Services
 
             var byPath = report.Items.ToDictionary(i => i.Path);
             string? stop = null;
+            var done = 0;
             foreach (var path in paths)
             {
                 if (stop != null) break;
                 var check = await InspectAsync(g, site, path, sitemap.Contains(path), ct);
                 if (check.Error != null && check.State == "error" && (check.Error.Contains("quota", StringComparison.OrdinalIgnoreCase) || check.Error.Contains("rate", StringComparison.OrdinalIgnoreCase)))
                     stop = "Google's daily limit for page checks was reached; the rest are checked tomorrow.";
-                if (check.State == "error" && byPath.TryGetValue(path, out var old) && old.State != "error") { old.Error = check.Error; continue; }
-                byPath[path] = check;
+                if (check.State == "error" && byPath.TryGetValue(path, out var old) && old.State != "error") old.Error = check.Error;
+                else byPath[path] = check;
+                // Save every 10 pages, so a run that is cut short (a restart, a timeout) keeps what it found.
+                if (++done % 10 == 0)
+                {
+                    report.Items = byPath.Values.OrderBy(i => Rank(i.State)).ThenBy(i => i.Path).ToList();
+                    await SaveAsync(report, by, ct);
+                }
                 await Task.Delay(150, ct);
             }
             if (only == null)
@@ -154,10 +161,42 @@ namespace SeemanchalOutreach.Api.Services
                 foreach (var gone in byPath.Keys.Where(k => !keep.Contains(k)).ToList()) byPath.Remove(gone);
             }
             report.Items = byPath.Values.OrderBy(i => Rank(i.State)).ThenBy(i => i.Path).ToList();
-            report.At = DateTime.UtcNow;
+            // At marks a finished check of every page; checking a few pages keeps their new results but not the date,
+            // so the daily catch-up still runs the full check.
+            if (only == null) report.At = DateTime.UtcNow;
             report.Error = stop;
             await SaveAsync(report, by, ct);
             return report;
+        }
+
+        /// <summary>Organisations whose every-page check is running in the background right now.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _running = new();
+        private static string OrgKey => OrgScope.Current?.Database ?? "";
+        /// <summary>True while a check of every page runs in the background for this organisation.</summary>
+        public static bool Running => _running.ContainsKey(OrgKey);
+
+        /// <summary>
+        /// Starts a check of every page in the background (it takes a few minutes, longer than a web request may last) and
+        /// returns false when one is already running. Results are saved every 10 pages.
+        /// </summary>
+        public static bool StartAll(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopes, string by, ILogger log)
+        {
+            var org = OrgScope.Current;
+            var key = OrgKey;
+            if (!_running.TryAdd(key, 0)) return false;
+            _ = Task.Run(async () =>
+            {
+                using var orgScope = OrgScope.Enter(org);
+                try
+                {
+                    using var scope = scopes.CreateScope();
+                    await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<SiteIndexing>(scope.ServiceProvider)
+                        .RunAsync(by, CancellationToken.None);
+                }
+                catch (Exception ex) { log.LogWarning(ex, "Website index check (all pages) failed"); }
+                finally { _running.TryRemove(key, out _); }
+            });
+            return true;
         }
 
         private static int Rank(string state) => state switch { "should_hide" => 0, "not_indexed" => 1, "error" => 2, "indexed" => 3, _ => 4 };

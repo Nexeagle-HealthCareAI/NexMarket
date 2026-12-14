@@ -209,7 +209,8 @@ namespace SeemanchalOutreach.Api.Services
             {
                 p.Images++;
                 var a = Attrs(m.Value);
-                if (!a.TryGetValue("alt", out var alt) || string.IsNullOrWhiteSpace(alt)) p.ImagesNoAlt++;
+                // alt="" is the correct way to mark a decorative picture (screen readers skip it), so only a missing alt counts.
+                if (!a.ContainsKey("alt")) p.ImagesNoAlt++;
             }
             foreach (Match m in LdRx.Matches(html))
             {

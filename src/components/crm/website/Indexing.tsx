@@ -13,7 +13,7 @@ interface IndexItem {
   itemId?: string | null; title?: string | null;
 }
 interface IndexData {
-  checkedAt?: string | null; note?: string | null;
+  checkedAt?: string | null; note?: string | null; running?: boolean;
   summary: { pages: number; indexed: number; notIndexed: number; shouldHide: number; errors: number; notInSitemap: number };
   items: IndexItem[];
 }
@@ -34,10 +34,25 @@ export function IndexingCard({ onOpen }: { onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const load = useCallback(() => { crm.get<IndexData>('/api/v1/website/indexing').then(setD).catch((e) => setErr(errText(e))); }, []);
   useEffect(() => { load(); }, [load]);
+  // While every page is being checked in the background, reload every 15 seconds so results appear as they come.
+  const running = !!d?.running;
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(load, 15000);
+    return () => window.clearInterval(t);
+  }, [running, load]);
 
   const check = async (paths?: string[]) => {
     setBusy(paths?.[0] ?? 'all'); setErr(null);
-    try { setD(await crm.post<IndexData>('/api/v1/website/indexing/check', paths ? { paths } : {})); }
+    try {
+      if (paths) setD(await crm.post<IndexData>('/api/v1/website/indexing/check', { paths }));
+      else {
+        // Every page runs in the background (a few minutes); the answer only says it started.
+        const r = await crm.post<{ running?: boolean; message?: string } & Partial<IndexData>>('/api/v1/website/indexing/check', {});
+        if (r && 'items' in r && r.items) setD(r as IndexData);
+        else setD((x) => (x ? { ...x, running: true, note: r?.message ?? x.note } : x));
+      }
+    }
     catch (e) { setErr(errText(e)); } finally { setBusy(null); }
   };
 
@@ -49,8 +64,8 @@ export function IndexingCard({ onOpen }: { onOpen: (id: string) => void }) {
     <section className="crm-card ws-card" aria-label="Indexing">
       <div className="ws-card-head">
         <h2 className="ws-h2"><SearchCheck size={17} aria-hidden /> Indexing in Google</h2>
-        <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy} onClick={() => void check()}>
-          <RefreshCw size={14} aria-hidden /> {busy === 'all' ? 'Checking every page…' : 'Check all now'}
+        <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy || running} onClick={() => void check()}>
+          <RefreshCw size={14} aria-hidden className={running ? 'an-spin' : ''} /> {busy === 'all' || running ? 'Checking every page…' : 'Check all now'}
         </button>
       </div>
       <p className="crm-sub" style={{ margin: 0 }}>

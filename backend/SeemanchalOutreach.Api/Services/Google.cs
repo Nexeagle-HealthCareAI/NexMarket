@@ -979,6 +979,14 @@ namespace SeemanchalOutreach.Api.Services
                             if (maps.Ready) maps.Start("auto");
                         }
                     }
+                    // Catch-up: the every-page index check is the slowest step, and a restart (a deploy) can cut it short after
+                    // the day's sync is marked done. If it hasn't finished today, start it again in the background.
+                    else if (cfg.Connected && cfg.GscSite != null && IstClock.NowIst.Hour >= 6 && !SiteIndexing.Running)
+                    {
+                        var idxAt = scope.ServiceProvider.GetRequiredService<SiteIndexing>().Read().At;
+                        if (idxAt == null || IstClock.StartOfDayUtc(idxAt.Value) < IstClock.TodayStartUtc)
+                            SiteIndexing.StartAll(_scopes, "auto", _log);
+                    }
                 });
                 try { await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); }
                 catch (OperationCanceledException) { break; }

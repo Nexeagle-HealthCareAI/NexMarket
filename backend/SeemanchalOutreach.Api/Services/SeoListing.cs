@@ -153,7 +153,9 @@ namespace SeemanchalOutreach.Api.Services
                 {
                     using var d = upd.Doc;
                     var r = d.RootElement;
-                    static List<string> Mask(string? m) => (m ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                    // "metadata" is Google's own bookkeeping, not a field anyone edited.
+                    static List<string> Mask(string? m) => (m ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Where(f => !f.StartsWith("metadata")).ToList();
                     s.PendingFields = Mask(S(r, "pendingMask"));
                     s.GoogleDiffFields = Mask(S(r, "diffMask"));
                     var loc = O(r, "location");
