@@ -962,6 +962,13 @@ namespace SeemanchalOutreach.Api.Services
                             try { await scope.ServiceProvider.GetRequiredService<SeoListing>().RefreshAsync("auto", stoppingToken); }
                             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Listing check failed"); }
                         }
+                        // The day's SEO score, kept for the monthly report.
+                        try
+                        {
+                            var today = await scope.ServiceProvider.GetRequiredService<SeoEngine>().TodayAsync(stoppingToken);
+                            await scope.ServiceProvider.GetRequiredService<SeoAuthority>().RecordScoreAsync(today.Score, stoppingToken);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "SEO score snapshot failed"); }
                         // Mondays: how fast the main pages load on a phone (PageSpeed Insights, a few minutes in the background).
                         if (AttendanceService.TodayIst.DayOfWeek == DayOfWeek.Monday)
                         {

@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FileSearch, LayoutDashboard, MapPin, RefreshCw, TrendingUp } from 'lucide-react';
+import { Bot, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, TrendingUp } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
@@ -11,6 +11,9 @@ import { SeoRanks } from '@/components/crm/seo/Ranks';
 import { SeoPages } from '@/components/crm/seo/Pages';
 import { SeoSpeedCard } from '@/components/crm/seo/Speed';
 import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
+import { SeoAuthorityTab, type AuthorityData } from '@/components/crm/seo/Authority';
+import { SeoAiTab, type AiData } from '@/components/crm/seo/AiAnswers';
+import { SeoReportView, monthText, type ReportData } from '@/components/crm/seo/Report';
 import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/shared';
 
 const TABS = [
@@ -18,6 +21,9 @@ const TABS = [
   { key: 'ranks', label: 'Ranks', icon: TrendingUp },
   { key: 'pages', label: 'Pages', icon: FileSearch },
   { key: 'listing', label: 'Google listing', icon: MapPin },
+  { key: 'authority', label: 'Authority', icon: Link2 },
+  { key: 'ai', label: 'AI answers', icon: Bot },
+  { key: 'report', label: 'Reports', icon: FileText },
 ] as const;
 type TabKey = typeof TABS[number]['key'];
 
@@ -53,6 +59,43 @@ function ListingTab({ toast, canSend, reloadKey }: { toast: (m: string) => void;
   return <SeoListingTab data={data} canSend={canSend} onChanged={() => void reload()} toast={toast} />;
 }
 
+function AuthorityTab({ toast, editable, reloadKey }: { toast: (m: string) => void; editable: boolean; reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<AuthorityData>('/api/v1/seo/authority'), [reloadKey]);
+  if (loading && !data) return <Skeleton h={420} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
+  return <SeoAuthorityTab data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
+}
+
+function AiTab({ toast, editable, reloadKey }: { toast: (m: string) => void; editable: boolean; reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<AiData>('/api/v1/seo/ai'), [reloadKey]);
+  if (loading && !data) return <Skeleton h={420} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
+  return <SeoAiTab data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
+}
+
+/** The last 12 months, newest first (India time). */
+function lastMonths() {
+  const now = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
+function ReportTab({ toast, reloadKey }: { toast: (m: string) => void; reloadKey: number }) {
+  const months = lastMonths();
+  const [month, setMonth] = useState(months[0]);
+  const { data, error, loading, reload } = useLoader(() => crm.get<ReportData>(`/api/v1/seo/report?month=${month}`), [reloadKey, month]);
+  return (
+    <div className="seo-today">
+      <div className="seo-filters">
+        <select className="crm-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>
+      </div>
+      {loading && !data ? <Skeleton h={420} /> : error || !data ? <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} /> : <SeoReportView data={data} toast={toast} />}
+    </div>
+  );
+}
+
 /** SEO for Dr Md Taquedis Noori: one score, what to do first, ranks by town and every page's problems. */
 function Seo() {
   const params = useSearchParams();
@@ -83,7 +126,7 @@ function Seo() {
   return (
     <main className="crm-page">
       <PageHead title="SEO: Dr Md Taquedis Noori" sub="How well Google shows Dr Noori across Seemanchal, Uttar Dinajpur, Malda and Madhepura, and what to fix first.">
-        {editable && <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void crawl()}><RefreshCw size={15} aria-hidden className={busy ? 'an-spin' : ''} /> {tab === 'listing' ? (busy ? 'Reading…' : 'Read the listing now') : busy ? 'Checking… (a minute or two)' : 'Check the website now'}</button>}
+        {editable && (tab === 'today' || tab === 'pages' || tab === 'listing' || tab === 'ranks') && <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void crawl()}><RefreshCw size={15} aria-hidden className={busy ? 'an-spin' : ''} /> {tab === 'listing' ? (busy ? 'Reading…' : 'Read the listing now') : busy ? 'Checking… (a minute or two)' : 'Check the website now'}</button>}
       </PageHead>
       <nav className="crm-tabs" role="tablist" aria-label="SEO">
         {TABS.map((t) => {
@@ -95,6 +138,9 @@ function Seo() {
       {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
       {tab === 'pages' && <PagesTab reloadKey={reloadKey} editable={editable} isAdmin={!!access?.isAdmin} toast={showToast} />}
       {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} reloadKey={reloadKey} />}
+      {tab === 'authority' && <AuthorityTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
+      {tab === 'ai' && <AiTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
+      {tab === 'report' && <ReportTab toast={showToast} reloadKey={reloadKey} />}
       {toast}
     </main>
   );

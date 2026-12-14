@@ -137,11 +137,12 @@ namespace SeemanchalOutreach.Api.Services
         private readonly SiteIndexing _indexing;
         private readonly SiteInsights _insights;
         private readonly SeoListing _listing;
+        private readonly SeoAuthority _authority;
         private readonly ILogger<SeoEngine> _log;
 
-        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, SeoListing listing, ILogger<SeoEngine> log)
+        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, SeoListing listing, SeoAuthority authority, ILogger<SeoEngine> log)
         {
-            _db = db; _app = app; _http = http; _indexing = indexing; _insights = insights; _listing = listing; _log = log;
+            _db = db; _app = app; _http = http; _indexing = indexing; _insights = insights; _listing = listing; _authority = authority; _log = log;
         }
 
         private T Load<T>(string key, Func<T> empty)
@@ -600,7 +601,21 @@ namespace SeemanchalOutreach.Api.Services
             }
             else parts.Add(new("ranks", "Ranks for target searches", 0, 15, false, "No Search Console search data yet."));
 
-            parts.Add(new("authority", "Authority", 0, 10, false, "Directories and links are measured in phase 4."));
+            // Authority (10): directories and pages linking to the website, from the monthly check
+            var (ascore, ameasured, anote) = _authority.Score();
+            parts.Add(new("authority", "Authority", ascore, 10, ameasured, anote));
+            foreach (var d in _authority.Dirs().Where(d => d.Status is "wrong" or "missing"))
+                todos.Add(new($"dir:{d.Site}", "Authority", d.Status == "missing" ? $"Add Dr Noori on {d.Site}" : $"Correct Dr Noori's entry on {d.Site}",
+                    (d.Note ?? (d.Status == "missing" ? "No entry found." : "Details differ from the Google listing.")) + " Name, address, phone and hours must match the Google listing word for word.", "Talha", d.Status == "wrong" ? 58 : 52, null, null, "#66"));
+            var lastMonth = _authority.Answers().Select(x => x.Month).DefaultIfEmpty("").Max();
+            if (!string.IsNullOrEmpty(lastMonth))
+            {
+                var wrong = _authority.Answers().Where(x => x.Month == lastMonth && !string.IsNullOrWhiteSpace(x.Wrong)).ToList();
+                foreach (var w in wrong.Take(3))
+                    todos.Add(new($"ai-wrong:{w.QuestionId}:{w.Month}", "AI answers", "An AI answer has a wrong fact about Dr Noori", $"{w.Engine}: {w.Wrong}. Correct it at the source it cites ({string.Join(", ", w.Sources.Take(2))}).", "Talha", 55, null, null, "#82"));
+            }
+
+
 
             // Weekly trend from stored Google figures
             var weeksFrom = WeekOf(to).AddDays(-7 * 11);
