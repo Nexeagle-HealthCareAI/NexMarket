@@ -23,6 +23,89 @@ namespace SeemanchalOutreach.Api.Services
         bool ReadOnly, bool Destructive = false, bool OpenWorld = false, Func<JsonObject, JsonNode?>? Body = null,
         Func<JsonObject, (string Method, string Path)?>? PathFrom = null);
 
+    /// <summary>Markdown (the little the team plans use) to the board editor's document (Tiptap / ProseMirror JSON).</summary>
+    public static class Markdown
+    {
+        private static JsonArray Inline(string text)
+        {
+            var arr = new JsonArray();
+            var parts = System.Text.RegularExpressions.Regex.Split(text, @"(\*\*[^*]+\*\*)");
+            foreach (var part in parts)
+            {
+                if (part.Length == 0) continue;
+                if (part.StartsWith("**") && part.EndsWith("**") && part.Length > 4)
+                    arr.Add(new JsonObject { ["type"] = "text", ["text"] = part[2..^2], ["marks"] = new JsonArray(new JsonObject { ["type"] = "bold" }) });
+                else arr.Add(new JsonObject { ["type"] = "text", ["text"] = part });
+            }
+            return arr;
+        }
+
+        private static JsonObject Para(string text)
+        {
+            var p = new JsonObject { ["type"] = "paragraph" };
+            if (text.Trim().Length > 0) p["content"] = Inline(text.Trim());
+            return p;
+        }
+
+        public static JsonObject ToDoc(string md)
+        {
+            var content = new JsonArray();
+            var lines = (md ?? "").Replace("\r", "").Split('\n');
+            JsonObject? list = null; string? listType = null;
+            var para = new List<string>();
+            void FlushPara() { if (para.Count > 0) { content.Add(Para(string.Join(" ", para))); para.Clear(); } }
+            void EndList() { list = null; listType = null; }
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i].TrimEnd();
+                var t = line.TrimStart();
+                var h = System.Text.RegularExpressions.Regex.Match(t, @"^(#{1,4})\s+(.*)$");
+                var task = System.Text.RegularExpressions.Regex.Match(t, @"^[-*]\s+\[( |x|X)\]\s+(.*)$");
+                var bullet = System.Text.RegularExpressions.Regex.Match(t, @"^[-*]\s+(.*)$");
+                var num = System.Text.RegularExpressions.Regex.Match(t, @"^\d+[.)]\s+(.*)$");
+                if (t.Length == 0) { FlushPara(); EndList(); continue; }
+                if (h.Success) { FlushPara(); EndList(); content.Add(new JsonObject { ["type"] = "heading", ["attrs"] = new JsonObject { ["level"] = Math.Min(3, h.Groups[1].Value.Length) }, ["content"] = Inline(h.Groups[2].Value.Trim()) }); continue; }
+                if (t.StartsWith("|"))
+                {
+                    FlushPara(); EndList();
+                    var rows = new List<string[]>();
+                    while (i < lines.Length && lines[i].TrimStart().StartsWith("|"))
+                    {
+                        var cells = lines[i].Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                        if (!cells.All(c => System.Text.RegularExpressions.Regex.IsMatch(c, @"^:?-{2,}:?$"))) rows.Add(cells);
+                        i++;
+                    }
+                    i--;
+                    var table = new JsonObject { ["type"] = "table", ["content"] = new JsonArray() };
+                    for (var r = 0; r < rows.Count; r++)
+                    {
+                        var row = new JsonObject { ["type"] = "tableRow", ["content"] = new JsonArray() };
+                        foreach (var c in rows[r]) ((JsonArray)row["content"]!).Add(new JsonObject { ["type"] = r == 0 ? "tableHeader" : "tableCell", ["content"] = new JsonArray(Para(c)) });
+                        ((JsonArray)table["content"]!).Add(row);
+                    }
+                    if (rows.Count > 0) content.Add(table);
+                    continue;
+                }
+                string? kind = task.Success ? "taskList" : bullet.Success ? "bulletList" : num.Success ? "orderedList" : null;
+                if (kind != null)
+                {
+                    FlushPara();
+                    if (list == null || listType != kind) { list = new JsonObject { ["type"] = kind, ["content"] = new JsonArray() }; listType = kind; content.Add(list); }
+                    var item = kind == "taskList"
+                        ? new JsonObject { ["type"] = "taskItem", ["attrs"] = new JsonObject { ["checked"] = task.Groups[1].Value.Trim().Length > 0 }, ["content"] = new JsonArray(Para(task.Groups[2].Value)) }
+                        : new JsonObject { ["type"] = "listItem", ["content"] = new JsonArray(Para(kind == "bulletList" ? bullet.Groups[1].Value : num.Groups[1].Value)) };
+                    ((JsonArray)list["content"]!).Add(item);
+                    continue;
+                }
+                EndList();
+                para.Add(t);
+            }
+            FlushPara();
+            if (content.Count == 0) content.Add(new JsonObject { ["type"] = "paragraph" });
+            return new JsonObject { ["type"] = "doc", ["content"] = content };
+        }
+    }
+
     public static class McpCatalog
     {
         public const string Instructions =
@@ -324,14 +407,63 @@ namespace SeemanchalOutreach.Api.Services
             // ── Team ──
             new("work_board", "Work board", "The team's work board: cards by status, owner and due date.",
                 "GET", "/api/v1/work", S(None), true),
-            new("work_card_create", "Add a work card", "Adds a task to the team's work board.",
-                "POST", "/api/v1/work/cards", S(new[] { "title" },
-                    ("title", P("string", "What needs doing.")), ("description", P("string", "Details.")),
+            new("work_card_create", "Add a work card", "Adds a card to the team's work board: an epic, story, task or subtask, with owner, dates, story points, acceptance criteria, the sprint and the card it sits under. Agile: epics hold stories, stories hold tasks.",
+                "POST", "/api/v1/work/cards", S(new[] { "title" }, ("title", P("string", "What needs doing.")), ("description", P("string", "Details.")),
                     ("status", P("string", "Column.", "idea", "todo", "doing", "review", "done")),
-                    ("priority", P("string", "low, normal or high.")), ("dueDate", P("string", "yyyy-MM-dd.")),
-                    ("assignees", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "User ids." })), false),
-            new("work_card_comment", "Comment on a work card", "Adds a comment to a card.",
+                    ("priority", P("string", "Priority.", "low", "normal", "high", "urgent")), ("dueDate", P("string", "yyyy-MM-dd.")), ("startDate", P("string", "yyyy-MM-dd.")),
+                    ("assignees", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "User ids (agentId from work_board people), e.g. DMS-1001 for Talha Alam, admin for System Administrator." }),
+                    ("type", P("string", "Issue type.", "epic", "feature", "story", "task", "bug", "subtask")),
+                    ("parentId", P("string", "The epic, feature or story it sits under (card id).")),
+                    ("sprintId", P("string", "The sprint it is in (id from work_sprints).")),
+                    ("storyPoints", P("integer", "Story points (1, 2, 3, 5, 8, 13).")), ("estimate", P("string", "Time estimate, e.g. 2h, 1d.")),
+                    ("acceptance", P("string", "Acceptance criteria: how the team knows it is done.")),
+                    ("project", P("string", "Project name, to group cards.")), ("link", P("string", "A link for the card.")),
+                    ("repeat", P("string", "Comes back by itself once done.", "none", "daily", "weekdays", "weekly", "monthly")),
+                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false),
+            new("work_card_update", "Change a work card", "Changes a card's fields (only those given). To move it to another column use work_card_move.",
+                "PUT", "/api/v1/work/cards/{id}", S(new[] { "id" }, Id("card"), ("title", P("string", "What needs doing.")), ("description", P("string", "Details.")),
+                    ("priority", P("string", "Priority.", "low", "normal", "high", "urgent")), ("dueDate", P("string", "yyyy-MM-dd.")), ("startDate", P("string", "yyyy-MM-dd.")),
+                    ("assignees", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "User ids (agentId from work_board people), e.g. DMS-1001 for Talha Alam, admin for System Administrator." }),
+                    ("type", P("string", "Issue type.", "epic", "feature", "story", "task", "bug", "subtask")),
+                    ("parentId", P("string", "The epic, feature or story it sits under (card id).")),
+                    ("sprintId", P("string", "The sprint it is in (id from work_sprints).")),
+                    ("storyPoints", P("integer", "Story points (1, 2, 3, 5, 8, 13).")), ("estimate", P("string", "Time estimate, e.g. 2h, 1d.")),
+                    ("acceptance", P("string", "Acceptance criteria: how the team knows it is done.")),
+                    ("project", P("string", "Project name, to group cards.")), ("link", P("string", "A link for the card.")),
+                    ("repeat", P("string", "Comes back by itself once done.", "none", "daily", "weekdays", "weekly", "monthly")),
+                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false),
+            new("work_card_get", "Read a work card", "One card with its comments, checklist and sub-cards.",
+                "GET", "/api/v1/work/cards/{id}", S(new[] { "id" }, Id("card")), true),
+            new("work_card_move", "Move a work card", "Moves a card to another column: idea, todo, doing, review (Check) or done.",
+                "POST", "/api/v1/work/cards/{id}/move", S(new[] { "id", "status" }, Id("card"), ("status", P("string", "Column.", "idea", "todo", "doing", "review", "done"))), false),
+            new("work_card_comment", "Comment on a work card", "Adds a comment to a card (progress notes, blockers, links).",
                 "POST", "/api/v1/work/cards/{id}/comments", S(new[] { "id", "text" }, Id("card"), ("text", P("string", "The comment."))), false),
+            new("work_sprints", "Sprints", "Every open sprint and the last closed ones, with what is in each and how far it has got.",
+                "GET", "/api/v1/work/sprints", S(None), true),
+            new("work_sprint_create", "Plan a sprint", "Makes a sprint (two weeks after the last one unless dates are given). Put cards in it with work_card_update sprintId, then start it.",
+                "POST", "/api/v1/work/sprints", S(None, ("name", P("string", "Name, e.g. Sprint 1: Brand Studio live.")), ("goal", P("string", "The sprint goal in one or two sentences.")),
+                    ("startDate", P("string", "yyyy-MM-dd.")), ("endDate", P("string", "yyyy-MM-dd."))), false),
+            new("work_sprint_start", "Start a sprint", "Starts a sprint: only one runs at a time; what is in it now is what the team commits to.",
+                "POST", "/api/v1/work/sprints/{id}/start", S(new[] { "id" }, Id("sprint")), false),
+            new("work_sprint_report", "Sprint report", "How a sprint is going or went: committed and done points, what is left, by person.",
+                "GET", "/api/v1/work/sprints/{id}/report", S(new[] { "id" }, Id("sprint")), true),
+            new("work_docs", "Team plans and documents", "Plans and documents on the Team board (titles, previews, the card each plans).",
+                "GET", "/api/v1/work/docs", S(None, ("q", P("string", "Search.")), ("kind", P("string", "plan, doc or notes.")), ("card", P("string", "Only those linked to this card id."))), true),
+            new("work_doc", "Read a team plan", "One plan or document with its full content.",
+                "GET", "/api/v1/work/docs/{id}", S(new[] { "id" }, Id("document")), true),
+            new("work_doc_save", "Write a team plan", "Creates (no id) or replaces (with id and version) a plan or document on the Team board, written in Markdown: # headings, - bullets, 1. numbered, - [ ] tasks, **bold**, | tables |. Every save keeps the version before it.",
+                "POST", "/api/v1/work/docs", S(new[] { "title", "markdown" },
+                    ("id", P("string", "The document's id, to replace its content.")), ("version", P("integer", "The version you read (from work_doc), so nobody's newer save is overwritten.")),
+                    ("title", P("string", "Title.")), ("markdown", P("string", "The content in Markdown.")),
+                    ("kind", P("string", "Kind.", "plan", "doc", "notes")), ("project", P("string", "Project name.")), ("cardId", P("string", "The card it plans."))),
+                false, Body: a =>
+                {
+                    var md = a["markdown"]?.ToString() ?? "";
+                    a.Remove("markdown");
+                    a["content"] = Markdown.ToDoc(md);
+                    a["text"] = md;
+                    return a;
+                }, PathFrom: a => a["id"] is JsonNode id ? ("PUT", "/api/v1/work/docs/" + Uri.EscapeDataString(id.ToString())) : null),
         };
 
         public static McpTool? Find(string? name) => Tools.FirstOrDefault(t => t.Name == name);
