@@ -563,6 +563,16 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(await ScriptsViewAsync(ct));
         }
 
+        // ───────────────────────────── What people asked ─────────────────────────────
+
+        /// <summary>
+        /// What people wrote on WhatsApp, Instagram and Messenger in the last <paramref name="days"/> days, by topic and town,
+        /// with the words they used and the most asked questions, so the week's posts and video answer them.
+        /// </summary>
+        [HttpGet("asked")]
+        [PageAccess(Pages.Social, Pages.WebsiteReview)]
+        public async Task<IActionResult> Asked([FromQuery] int days = 7, CancellationToken ct = default) => Ok(await _plan.AskedAsync(days, ct));
+
         // ───────────────────────────── Broadcasts ─────────────────────────────
 
         /// <summary>WhatsApp broadcasts waiting to go, and the ones sent in the last <paramref name="days"/> days with how they did.</summary>

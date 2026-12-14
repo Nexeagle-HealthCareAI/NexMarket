@@ -316,6 +316,8 @@ namespace SeemanchalOutreach.Api.Services
                     ("url", P("string", "The video's link.")), ("views", P("integer", "Views.")), ("likes", P("integer", "Likes.")),
                     ("comments", P("integer", "Comments.")), ("shares", P("integer", "Shares.")), ("note", P("string", "Anything worth noting.")),
                     ("remove", P("boolean", "true takes the mark off."))), false),
+            new("brand_asked", "What people asked", "What people wrote to the hospital on WhatsApp, Instagram and Messenger in the last days: people and messages per topic (questions and plain statements), against the period before, the words they used for each topic (pathri, pathar, stone...), the towns they named, how many came to the hospital, and the Question Bank's most asked questions. Read it before choosing the week's posts and video so they answer what people here are asking, in their own words.",
+                "GET", "/api/v1/brand/asked", S(None, ("days", P("integer", "How many days back, 1 to 90. Default 7."))), true),
             new("brand_broadcasts", "Scheduled WhatsApp broadcasts", "WhatsApp broadcasts waiting to go out, and the ones sent in the last days with delivered, read, replies, leads and patients who came.",
                 "GET", "/api/v1/brand/broadcasts", S(None, ("days", P("integer", "Days of sent broadcasts to include. Default 30."))), true),
 

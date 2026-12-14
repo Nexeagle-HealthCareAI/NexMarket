@@ -6,6 +6,7 @@ import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, Pill, Skeleton, friendlyError, useCopy, useLoader, type Tone } from '@/components/crm/ui';
 import { drawCard, drawFrame, ensureFonts, recordAnimation, recordType, type PostArt } from '@/components/crm/google/gpostArt';
 import type { Channel, Flag } from './shared';
+import { BrandAsked } from './BrandAsked';
 
 interface Result { platform: string; status: string; url?: string | null; at?: string | null; views?: number | null; likes?: number | null; comments?: number | null; shares?: number | null; leads: number; booked: number; targetId?: string | null; mode?: string | null }
 interface Similar { id: string; day: string; topic: string; kind: string; score: number }
@@ -54,6 +55,7 @@ export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
   const { data, error, loading, reload } = useLoader(() => crm.get<WeeklyRes>('/api/v1/brand/weekly?weeks=12'), []);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [seed, setSeed] = useState<{ topic: string; search: string } | null>(null);
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -68,13 +70,14 @@ export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
 
   const item = open ? data.items.find((i) => i.id === open) : null;
   if (item || adding) {
-    return <PostEditor key={item?.id ?? 'new'} item={item ?? null} res={data} toast={toast}
-      onBack={() => { setOpen(null); setAdding(false); void reload(); }} onSaved={(id) => { setAdding(false); setOpen(id); void reload(); }} reload={reload} />;
+    return <PostEditor key={item?.id ?? 'new'} item={item ?? null} seed={item ? null : seed} res={data} toast={toast}
+      onBack={() => { setOpen(null); setAdding(false); setSeed(null); void reload(); }} onSaved={(id) => { setAdding(false); setSeed(null); setOpen(id); void reload(); }} reload={reload} />;
   }
 
   const cur = data.weeks.find((w) => w.week === data.thisWeek);
   return (
     <div className="bs-stack">
+      <BrandAsked canEdit={data.canEdit} toast={toast} onWrite={(topic, words) => { setSeed({ topic, search: words.slice(0, 2).join(' ') }); setAdding(true); }} />
       <section className="crm-kpis">
         <div className="crm-card crm-kpi"><span className="crm-kpi-label">This week&apos;s posts</span><span className="crm-kpi-value">{cur?.posts ?? 0}<span className="crm-kpi-unit">of 2</span></span></div>
         <div className="crm-card crm-kpi"><span className="crm-kpi-label">Platforms posted</span><span className="crm-kpi-value">{cur?.posted ?? 0}<span className="crm-kpi-unit">of {cur?.platforms ?? 0}</span></span></div>
@@ -130,11 +133,11 @@ export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
 
 const label = (defs: ChanDef[], k: string) => defs.find((d) => d.key === k)?.label.replace(' (Twitter)', '').replace('Google Business Profile', 'Google') ?? k;
 
-function PostEditor({ item, res, toast, onBack, onSaved, reload }: {
-  item: WeekItem | null; res: WeeklyRes; toast: (m: string) => void; onBack: () => void; onSaved: (id: string) => void; reload: () => Promise<void>;
+function PostEditor({ item, seed, res, toast, onBack, onSaved, reload }: {
+  item: WeekItem | null; seed: { topic: string; search: string } | null; res: WeeklyRes; toast: (m: string) => void; onBack: () => void; onSaved: (id: string) => void; reload: () => Promise<void>;
 }) {
   const [f, setF] = useState(() => ({
-    day: item?.day ?? res.thisWeek, time: item?.time ?? '18:30', topic: item?.topic ?? '', search: item?.search ?? '', areas: (item?.areas ?? []).join(', '),
+    day: item?.day ?? res.thisWeek, time: item?.time ?? '18:30', topic: item?.topic ?? seed?.topic ?? '', search: item?.search ?? (seed?.search ? `${seed.search} purnia` : ''), areas: (item?.areas ?? []).join(', '),
     lang: item?.lang ?? 'hi', title: item?.title ?? '', p1: item?.points[0] ?? '', p2: item?.points[1] ?? '', p3: item?.points[2] ?? '',
     style: item?.style ?? 'light', pagePath: item?.pagePath ?? '',
   }));

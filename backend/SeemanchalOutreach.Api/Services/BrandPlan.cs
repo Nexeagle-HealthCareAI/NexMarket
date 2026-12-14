@@ -196,6 +196,106 @@ namespace SeemanchalOutreach.Api.Services
 
         public static List<BrandRules.Flag> Flags(VideoScript s) => BrandRules.NmcFlags(s.Hook + "\n" + s.Script + "\n" + s.Close + "\n" + s.Caption);
 
+        // ───────────────────────────── What people asked ─────────────────────────────
+
+        /// <summary>Towns and districts of Seemanchal and north Bengal, with the ways people write them.</summary>
+        public static readonly (string Place, string[] Words)[] Places =
+        {
+            ("Purnia", new[] { "purnia", "purnea", "purniya", "पूर्णिया", "पूर्णियाँ", "पुर्णिया", "পূর্ণিয়া" }),
+            ("Kishanganj", new[] { "kishanganj", "kisanganj", "किशनगंज", "কিশনগঞ্জ" }),
+            ("Araria", new[] { "araria", "arariya", "अररिया", "আররিয়া" }),
+            ("Katihar", new[] { "katihar", "कटिहार", "কাটিহার" }),
+            ("Forbesganj", new[] { "forbesganj", "farbisganj", "फारबिसगंज", "फारबिसगंज" }),
+            ("Kasba", new[] { "kasba", "कसबा", "कस्बा" }),
+            ("Banmankhi", new[] { "banmankhi", "बनमनखी" }),
+            ("Dhamdaha", new[] { "dhamdaha", "धमदाहा" }),
+            ("Baisi", new[] { "baisi", "बायसी", "बैसी" }),
+            ("Amour", new[] { "amour", "अमौर" }),
+            ("Jokihat", new[] { "jokihat", "जोकीहाट" }),
+            ("Bahadurganj", new[] { "bahadurganj", "बहादुरगंज" }),
+            ("Thakurganj", new[] { "thakurganj", "ठाकुरगंज" }),
+            ("Kochadhaman", new[] { "kochadhaman", "कोचाधामन" }),
+            ("Barsoi", new[] { "barsoi", "बारसोई" }),
+            ("Manihari", new[] { "manihari", "मनिहारी" }),
+            ("Kadwa", new[] { "kadwa", "कदवा", "कडवा" }),
+            ("Islampur", new[] { "islampur", "इस्लामपुर", "ইসলামপুর" }),
+            ("Raiganj", new[] { "raiganj", "रायगंज", "রায়গঞ্জ" }),
+            ("Dalkhola", new[] { "dalkhola", "डालखोला", "ডালখোলা" }),
+            ("Uttar Dinajpur", new[] { "dinajpur", "दिनाजपुर", "দিনাজপুর" }),
+            ("Siliguri", new[] { "siliguri", "सिलीगुड़ी", "शिलीगुड़ी", "শিলিগুড়ি" }),
+            ("Malda", new[] { "malda", "maldah", "मालदा", "মালদা" }),
+            ("Saharsa", new[] { "saharsa", "सहरसा" }),
+            ("Madhepura", new[] { "madhepura", "मधेपुरा" }),
+            ("Supaul", new[] { "supaul", "सुपौल" }),
+            ("Bhagalpur", new[] { "bhagalpur", "भागलपुर" }),
+            ("Nepal", new[] { "nepal", "biratnagar", "नेपाल", "विराटनगर" }),
+        };
+
+        private static bool Has(string padded, string w) =>
+            w.Contains(' ') || !Regex.IsMatch(w, @"^[a-z]+$") ? padded.Contains(w, StringComparison.Ordinal) : Regex.IsMatch(padded, $@"\b{Regex.Escape(w)}\b");
+
+        public sealed record AskedTopic(string Topic, int People, int Messages, int Before, int Came, List<string> Words, Dictionary<string, int> Sources);
+        public sealed record AskedPlace(string Place, int People, string? TopTopic);
+        public sealed record AskedQuestion(Guid Id, string Text, string Topic, int Times, List<string> Sources, string Status, DateTime LastSeenAt);
+        public sealed record Asked(int Days, int People, int Messages, int Before, List<AskedTopic> Topics, List<AskedPlace> Places, List<AskedQuestion> Questions, bool BankEmpty, DateTime From);
+
+        /// <summary>
+        /// What people wrote to the hospital in the last <paramref name="days"/> days on WhatsApp, Instagram and Messenger,
+        /// counted by topic (questions and plain statements alike), against the period before; the words they used for
+        /// each topic; the towns they named; how many of them came; and the Question Bank's most asked questions. Counts
+        /// only: no message text leaves this method except the Question Bank's, which has names hidden.
+        /// </summary>
+        public async Task<Asked> AskedAsync(int days, CancellationToken ct)
+        {
+            days = Math.Clamp(days, 1, 90);
+            var now = DateTime.UtcNow;
+            var since = now.AddDays(-days);
+            var before = since.AddDays(-days);
+
+            var wa = await _db.WaMessages.AsNoTracking().Where(m => m.Direction == "in" && m.Type == "text" && m.CreatedAt >= before && m.Text != "")
+                .Select(m => new { Who = m.Phone, m.Text, m.CreatedAt, m.LeadId }).Take(20000).ToListAsync(ct);
+            var social = await (from m in _db.SocialMessages.AsNoTracking()
+                                join c in _db.SocialConversations.AsNoTracking() on m.ConversationId equals c.Id
+                                where m.Direction == "in" && m.Text != null && m.CreatedAt >= before
+                                select new { Who = c.Id.ToString(), m.Text, m.CreatedAt, c.LeadId, c.Channel }).Take(20000).ToListAsync(ct);
+            var msgs = wa.Select(m => (m.Who, m.Text, m.CreatedAt, m.LeadId, Source: "whatsapp"))
+                .Concat(social.Select(m => (m.Who, Text: m.Text!, m.CreatedAt, m.LeadId, Source: m.Channel == "instagram" ? "instagram" : "facebook")))
+                .Where(m => m.Text.Length >= 3).ToList();
+
+            var leadIds = msgs.Where(m => m.LeadId != null).Select(m => m.LeadId!.Value).Distinct().ToList();
+            var came = (await _db.Leads.AsNoTracking().Where(l => leadIds.Contains(l.Id) && (l.Status == "arrived" || l.Status == "admitted")).Select(l => l.Id).ToListAsync(ct)).ToHashSet();
+
+            var now_ = msgs.Where(m => m.CreatedAt >= since).ToList();
+            var tagged = now_.Select(m =>
+            {
+                var t = " " + m.Text.ToLowerInvariant() + " ";
+                var topic = BrandRules.Topic(m.Text);
+                var words = topic == "Other" ? new List<string>() : BrandRules.Topics.First(x => x.Topic == topic).Words.Where(w => Has(t, w)).ToList();
+                var places = Places.Where(p => p.Words.Any(w => Has(t, w))).Select(p => p.Place).ToList();
+                return (m.Who, m.LeadId, m.Source, Topic: topic, Words: words, Places: places);
+            }).ToList();
+            var beforeByTopic = msgs.Where(m => m.CreatedAt < since).GroupBy(m => BrandRules.Topic(m.Text)).ToDictionary(g => g.Key, g => g.Select(m => m.Who).Distinct().Count());
+
+            var topics = tagged.GroupBy(x => x.Topic).Select(g => new AskedTopic(
+                g.Key, g.Select(x => x.Who).Distinct().Count(), g.Count(), beforeByTopic.GetValueOrDefault(g.Key),
+                g.Where(x => x.LeadId != null && came.Contains(x.LeadId.Value)).Select(x => x.LeadId).Distinct().Count(),
+                g.SelectMany(x => x.Words).GroupBy(w => w).OrderByDescending(w => w.Count()).Take(6).Select(w => w.Key).ToList(),
+                g.GroupBy(x => x.Source).ToDictionary(s => s.Key, s => s.Select(x => x.Who).Distinct().Count())))
+                .OrderBy(t => t.Topic == "Other" ? 1 : 0).ThenByDescending(t => t.People).ToList();
+
+            var places = tagged.SelectMany(x => x.Places.Select(p => (Place: p, x.Who, x.Topic))).GroupBy(x => x.Place).Select(g => new AskedPlace(
+                g.Key, g.Select(x => x.Who).Distinct().Count(),
+                g.Where(x => x.Topic != "Other").GroupBy(x => x.Topic).OrderByDescending(t => t.Count()).Select(t => t.Key).FirstOrDefault()))
+                .OrderByDescending(p => p.People).ToList();
+
+            var bankEmpty = !await _db.BrandQuestions.AnyAsync(ct);
+            var qs = await _db.BrandQuestions.AsNoTracking().Where(q => q.LastSeenAt >= since && q.Status != "dismissed")
+                .OrderByDescending(q => q.Times).ThenByDescending(q => q.LastSeenAt).Take(12).ToListAsync(ct);
+
+            return new Asked(days, tagged.Select(x => x.Who).Distinct().Count(), tagged.Count, msgs.Where(m => m.CreatedAt < since).Select(m => m.Who).Distinct().Count(),
+                topics, places, qs.Select(q => new AskedQuestion(q.Id, q.Text, q.Topic, q.Times, BrandRules.SourceList(q.Sources), q.Status, q.LastSeenAt)).ToList(), bankEmpty, since);
+        }
+
         // ───────────────────────────── Results ─────────────────────────────
 
         public sealed record PlatformResult(string Platform, string Status, string? Url, DateTime? At, int? Views, int? Likes, int? Comments, int? Shares, int Leads, int Booked, Guid? TargetId, string? Mode);

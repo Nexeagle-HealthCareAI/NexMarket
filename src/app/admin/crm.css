@@ -6010,6 +6010,15 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .bs-mark-name { flex: 0 0 100%; font-size: 13px; }
 .bs-prompter { font-size: 26px; line-height: 1.6; font-weight: 600; max-width: 760px; margin: 0 auto; }
 .bs-prompter p { margin: 0 0 22px; }
+.bs-asked-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; }
+.bs-asked-h { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--crm-muted, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
+.bs-asked-topics { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bs-asked-topics li { display: flex; flex-direction: column; gap: 4px; }
+.bs-asked-topics .bs-bar { margin: 0; height: 6px; }
+.bs-asked-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.bs-asked-qs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; }
+.bs-asked-qs li span { display: block; }
+@media (max-width: 860px) { .bs-asked-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .bs-week-item { flex-wrap: wrap; }
   .bs-week-day { flex: 1 1 100%; }

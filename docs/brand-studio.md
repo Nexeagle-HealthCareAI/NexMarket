@@ -56,7 +56,11 @@ wordings of one question.
   script is flagged. Approved by the doctor, then marked recorded, then marked on Instagram, Facebook, YouTube,
   Snapchat, ShareChat and WhatsApp Channel. A teleprompter view shows the script large.
 - **Broadcasts**: WhatsApp broadcasts waiting to go and the recent ones, read-only; they are made in WhatsApp → Broadcasts.
+- **What people asked** (top of This week): people and messages per topic from WhatsApp, Instagram and Messenger in
+  the last 7, 30 or 90 days, questions and plain statements alike, against the period before; the words they used
+  for each topic; the towns they named; how many came; and the Question Bank's most asked questions. Counts only, no
+  message text apart from the Question Bank's (names hidden). "Write a post" starts a post on that topic.
 - Stored as JSON in settings (`brand.weekly`, `brand.scripts`), a year kept, like Google posts: no migration.
 - Claude connector tools: `brand_weekly`, `brand_weekly_save`, `brand_weekly_step`, `brand_weekly_mark`,
-  `brand_similar`, `brand_scripts`, `brand_script_save`, `brand_script_step`, `brand_script_mark`, `brand_broadcasts`.
+  `brand_similar`, `brand_asked`, `brand_scripts`, `brand_script_save`, `brand_script_step`, `brand_script_mark`, `brand_broadcasts`.
   Approving stays with the doctor; there is no approve tool.
