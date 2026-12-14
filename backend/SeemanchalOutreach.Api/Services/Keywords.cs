@@ -134,6 +134,8 @@ namespace SeemanchalOutreach.Api.Services
             ["Supaul"] = new[] { "supaul", "सुपौल" },
             ["Bhagalpur"] = new[] { "bhagalpur", "भागलपुर" },
             ["Uttar Dinajpur"] = new[] { "uttar dinajpur", "raiganj", "dalkhola", "उत्तर दिनाजपुर" },
+            ["Malda"] = new[] { "malda", "maldah", "english bazar", "मालदा", "মালদা" },
+            ["Darjeeling"] = new[] { "darjeeling", "siliguri", "दार्जिलिंग", "सिलीगुड़ी", "শিলিগুড়ি" },
         };
 
         /// <summary>The district a phrase names, by district or block name; null when it names none.</summary>

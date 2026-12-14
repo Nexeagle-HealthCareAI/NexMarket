@@ -52,7 +52,7 @@ namespace SeemanchalOutreach.Api.Services
     {
         public const int KeepDays = 30;
         public const int MaxIdeas = 400;
-        public static readonly string[] DefaultDistricts = { "Purnia", "Katihar", "Araria", "Kishanganj", "Supaul", "Uttar Dinajpur" };
+        public static readonly string[] DefaultDistricts = { "Purnia", "Katihar", "Araria", "Kishanganj", "Madhepura", "Supaul", "Uttar Dinajpur", "Malda", "Darjeeling" };
         private static readonly Dictionary<string, string> LangConst = new() { ["en"] = "languageConstants/1000", ["hi"] = "languageConstants/1023" };
 
         private readonly IMarketingDbContext _db;

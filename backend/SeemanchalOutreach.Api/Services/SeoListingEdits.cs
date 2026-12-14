@@ -18,7 +18,7 @@ namespace SeemanchalOutreach.Api.Services
     public sealed class ListingEdit
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        /// <summary>description | website | hours | services</summary>
+        /// <summary>description | website | phone | hours | services</summary>
         public string Field { get; set; } = "";
         /// <summary>description or website: the new text.</summary>
         public string? Text { get; set; }
@@ -26,6 +26,8 @@ namespace SeemanchalOutreach.Api.Services
         public List<string> Days { get; set; } = new();
         public string? Open { get; set; }
         public string? Close { get; set; }
+        /// <summary>phone: the other numbers to show besides the main one (Text), up to two; empty removes them.</summary>
+        public List<string> OtherPhones { get; set; } = new();
         /// <summary>services: the ones to add (existing ones are kept).</summary>
         public List<ListingService> Services { get; set; } = new();
         public string? Current { get; set; }
@@ -46,7 +48,7 @@ namespace SeemanchalOutreach.Api.Services
     public class SeoListingEdits
     {
         public const string Key = "seo.listingEdits";
-        public static readonly string[] Fields = { "description", "website", "hours", "services" };
+        public static readonly string[] Fields = { "description", "website", "phone", "hours", "services" };
         public static readonly string[] DayNames = { "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" };
         private static readonly Regex Time = new(@"^([01]\d|2[0-3]):[0-5]\d$");
         private static readonly Regex Banned = new(@"\b(best|top|no\.?\s*1|number one|guarantee[d]?|cheapest|100\s*%|cure[sd]?)\b|सर्वश्रेष्ठ|बेस्ट|गारंटी|छूट", RegexOptions.IgnoreCase);
@@ -81,6 +83,11 @@ namespace SeemanchalOutreach.Api.Services
                     return b.Success ? $"Take out “{b.Value}”: NMC rules don't allow it." : null;
                 case "website":
                     return Uri.TryCreate(e.Text, UriKind.Absolute, out var u) && u.Scheme == "https" ? null : "The website link must be a full https:// address.";
+                case "phone":
+                    if (Phone(e.Text) == null) return "The main number must be a 10-digit Indian mobile or landline number (with or without +91).";
+                    if (e.OtherPhones.Count > 2) return "Google shows up to two other numbers.";
+                    if (e.OtherPhones.Any(p => Phone(p) == null)) return "Each other number must be a 10-digit Indian number.";
+                    return null;
                 case "hours":
                     if (e.Days.Count == 0 || e.Days.Any(d => !DayNames.Contains(d))) return "Pick the days (MONDAY to SUNDAY).";
                     if (!Time.IsMatch(e.Open ?? "") || !Time.IsMatch(e.Close ?? "") || string.CompareOrdinal(e.Open, e.Close) >= 0) return "Opening and closing times must be HH:mm, opening first.";
@@ -95,7 +102,7 @@ namespace SeemanchalOutreach.Api.Services
                         if (m.Success) return $"Take out “{m.Value}”: NMC rules don't allow it.";
                     }
                     return null;
-                default: return "Field must be description, website, hours or services.";
+                default: return "Field must be description, website, phone, hours or services.";
             }
         }
 
@@ -110,6 +117,7 @@ namespace SeemanchalOutreach.Api.Services
             e.Current = e.Field switch
             {
                 "description" => snap.Description, "website" => snap.Website,
+                "phone" => string.Join(", ", new[] { snap.Phone }.Concat(snap.OtherPhones).Where(x => !string.IsNullOrWhiteSpace(x))),
                 "hours" => snap.Hours.Count > 0 ? string.Join("; ", snap.Hours) : null,
                 "services" => snap.Services.Count > 0 ? string.Join(", ", snap.Services) : null, _ => null,
             };
@@ -150,6 +158,10 @@ namespace SeemanchalOutreach.Api.Services
             {
                 case "description": mask = "profile.description"; body = new { profile = new { description = e.Text!.Trim() } }; break;
                 case "website": mask = "websiteUri"; body = new { websiteUri = e.Text!.Trim() }; break;
+                case "phone":
+                    mask = "phoneNumbers";
+                    body = new { phoneNumbers = new { primaryPhone = Phone(e.Text)!, additionalPhones = e.OtherPhones.Select(p => Phone(p)!).Where(p => p != Phone(e.Text)).Distinct().ToArray() } };
+                    break;
                 case "hours":
                     var (oh, om) = (int.Parse(e.Open![..2], CultureInfo.InvariantCulture), int.Parse(e.Open[3..], CultureInfo.InvariantCulture));
                     var (chh, cm) = (int.Parse(e.Close![..2], CultureInfo.InvariantCulture), int.Parse(e.Close[3..], CultureInfo.InvariantCulture));
@@ -222,6 +234,15 @@ namespace SeemanchalOutreach.Api.Services
         }
 
         // ── Listing against the website ──
+        /// <summary>A number as Google expects it (+91 followed by 10 digits), or null when it isn't one.</summary>
+        public static string? Phone(string? s)
+        {
+            var d = Regex.Replace(s ?? "", @"\D", "");
+            if (d.StartsWith("91") && d.Length == 12) d = d[2..];
+            else if (d.StartsWith("0") && d.Length == 11) d = d[1..];
+            return d.Length == 10 && d[0] != '0' ? "+91 " + d : null;
+        }
+
         private static string Digits(string? s) { var d = Regex.Replace(s ?? "", @"\D", ""); return d.Length > 10 ? d[^10..] : d; }
 
         /// <summary>The listing's phone, website and hours next to what the website shows (Manage website → Hospital details).</summary>
@@ -236,7 +257,9 @@ namespace SeemanchalOutreach.Api.Services
             var rows = new List<object>();
             void Row(string what, string? listing, string? website, bool? same, string fix) => rows.Add(new { what, listing, website, same, fix });
             var lp = Digits(snap.Phone); var wp = Digits(F("phone")); var ww = Digits(F("whatsappNumber"));
-            Row("Phone", snap.Phone, F("phone"), lp.Length == 10 && wp.Length == 10 ? lp == wp || lp == ww : null,
+            var listed = new[] { snap.Phone }.Concat(snap.OtherPhones).Select(Digits).Where(x => x.Length == 10).ToList();
+            Row("Phone", string.Join(", ", new[] { snap.Phone }.Concat(snap.OtherPhones).Where(x => !string.IsNullOrWhiteSpace(x))), string.Join(", ", new[] { F("phone"), F("whatsappNumber") }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                lp.Length == 10 && wp.Length == 10 ? listed.Contains(wp) : null,
                 "Use the same number on the listing and the website, the one the OPD desk answers.");
             Uri.TryCreate(snap.Website, UriKind.Absolute, out var lu); Uri.TryCreate(siteUrl, UriKind.Absolute, out var su);
             Row("Website", snap.Website, siteUrl, lu != null && su != null ? lu.Host.Replace("www.", "") == su.Host.Replace("www.", "") : null,

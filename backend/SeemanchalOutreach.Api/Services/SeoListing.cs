@@ -30,6 +30,7 @@ namespace SeemanchalOutreach.Api.Services
         public List<string> Categories { get; set; } = new();
         public string? Description { get; set; }
         public string? Phone { get; set; }
+        public List<string> OtherPhones { get; set; } = new();
         public string? Website { get; set; }
         public string? Address { get; set; }
         public List<string> Hours { get; set; } = new();
@@ -113,6 +114,7 @@ namespace SeemanchalOutreach.Api.Services
                 s.Categories = A(cats, "additionalCategories").Select(c => S(c, "displayName")).Where(x => x != null).Select(x => x!).ToList();
                 s.Description = S(O(r, "profile"), "description");
                 s.Phone = S(O(r, "phoneNumbers"), "primaryPhone");
+                s.OtherPhones = A(O(r, "phoneNumbers"), "additionalPhones").Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList();
                 s.Website = S(r, "websiteUri");
                 var addr = O(r, "storefrontAddress");
                 if (addr.ValueKind == JsonValueKind.Object)

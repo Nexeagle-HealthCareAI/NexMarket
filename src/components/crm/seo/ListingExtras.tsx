@@ -7,7 +7,7 @@ import { Modal, Pill, friendlyError } from '@/components/crm/ui';
 import { when } from './shared';
 
 export interface ListingEditRow {
-  id: string; field: 'description' | 'website' | 'hours' | 'services'; text?: string | null; days: string[]; open?: string | null; close?: string | null;
+  id: string; field: 'description' | 'website' | 'phone' | 'hours' | 'services'; text?: string | null; otherPhones: string[]; days: string[]; open?: string | null; close?: string | null;
   services: { name: string; description?: string | null }[]; current?: string | null; why: string; status: string;
   proposedBy: string; proposedAt: string; decidedBy?: string | null; decidedAt?: string | null; error?: string | null;
 }
@@ -15,7 +15,7 @@ export interface TopicRow { topic: string; count: number; low: number; stars?: n
 export interface CompareRow { what: string; listing?: string | null; website?: string | null; same?: boolean | null; fix: string }
 export interface ListingExtrasData { edits: ListingEditRow[]; topics: { reviewsWithText: number; topics: TopicRow[] }; compare: CompareRow[] }
 
-const FIELD: Record<string, string> = { description: 'Description', website: 'Website link', hours: 'Opening hours', services: 'Services' };
+const FIELD: Record<string, string> = { description: 'Description', website: 'Website link', phone: 'Phone numbers', hours: 'Opening hours', services: 'Services' };
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const STATUS: Record<string, ['ok' | 'warn' | 'bad' | 'neutral' | 'info', string]> = {
   proposed: ['info', 'Waiting'], applied: ['ok', 'Applied on Google'], rejected: ['neutral', 'Rejected'], failed: ['bad', 'Google refused'],
@@ -23,6 +23,7 @@ const STATUS: Record<string, ['ok' | 'warn' | 'bad' | 'neutral' | 'info', string
 
 function proposed(e: ListingEditRow) {
   if (e.field === 'hours') return `${e.days.map((d) => d.slice(0, 3)).join(', ')} ${e.open}–${e.close}`;
+  if (e.field === 'phone') return [e.text, ...(e.otherPhones ?? [])].filter(Boolean).join(', ');
   if (e.field === 'services') return e.services.map((s) => s.name + (s.description ? `: ${s.description}` : '')).join('; ');
   return e.text ?? '';
 }
@@ -32,7 +33,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
   data: ListingExtrasData; editable: boolean; canPublish: boolean; onChanged: () => void; toast: (m: string) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [form, setForm] = useState<{ field: ListingEditRow['field']; text: string; days: string[]; open: string; close: string; services: string; why: string } | null>(null);
+  const [form, setForm] = useState<{ field: ListingEditRow['field']; text: string; otherPhones: string; days: string[]; open: string; close: string; services: string; why: string } | null>(null);
   const open = data.edits.filter((e) => e.status === 'proposed');
   const done = data.edits.filter((e) => e.status !== 'proposed').slice(0, 8);
 
@@ -47,7 +48,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
     setBusy('new');
     try {
       await crm.post('/api/v1/seo/listing/edits', {
-        field: form.field, text: form.text, days: form.days, open: form.open, close: form.close, why: form.why,
+        field: form.field, text: form.text, otherPhones: form.otherPhones.split(/[\n,]/).map((x) => x.trim()).filter(Boolean), days: form.days, open: form.open, close: form.close, why: form.why,
         services: form.services.split('\n').map((l) => l.split(':')).filter((x) => x[0].trim()).map(([n, ...d]) => ({ name: n.trim(), description: d.join(':').trim() })),
       });
       toast('Proposed. It changes on Google only when someone presses Apply.'); setForm(null); onChanged();
@@ -59,7 +60,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
       <section className="crm-card ws-card" aria-label="Proposed changes">
         <div className="ws-card-head">
           <h2 className="ws-h2">Changes to the listing <span className="crm-sub">({open.length} waiting)</span></h2>
-          {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ field: 'description', text: '', days: DAYS.slice(0, 6), open: '10:00', close: '16:00', services: '', why: '' })}><Plus size={14} aria-hidden /> Propose a change</button>}
+          {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ field: 'description', text: '', otherPhones: '', days: DAYS.slice(0, 6), open: '10:00', close: '16:00', services: '', why: '' })}><Plus size={14} aria-hidden /> Propose a change</button>}
         </div>
         <p className="crm-sub" style={{ margin: 0 }}>Claude and the team propose; nothing changes on Google until Dr Noori or an admin presses Apply. Google may take a while to show it, or ask to review it.</p>
         {open.length === 0 && done.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>No changes proposed yet.</p> : (
@@ -135,6 +136,13 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
                   : <input className="crm-input" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} placeholder="https://…/services/urologist-in-purnia?utm_source=google&utm_medium=organic&utm_campaign=gbp" />}
               </label>
             )}
+            {form.field === 'phone' && <>
+              <label className="seo-field"><span>Main number (the one the OPD desk answers)</span>
+                <input className="crm-input" inputMode="tel" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} placeholder="+91 …" /></label>
+              <label className="seo-field"><span>Other numbers, up to two (one per line; leave empty to remove them)</span>
+                <textarea className="crm-textarea" rows={2} value={form.otherPhones} onChange={(e) => setForm({ ...form, otherPhones: e.target.value })} /></label>
+              <p className="crm-sub" style={{ margin: 0 }}>Google may ask to verify the listing again after a number change, and the same number should then go on the website and every directory.</p>
+            </>}
             {form.field === 'hours' && <>
               <div className="crm-chips" role="group" aria-label="Days">
                 {DAYS.map((d) => <button key={d} type="button" className="crm-chip" aria-pressed={form.days.includes(d)} onClick={() => setForm({ ...form, days: form.days.includes(d) ? form.days.filter((x) => x !== d) : [...form.days, d] })}>{d.slice(0, 3)}</button>)}
