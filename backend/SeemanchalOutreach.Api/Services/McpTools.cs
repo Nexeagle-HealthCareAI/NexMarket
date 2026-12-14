@@ -236,7 +236,7 @@ namespace SeemanchalOutreach.Api.Services
             new("camp_disease_rows", "Disease data records", "The disease register as a table, newest first: date, disease, age group, gender, place, count, readings and the camp. No names are kept.",
                 "GET", "/api/v1/camps/disease/rows", S(None, From, To,
                     ("block", P("string", "Only this block.")), ("campId", P("string", "Only rows linked to this camp.")),
-                    ("disease", P("string", "Only this disease.")), Page, ("pageSize", P("integer", "10 to 200. Default 50.")))), true),
+                    ("disease", P("string", "Only this disease.")), Page, ("pageSize", P("integer", "10 to 200. Default 50."))), true),
             new("camp_disease_add", "Add disease data", "Adds rows to the disease register, as the Add data grid does: one row per person (count 1, with readings) or per group. Never put names or phone numbers in any field. Run with dryRun true first: every row is checked and nothing is saved if any row needs fixing. Show the user what will be added before saving for real.",
                 "POST", "/api/v1/camps/disease/rows", S(new[] { "rows" },
                     ("rows", new JsonObject
