@@ -2,19 +2,21 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FileSearch, LayoutDashboard, RefreshCw, TrendingUp } from 'lucide-react';
+import { FileSearch, LayoutDashboard, MapPin, RefreshCw, TrendingUp } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { SeoToday } from '@/components/crm/seo/Today';
 import { SeoRanks } from '@/components/crm/seo/Ranks';
 import { SeoPages } from '@/components/crm/seo/Pages';
+import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
 import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/shared';
 
 const TABS = [
   { key: 'today', label: 'Today', icon: LayoutDashboard },
   { key: 'ranks', label: 'Ranks', icon: TrendingUp },
   { key: 'pages', label: 'Pages', icon: FileSearch },
+  { key: 'listing', label: 'Google listing', icon: MapPin },
 ] as const;
 type TabKey = typeof TABS[number]['key'];
 
@@ -43,12 +45,20 @@ function PagesTab({ reloadKey }: { reloadKey: number }) {
   return <SeoPages data={data} />;
 }
 
+function ListingTab({ toast, canSend, reloadKey }: { toast: (m: string) => void; canSend: boolean; reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<ListingData>('/api/v1/seo/listing'), [reloadKey]);
+  if (loading && !data) return <Skeleton h={420} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
+  return <SeoListingTab data={data} canSend={canSend} onChanged={() => void reload()} toast={toast} />;
+}
+
 /** SEO for Dr Md Taquedis Noori: one score, what to do first, ranks by town and every page's problems. */
 function Seo() {
   const params = useSearchParams();
   const router = useRouter();
   const { access } = useAccess();
   const editable = canEdit(access, 'website');
+  const canSend = canEdit(access, 'whatsapp');
   const raw = params.get('tab') ?? 'today';
   const tab: TabKey = TABS.some((t) => t.key === raw) ? (raw as TabKey) : 'today';
   const [toast, showToast] = useToast();
@@ -58,8 +68,13 @@ function Seo() {
   const crawl = async () => {
     setBusy(true);
     try {
-      const r = await crm.post<{ pages: number; withIssues: number }>('/api/v1/seo/crawl');
-      showToast(`Checked ${r.pages} pages; ${r.withIssues} need work.`);
+      if (tab === 'listing') {
+        const r = await crm.post<{ problems: string[] }>('/api/v1/seo/listing/refresh');
+        showToast(r.problems.length ? `Listing read; ${r.problems.length} part(s) Google didn't answer for.` : 'Listing read from Google.');
+      } else {
+        const r = await crm.post<{ pages: number; withIssues: number }>('/api/v1/seo/crawl');
+        showToast(`Checked ${r.pages} pages; ${r.withIssues} need work.`);
+      }
       setReloadKey((k) => k + 1);
     } catch (e) { showToast(friendlyError(e)); } finally { setBusy(false); }
   };
@@ -67,7 +82,7 @@ function Seo() {
   return (
     <main className="crm-page">
       <PageHead title="SEO: Dr Md Taquedis Noori" sub="How well Google shows Dr Noori across Seemanchal, Uttar Dinajpur, Malda and Madhepura, and what to fix first.">
-        {editable && <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void crawl()}><RefreshCw size={15} aria-hidden className={busy ? 'an-spin' : ''} /> {busy ? 'Checking… (a minute or two)' : 'Check the website now'}</button>}
+        {editable && <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void crawl()}><RefreshCw size={15} aria-hidden className={busy ? 'an-spin' : ''} /> {tab === 'listing' ? (busy ? 'Reading…' : 'Read the listing now') : busy ? 'Checking… (a minute or two)' : 'Check the website now'}</button>}
       </PageHead>
       <nav className="crm-tabs" role="tablist" aria-label="SEO">
         {TABS.map((t) => {
@@ -78,6 +93,7 @@ function Seo() {
       {tab === 'today' && <TodayTab toast={showToast} reloadKey={reloadKey} />}
       {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
       {tab === 'pages' && <PagesTab reloadKey={reloadKey} />}
+      {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} reloadKey={reloadKey} />}
       {toast}
     </main>
   );

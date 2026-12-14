@@ -42,6 +42,7 @@ namespace SeemanchalOutreach.Application.Interfaces
             ("general_update", "Broadcast: general update", new[] { "Name", "Message" }),
             ("form_welcome", "Facebook/Instagram form: instant thank-you", new[] { "Person's first name", "Hospital name" }),
             ("camp_booked", "Health camp: token for a person an agent booked", new[] { "Person's first name", "Camp", "Date and time", "Place", "Token" }),
+            ("review_request", "Google review request after a visit", new[] { "Person's first name", "Doctor", "Review link" }),
         };
 
         /// <summary>Setting key → server configuration key it falls back to.</summary>
@@ -113,7 +114,7 @@ namespace SeemanchalOutreach.Application.Interfaces
             {
                 var t = pick("template." + kind, "WhatsApp:Templates:" + kind);
                 // Before this page existed, a broadcast kind with no template configured was sent as a template of the same name.
-                if (t == null && kind is not ("lead_followup" or "form_welcome")) t = kind;
+                if (t == null && kind is not ("lead_followup" or "form_welcome" or "review_request")) t = kind;
                 if (t != null) c.Templates[kind] = t;
             }
             return c;

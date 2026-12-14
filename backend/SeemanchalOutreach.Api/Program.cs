@@ -99,6 +99,7 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GitHubClient>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SitePublisher>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteInsights>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteIndexing>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoListing>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoEngine>();
 builder.Services.AddHttpClient("seo-crawl", c => { c.Timeout = TimeSpan.FromSeconds(20); c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; NexMarket-SEO-Check/1.0)"); });
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteStarter>();

@@ -956,6 +956,12 @@ namespace SeemanchalOutreach.Api.Services
                             try { await scope.ServiceProvider.GetRequiredService<SeoEngine>().CrawlAsync("auto", stoppingToken); }
                             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "SEO crawl failed"); }
                         }
+                        // Dr Noori's Business Profile item by item (name, categories, hours, photos, posts).
+                        if (cfg.GbpLocation != null)
+                        {
+                            try { await scope.ServiceProvider.GetRequiredService<SeoListing>().RefreshAsync("auto", stoppingToken); }
+                            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Listing check failed"); }
+                        }
                     }
                 });
                 try { await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); }

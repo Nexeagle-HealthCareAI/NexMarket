@@ -136,11 +136,12 @@ namespace SeemanchalOutreach.Api.Services
         private readonly IHttpClientFactory _http;
         private readonly SiteIndexing _indexing;
         private readonly SiteInsights _insights;
+        private readonly SeoListing _listing;
         private readonly ILogger<SeoEngine> _log;
 
-        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, ILogger<SeoEngine> log)
+        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, SeoListing listing, ILogger<SeoEngine> log)
         {
-            _db = db; _app = app; _http = http; _indexing = indexing; _insights = insights; _log = log;
+            _db = db; _app = app; _http = http; _indexing = indexing; _insights = insights; _listing = listing; _log = log;
         }
 
         private T Load<T>(string key, Func<T> empty)
@@ -537,28 +538,35 @@ namespace SeemanchalOutreach.Api.Services
                 parts.Add(new("reviews", "Google reviews", Math.Round(score, 1), 15, true, $"{rating:0.0} stars from {reviews.Count}; {reviews.Count(r => r.ReplyText == null)} without a reply; {recent} new in 30 days."));
                 var unanswered = reviews.Count(r => r.ReplyText == null);
                 if (unanswered > 0) todos.Add(new("reviews-reply", "Google listing", $"Reply to {unanswered} reviews", "Replies show people the doctor is reachable; the 9 am job replies to 20 a day.", "Claude (daily job)", 50, null, null, "#42"));
-                if (recent < 10) todos.Add(new("reviews-ask", "Google listing", "Ask more patients for a review", $"{recent} new reviews in 30 days. Fresh reviews help the map position; a WhatsApp link after each visit works best.", "Talha", 45, null, null, "#80"));
+                if (recent < 10) todos.Add(new("reviews-ask", "Google listing", "Ask more patients for a review", $"{recent} new reviews in 30 days. Fresh reviews help the map position; send a review request from the Google listing tab to people who came for a visit.", "Talha", 45, null, null, "#80"));
                 foreach (var r in reviews.Where(r => r.Stars <= 3 && r.ReplyText == null && r.PostedAt >= DateTime.UtcNow.AddDays(-30)).Take(3))
                     alerts.Add(new("review", $"A {r.Stars}-star review on {r.PostedAt:d MMM} has no reply yet.", "bad"));
             }
             else parts.Add(new("reviews", "Google reviews", 0, 15, false, "No reviews fetched yet."));
 
-            // Google listing activity (15) until the full checklist (phase 2)
+            // Google listing (15): the checklist from the Business Profile; activity drops become alerts
+            var snap = _listing.Read();
+            var checks = SeoListing.Checks(snap, await _listing.ReplyRateAsync(ct));
+            var (lscore, lmeasured) = SeoListing.Score(checks);
+            if (lmeasured)
+            {
+                parts.Add(new("listing", "Google listing", lscore, 15, true, $"{checks.Count(c => c.Ok)} of {checks.Count} listing items are in order (checked {snap.At:d MMM})."));
+                foreach (var c in checks.Where(c => !c.Ok && c.Key is not "replies"))
+                    todos.Add(new($"listing:{c.Key}", "Google listing", $"Listing: {c.Label}", $"{c.Detail}. {c.Fix}", c.Who, (int)Math.Round(40 + c.Weight * 15), null, null, "#80"));
+            }
+            else parts.Add(new("listing", "Google listing", 0, 15, false, snap.Error ?? "The listing hasn't been read yet. Press Read the listing now on the Google listing tab."));
             var to = AttendanceService.TodayIst.AddDays(-3);
             var gbp = await _db.ChannelMetrics.AsNoTracking().Where(m => m.Source == "gbp" && m.Dimension == "" && m.Date > to.AddDays(-56) && m.Date <= to
-                && (m.Metric == "calls" || m.Metric == "directions" || m.Metric == "website_clicks")).Select(m => new { m.Date, m.Metric, m.Value }).ToListAsync(ct);
+                && (m.Metric == "calls" || m.Metric == "directions")).Select(m => new { m.Date, m.Metric, m.Value }).ToListAsync(ct);
             if (gbp.Count > 0)
             {
-                double Sum(DateOnly a, DateOnly b, string? metric = null) => gbp.Where(m => m.Date > a && m.Date <= b && (metric == null || m.Metric == metric)).Sum(m => (double)m.Value);
-                var now = Sum(to.AddDays(-28), to); var before = Sum(to.AddDays(-56), to.AddDays(-28));
-                var ratio = before > 0 ? Math.Min(now / before, 1.2) / 1.2 : now > 0 ? 1 : 0;
-                parts.Add(new("listing", "Google listing", Math.Round(15 * ratio, 1), 15, true, $"{now:0} calls, directions and website clicks in 28 days, against {before:0} before. The full listing checklist comes in phase 2."));
+                double Sum(DateOnly a, DateOnly b, string metric) => gbp.Where(m => m.Date > a && m.Date <= b && m.Metric == metric).Sum(m => (double)m.Value);
                 var calls7 = Sum(to.AddDays(-7), to, "calls"); var callsPrev = Sum(to.AddDays(-14), to.AddDays(-7), "calls");
                 if (callsPrev >= 5 && calls7 <= callsPrev * 0.6) alerts.Add(new("calls", $"Calls from the Google listing fell to {calls7:0} last week from {callsPrev:0} the week before.", "bad"));
                 var dir7 = Sum(to.AddDays(-7), to, "directions"); var dirPrev = Sum(to.AddDays(-14), to.AddDays(-7), "directions");
                 if (dirPrev >= 5 && dir7 <= dirPrev * 0.6) alerts.Add(new("directions", $"Direction requests fell to {dir7:0} last week from {dirPrev:0}.", "bad"));
             }
-            else parts.Add(new("listing", "Google listing", 0, 15, false, "No listing figures yet."));
+            if (snap.HasGoogleUpdated) alerts.Add(new("listing", "Google changed something on the listing. Check its suggested edits in the Business Profile.", "warn"));
 
             // Ranks (15)
             var ranks = await RanksAsync(8, ct);
