@@ -20,7 +20,8 @@ namespace SeemanchalOutreach.Api.Services
     /// </summary>
     public sealed record McpTool(
         string Name, string Title, string Description, string Method, string Path, JsonObject Schema,
-        bool ReadOnly, bool Destructive = false, bool OpenWorld = false, Func<JsonObject, JsonNode?>? Body = null);
+        bool ReadOnly, bool Destructive = false, bool OpenWorld = false, Func<JsonObject, JsonNode?>? Body = null,
+        Func<JsonObject, (string Method, string Path)?>? PathFrom = null);
 
     public static class McpCatalog
     {
@@ -262,6 +263,62 @@ namespace SeemanchalOutreach.Api.Services
                 "POST", "/api/v1/camps/disease/batches/{batchId}/remove", S(new[] { "batchId" }, ("batchId", P("string", "The batchId camp_disease_add returned."))),
                 false, Destructive: true),
 
+            // ── Brand Studio: the week's posts, video scripts, broadcasts ──
+            new("brand_weekly", "Brand Studio week", "The week's Brand Studio posts (two a week for every platform): the last few weeks and everything ahead, each with its platform texts, status, where it went up and what it brought (views, leads, patients who came), and a summary per week. Read it before writing new posts so nothing repeats.",
+                "GET", "/api/v1/brand/weekly", S(None, ("weeks", P("integer", "How many past weeks to include, 1 to 52. Default 8."))), true),
+            new("brand_weekly_save", "Write a Brand Studio post", "Creates (no id) or updates (with id) one of the week's posts: day and time (India), topic, the search it answers, the places it names, the card's headline and three short points (the card and 8-second animation are drawn from them), and each platform's own text. Write in simple words people in Seemanchal and north Bengal use; Hindi first, Hinglish, Bengali or Urdu where they fit. NMC rules: no best or top, no promises, no patient stories, no fees, no doctor photo. Saved as a draft unless submit is true, which sends it to the doctor for approval. Show the user the texts first.",
+                "POST", "/api/v1/brand/weekly", S(new[] { "topic", "day" },
+                    ("id", P("string", "The post's id, to update it. Leave out to create a new one.")),
+                    ("day", P("string", "yyyy-MM-dd, India date it goes out.")), ("time", P("string", "HH:mm India time. Default 18:30.")),
+                    ("topic", P("string", "What it is about.")), ("search", P("string", "The search it answers, as people type it.")),
+                    ("areas", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Towns and districts it names: Purnia, Kishanganj, Araria, Katihar, Uttar Dinajpur, Siliguri, Malda..." }),
+                    ("lang", P("string", "The card's language.", "hi", "hinglish", "en", "bn", "ur")),
+                    ("title", P("string", "The card's headline, up to 90 characters.")),
+                    ("points", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Three short points for the card, up to 80 characters each." }),
+                    ("style", P("string", "The card's colours.", "light", "blue")),
+                    ("pagePath", P("string", "Website page it is about, e.g. /services/kidney-stone-treatment-in-purnia.")),
+                    ("channels", new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["description"] = "Each platform's text. Platforms: instagram, facebook, wachannel, whatsapp (broadcast), youtube (Short script), googleads, snapchat, sharechat, x, linkedin, substack, reddit, quora, practo, justdial, gbp.",
+                        ["items"] = S(new[] { "platform", "text" }, ("platform", P("string", "Platform key.")), ("text", P("string", "The text for this platform.")), ("on", P("boolean", "false to keep it but not post it. Default true."))),
+                    }),
+                    ("submit", P("boolean", "true sends it to the doctor for approval."))),
+                false, PathFrom: a => a["id"] is JsonNode id ? ("PUT", "/api/v1/brand/weekly/" + Uri.EscapeDataString(id.ToString())) : null),
+            new("brand_weekly_step", "Move a Brand Studio post on", "submit sends a draft to the doctor; reopen takes an approved post back to draft (only before it is scheduled); skip sets it aside; schedule puts an approved post in Social → Publish for its day and time (the card must be on it: the This week tab adds it when someone presses Schedule). Approving is the doctor's: never approve.",
+                "POST", "/api/v1/brand/weekly/{id}/{step}", S(new[] { "id", "step" }, Id("post"), ("step", P("string", "What to do.", "submit", "reopen", "skip", "schedule")),
+                    ("at", P("string", "For schedule: ISO date and time, if not the post's own day and time."))), false),
+            new("brand_weekly_mark", "Mark a Brand Studio post posted", "Marks one platform of an approved post as posted, with its link and the numbers from the app (views, likes, comments, shares). Can be called again later to update the numbers.",
+                "POST", "/api/v1/brand/weekly/{id}/mark", S(new[] { "id", "platform" }, Id("post"), ("platform", P("string", "Platform key, e.g. instagram.")),
+                    ("url", P("string", "The post's link.")), ("views", P("integer", "Views or reach.")), ("likes", P("integer", "Likes.")),
+                    ("comments", P("integer", "Comments.")), ("shares", P("integer", "Shares.")), ("note", P("string", "Anything worth noting.")),
+                    ("remove", P("boolean", "true takes the mark off."))), false),
+            new("brand_similar", "Check for repeats", "Earlier Brand Studio posts and video scripts about the same thing as this text, so a new topic doesn't repeat one already done.",
+                "POST", "/api/v1/brand/similar", S(new[] { "text" }, ("text", P("string", "The new topic and hook."))), true),
+            new("brand_scripts", "Doctor video scripts", "Every one-minute video script for the doctor: topic, feeling, hook, script, close, on-screen words, caption, status, how long it runs, where the video went up and its views. Read it before writing so no topic or hook repeats.",
+                "GET", "/api/v1/brand/scripts", S(None), true),
+            new("brand_script_save", "Write a doctor video script", "Creates (no id) or updates (with id) a one-minute script the doctor speaks to camera: humble, warm, in the words of people in Seemanchal. About 120 to 140 spoken words in all. Hook (first 3 seconds), script, close (one clear next step, e.g. message on WhatsApp), on-screen words and the caption. No best or top, no promises, no patient stories, no fees. Saved as a draft unless submit is true. Show the user the script first.",
+                "POST", "/api/v1/brand/scripts", S(new[] { "topic", "day" },
+                    ("id", P("string", "The script's id, to update it. Leave out to create a new one.")),
+                    ("day", P("string", "yyyy-MM-dd, the week's recording day.")), ("topic", P("string", "What it is about.")),
+                    ("theme", P("string", "The feeling it carries.", "trust", "fear", "family", "dignity", "hope", "habit", "myth")),
+                    ("lang", P("string", "Spoken language.", "hi", "hinglish", "en", "bn", "ur")),
+                    ("hook", P("string", "The first 3 seconds.")), ("script", P("string", "What he says.")), ("close", P("string", "The last line and next step.")),
+                    ("screen", P("string", "Words on screen and what to show while he speaks.")), ("caption", P("string", "The post caption.")),
+                    ("tags", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Hashtags without #." }),
+                    ("submit", P("boolean", "true sends it to the doctor for approval."))),
+                false, PathFrom: a => a["id"] is JsonNode id ? ("PUT", "/api/v1/brand/scripts/" + Uri.EscapeDataString(id.ToString())) : null),
+            new("brand_script_step", "Move a video script on", "submit sends a draft to the doctor; reopen takes it back to draft; recorded marks that he has recorded it; skip sets it aside. Approving is the doctor's: never approve.",
+                "POST", "/api/v1/brand/scripts/{id}/{step}", S(new[] { "id", "step" }, Id("script"), ("step", P("string", "What to do.", "submit", "reopen", "recorded", "skip"))), false),
+            new("brand_script_mark", "Mark a video posted", "Marks the video posted on one platform with its link and numbers (views, likes, comments, shares). Call again later to update the numbers.",
+                "POST", "/api/v1/brand/scripts/{id}/mark", S(new[] { "id", "platform" }, Id("script"),
+                    ("platform", P("string", "Where it went up.", "instagram", "facebook", "youtube", "snapchat", "sharechat", "wachannel")),
+                    ("url", P("string", "The video's link.")), ("views", P("integer", "Views.")), ("likes", P("integer", "Likes.")),
+                    ("comments", P("integer", "Comments.")), ("shares", P("integer", "Shares.")), ("note", P("string", "Anything worth noting.")),
+                    ("remove", P("boolean", "true takes the mark off."))), false),
+            new("brand_broadcasts", "Scheduled WhatsApp broadcasts", "WhatsApp broadcasts waiting to go out, and the ones sent in the last days with delivered, read, replies, leads and patients who came.",
+                "GET", "/api/v1/brand/broadcasts", S(None, ("days", P("integer", "Days of sent broadcasts to include. Default 30."))), true),
+
             // ── Team ──
             new("work_board", "Work board", "The team's work board: cards by status, owner and due date.",
                 "GET", "/api/v1/work", S(None), true),
@@ -298,6 +355,12 @@ namespace SeemanchalOutreach.Api.Services
         {
             var a = (JsonObject?)args?.DeepClone() ?? new JsonObject();
             var path = t.Path;
+            // Save tools create with POST, or update with PUT when given an id.
+            if (t.PathFrom?.Invoke(a) is { } alt)
+            {
+                a.Remove("id");
+                return (alt.Method, alt.Path, (t.Body?.Invoke(a) ?? a).ToJsonString(), null);
+            }
             foreach (var name in System.Text.RegularExpressions.Regex.Matches(t.Path, @"\{(\w+)\}").Select(m => m.Groups[1].Value))
             {
                 var v = a[name]?.ToString();

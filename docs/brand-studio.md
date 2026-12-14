@@ -41,3 +41,22 @@ one family's own case (an age or a relative), anything holding a hidden name (�
 Hinglish wordings are compared together, with common spellings and Hindi words read as the same word (pathri = stone).
 Each collection first tidies the questions nobody has started: sets aside the ones that no longer count and merges
 wordings of one question.
+
+## This week, Video scripts, Broadcasts (14 Dec 2026)
+
+- **This week**: two posts a week (Monday and Thursday by default), each with its own text for every platform, the
+  card's headline and three points (the same card and 8-second animation Google posts use, drawn in the browser), the
+  search it answers and the places it names. Draft → Send for approval → the doctor approves (Website: review) →
+  a Social → Publish draft is made (links open WhatsApp with the post's code) → Schedule uploads the card as a JPG and
+  schedules it for its day and time. Platforms posted by hand are marked with their link and the app's numbers (views,
+  likes, comments, shares); a link also closes the platform in Social → Publish so its leads count. Each week shows
+  platforms posted, views, likes, leads and patients who came.
+- **Video scripts**: one a week, about 120 to 140 spoken words (the page shows the spoken length and refuses over 75
+  seconds), with hook, script, close, on-screen words, caption and hashtags. A topic or hook close to an earlier post or
+  script is flagged. Approved by the doctor, then marked recorded, then marked on Instagram, Facebook, YouTube,
+  Snapchat, ShareChat and WhatsApp Channel. A teleprompter view shows the script large.
+- **Broadcasts**: WhatsApp broadcasts waiting to go and the recent ones, read-only; they are made in WhatsApp → Broadcasts.
+- Stored as JSON in settings (`brand.weekly`, `brand.scripts`), a year kept, like Google posts: no migration.
+- Claude connector tools: `brand_weekly`, `brand_weekly_save`, `brand_weekly_step`, `brand_weekly_mark`,
+  `brand_similar`, `brand_scripts`, `brand_script_save`, `brand_script_step`, `brand_script_mark`, `brand_broadcasts`.
+  Approving stays with the doctor; there is no approve tool.

@@ -2,18 +2,24 @@
 
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BarChart3, CheckCircle2, HelpCircle, PenLine } from 'lucide-react';
+import { BarChart3, CalendarDays, CheckCircle2, HelpCircle, Megaphone, PenLine, Video } from 'lucide-react';
 import { canEdit, canView, useAccess } from '@/lib/crm/access';
 import { PageHead, Skeleton, useToast } from '@/components/crm/ui';
 import { BrandQuestions } from '@/components/crm/brand/BrandQuestions';
 import { BrandWrite } from '@/components/crm/brand/BrandWrite';
 import { BrandApprovals } from '@/components/crm/brand/BrandApprovals';
 import { BrandChannels } from '@/components/crm/brand/BrandChannels';
+import { BrandWeekly } from '@/components/crm/brand/BrandWeekly';
+import { BrandScripts } from '@/components/crm/brand/BrandScripts';
+import { BrandBroadcasts } from '@/components/crm/brand/BrandBroadcasts';
 
 const TABS = [
+  { key: 'weekly', label: 'This week', icon: CalendarDays },
+  { key: 'scripts', label: 'Video scripts', icon: Video },
   { key: 'questions', label: 'Questions', icon: HelpCircle },
   { key: 'write', label: 'Write', icon: PenLine },
   { key: 'approvals', label: 'Approvals', icon: CheckCircle2 },
+  { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone },
   { key: 'channels', label: 'Channels', icon: BarChart3 },
 ] as const;
 type TabKey = typeof TABS[number]['key'];
@@ -36,16 +42,16 @@ function Brand() {
   const { access } = useAccess();
   const social = canView(access, 'social');
   const approver = canEdit(access, 'website_review');
-  // Someone who only approves (the doctor) sees just the Approvals tab.
-  const tabs = TABS.filter((t) => social || t.key === 'approvals');
-  const asked = (params.get('tab') ?? (params.get('a') ? 'write' : social ? 'questions' : 'approvals')) as TabKey;
+  // Someone who only approves (the doctor) sees what waits for him: answers, the week's posts and his video scripts.
+  const tabs = TABS.filter((t) => social || t.key === 'approvals' || t.key === 'weekly' || t.key === 'scripts');
+  const asked = (params.get('tab') ?? (params.get('a') ? 'write' : social ? 'weekly' : 'approvals')) as TabKey;
   const tab: TabKey = access && !tabs.some((t) => t.key === asked) ? tabs[0]?.key ?? 'approvals' : asked;
   const answerId = params.get('a');
   const [toast, showToast] = useToast();
 
   const go = (next: { tab: TabKey; a?: string | null }) => {
     const sp = new URLSearchParams();
-    if (next.tab !== 'questions') sp.set('tab', next.tab);
+    if (next.tab !== 'weekly') sp.set('tab', next.tab);
     if (next.a) sp.set('a', next.a);
     router.replace(`/admin/brand${sp.size ? `?${sp}` : ''}`, { scroll: false });
   };
@@ -56,7 +62,7 @@ function Brand() {
 
   return (
     <main className="crm-page bs-page">
-      <PageHead title="Brand Studio" sub="Answer the questions patients really ask, in the doctor's name, approved by him, on every channel." />
+      <PageHead title="Brand Studio" sub="Two posts a week on every platform, the doctor's weekly video, and answers to the questions patients really ask, all approved by him." />
       <nav className="crm-tabs" role="tablist" aria-label="Brand Studio">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -70,6 +76,9 @@ function Brand() {
       {tab === 'questions' && <BrandQuestions toast={showToast} onOpen={(id) => go({ tab: 'write', a: id })} />}
       {tab === 'write' && <BrandWrite answerId={answerId} toast={showToast} onBack={() => go({ tab: 'questions' })} onSent={() => go({ tab: 'questions' })} />}
       {tab === 'approvals' && <BrandApprovals toast={showToast} onOpen={social ? (id) => go({ tab: 'write', a: id }) : undefined} />}
+      {tab === 'weekly' && <BrandWeekly toast={showToast} />}
+      {tab === 'scripts' && <BrandScripts toast={showToast} />}
+      {tab === 'broadcasts' && <BrandBroadcasts />}
       {tab === 'channels' && <BrandChannels />}
       {toast}
     </main>

@@ -62,6 +62,7 @@ builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.McpLoopback>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.MetaAdsWorker>();
 // Brand Studio: questions patients ask, answered by the doctor and spread to every channel.
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.BrandStudioService>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.BrandPlanService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.BrandCollector>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GooglePostsService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.GooglePostsWorker>();

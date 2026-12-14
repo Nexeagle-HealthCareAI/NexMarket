@@ -5985,6 +5985,37 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .bs-conns { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .bs-conn { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .bs-conn-head { display: flex; align-items: center; gap: 8px; }
+/* This week, Video scripts, Broadcasts */
+.bs-week-list { display: flex; flex-direction: column; gap: 8px; }
+.bs-week-item { display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: inherit; }
+.bs-week-item:hover { border-color: #c9cedb; }
+.bs-week-item.is-static { cursor: default; }
+.bs-week-day { flex: 0 0 92px; font-weight: 600; font-size: 13.5px; line-height: 1.4; }
+.bs-week-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bs-week-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.bs-plat-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.bs-plat { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--grey-soft, #eef0f4); color: var(--text-2, #4b5563); }
+.bs-plat.is-done { background: #e7f6ef; color: #0b6b4a; }
+.bs-plat.is-bad { background: #fdecea; color: #7a1b12; }
+.bs-bc-text { font-size: 13.5px; line-height: 1.5; white-space: pre-line; color: var(--text-2, #4b5563); max-height: 4.5em; overflow: hidden; }
+.bs-form { display: flex; flex-direction: column; gap: 12px; }
+.bs-form-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.bs-form-row > .crm-field { flex: 1 1 160px; min-width: 0; }
+.bs-art { display: flex; flex-direction: column; gap: 10px; }
+.bs-card-canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.bs-anim-canvas { width: 160px; height: auto; aspect-ratio: 9 / 16; border-radius: 10px; border: 1px solid var(--border); align-self: center; background: var(--grey-soft, #eef0f4); }
+.bs-mark { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--grey-soft, #f4f6f9); }
+.bs-mark .crm-input { height: 34px; font-size: 13px; flex: 1 1 200px; min-width: 0; }
+.bs-mark .crm-input.bs-num { flex: 0 1 84px; }
+.bs-mark-name { flex: 0 0 100%; font-size: 13px; }
+.bs-prompter { font-size: 26px; line-height: 1.6; font-weight: 600; max-width: 760px; margin: 0 auto; }
+.bs-prompter p { margin: 0 0 22px; }
+@media (max-width: 640px) {
+  .bs-week-item { flex-wrap: wrap; }
+  .bs-week-day { flex: 1 1 100%; }
+  .bs-week-side { align-items: flex-start; text-align: left; }
+  .bs-prompter { font-size: 22px; }
+}
 @media (max-width: 640px) {
   .bs-question { font-size: 19px; }
   .bs-search { flex: 1 1 100%; }
