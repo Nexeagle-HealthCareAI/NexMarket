@@ -15,7 +15,7 @@ import {
   PanelLeftClose, PanelLeftOpen, Activity, Grid2x2Check, CalendarCheck, History, MessagesSquare, ChevronRight, UserPlus, Tent,
   AtSign, Search, Route, Signpost, KanbanSquare, Download, IndianRupee, Globe,
   ChevronDown,
-  CreditCard, Waypoints, Tags, BookUser, Megaphone,
+  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge,
 } from 'lucide-react';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
 import { FEATURES } from '@/lib/crm/features';
@@ -70,6 +70,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: '/admin/social', label: 'Facebook & Instagram', page: 'social', icon: AtSign },
       { href: '/admin/google', label: 'Google', page: 'social', icon: Search },
       { href: '/admin/website', label: 'Manage website', page: 'website', icon: Globe },
+      { href: '/admin/seo', label: 'SEO (Dr Noori)', page: 'website', icon: Gauge },
     ],
   },
   {

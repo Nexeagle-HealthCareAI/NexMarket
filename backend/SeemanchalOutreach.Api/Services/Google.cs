@@ -952,6 +952,9 @@ namespace SeemanchalOutreach.Api.Services
                         {
                             try { await scope.ServiceProvider.GetRequiredService<SiteIndexing>().RunAsync("auto", stoppingToken); }
                             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Website index check failed"); }
+                            // And the SEO check of every page (links, structured data, titles, sitemap).
+                            try { await scope.ServiceProvider.GetRequiredService<SeoEngine>().CrawlAsync("auto", stoppingToken); }
+                            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "SEO crawl failed"); }
                         }
                     }
                 });

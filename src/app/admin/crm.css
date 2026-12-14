@@ -6074,3 +6074,53 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
   .bs-question { font-size: 19px; }
   .bs-search { flex: 1 1 100%; }
 }
+
+/* SEO (Dr Noori) */
+.seo-today { display: grid; gap: 16px; }
+.seo-score-card { display: grid; grid-template-columns: 140px 1fr; gap: 20px; align-items: start; }
+.seo-score { width: 128px; height: 128px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 8px solid var(--line); }
+.seo-score strong { font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.seo-score span { color: var(--text-3); font-size: 13px; }
+.seo-score.is-good { border-color: var(--ok-ink); }
+.seo-score.is-mid { border-color: var(--warn-ink); }
+.seo-score.is-low { border-color: var(--bad); }
+.seo-parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
+.seo-parts p { margin: 4px 0 0; font-size: 12px; }
+.seo-part-head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+.seo-meter { height: 6px; border-radius: 3px; background: var(--grey-soft); margin-top: 6px; overflow: hidden; }
+.seo-meter span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.seo-alerts { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.seo-trends { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.seo-trend-head { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
+.seo-trend-head strong { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.seo-bars { width: 100%; height: 48px; margin-top: 6px; }
+.seo-bars rect { fill: var(--accent); }
+.seo-bars rect.is-partial { opacity: 0.35; }
+.seo-todos { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.seo-todos li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.seo-todos p { margin: 6px 0; color: var(--text-2); font-size: 14px; }
+.seo-todo-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.seo-todo-tags { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.seo-todo-actions { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.seo-todo-actions .ws-link { display: inline-flex; align-items: center; gap: 4px; }
+.seo-line { width: 110px; height: 34px; }
+.seo-line polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
+.seo-line circle { fill: var(--accent); }
+.seo-line-p1 { stroke: var(--line); stroke-dasharray: 3 3; }
+.seo-p1 { color: var(--ok-ink); font-weight: 700; }
+.seo-p2 { color: var(--warn-ink); font-weight: 700; }
+.seo-p3 { color: var(--text-2); }
+.seo-searches { max-width: 280px; font-size: 12px; }
+.seo-filters { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.seo-filters .crm-input { max-width: 260px; }
+.seo-filters label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.seo-detail-row td { background: var(--grey-soft); }
+.seo-page-detail { display: grid; gap: 10px; padding: 4px 0; }
+.seo-dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.seo-dl dt { color: var(--text-3); }
+.seo-dl dd { margin: 0; overflow-wrap: anywhere; }
+.ws-warn { margin: 0; color: var(--warn-ink); font-size: 14px; }
+@media (max-width: 640px) {
+  .seo-score-card { grid-template-columns: 1fr; }
+  .seo-dl { grid-template-columns: 1fr; }
+}
