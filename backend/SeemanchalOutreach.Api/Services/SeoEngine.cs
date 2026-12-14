@@ -280,6 +280,9 @@ namespace SeemanchalOutreach.Api.Services
             _ => null,
         };
 
+        /// <summary>Pages the website keeps out of Google on purpose (noindex, not in the sitemap).</summary>
+        public static readonly HashSet<string> KeptOut = new(StringComparer.OrdinalIgnoreCase) { "/privacy-policy", "/terms", "/sitemap", "/404" };
+
         /// <summary>The issues on one page, in plain words.</summary>
         public static List<string> IssuesOf(SeoPage p, string site)
         {
@@ -289,6 +292,8 @@ namespace SeemanchalOutreach.Api.Services
             if (p.Status >= 500) { i.Add($"Server error ({p.Status})"); return i; }
             if (p.Status == 0) { i.Add("Couldn't load the page"); return i; }
             if (p.RedirectTo != null) { i.Add($"Redirects to {p.RedirectTo}; link to that address instead"); return i; }
+            // Legal and utility pages the website keeps out of Google on purpose: nothing to fix.
+            if (p.NoIndex && KeptOut.Contains(p.Path)) return i;
             if (p.NoIndex) i.Add("Has a noindex tag, so Google leaves it out");
             if (string.IsNullOrWhiteSpace(p.Title)) i.Add("No title");
             else if (p.Title.Length > 65) i.Add($"Title is {p.Title.Length} characters; Google shows about 60");
@@ -365,6 +370,8 @@ namespace SeemanchalOutreach.Api.Services
             {
                 var path = queue.Dequeue();
                 var (status, body, final) = await Fetch(path);
+                // A video, picture or PDF the pages link to is not a page.
+                if (status == 200 && body == null) continue;
                 var hidden = SiteIndexing.Hidden.Contains(path);
                 var page = body != null && status == 200 ? Parse(path, body, host) : new SeoPage { Path = path };
                 page.Status = status; page.Hidden = hidden; page.InSitemap = sitemap.Contains(path);
