@@ -102,6 +102,8 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteIndexing>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoListing>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoAuthority>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoReport>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoMaps>();
+builder.Services.AddHttpClient("seo-data", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoSpeed>();
 builder.Services.AddHttpClient("pagespeed", c => c.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoEngine>();

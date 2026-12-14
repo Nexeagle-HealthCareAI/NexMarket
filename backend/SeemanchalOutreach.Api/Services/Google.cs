@@ -974,6 +974,9 @@ namespace SeemanchalOutreach.Api.Services
                         {
                             try { await scope.ServiceProvider.GetRequiredService<SeoSpeed>().StartAsync("auto", stoppingToken); }
                             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Page speed check failed to start"); }
+                            // Map position by town (paid data): only once an admin has chosen a provider and saved its key.
+                            var maps = scope.ServiceProvider.GetRequiredService<SeoMaps>();
+                            if (maps.Ready) maps.Start("auto");
                         }
                     }
                 });

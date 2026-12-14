@@ -326,6 +326,8 @@ namespace SeemanchalOutreach.Api.Services
                     ("sources", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Addresses of the sources the answer cited." })), false),
             new("seo_report", "Monthly SEO report", "The month's SEO report for Dr Noori: score at the start and end, search and listing figures against the month before, reviews, website enquiries, ranks that moved, listing items to fix, directories, mentions, AI answers, slow pages.",
                 "GET", "/api/v1/seo/report", S(None, ("month", P("string", "yyyy-MM; this month (so far) if left out."))), true),
+            new("seo_map_ranks", "Map position by town and competitors", "Where Dr Noori's listing shows on the map when the tracked searches are made from each town, the listings shown above him (rating, reviews, category), drops since the last check, and links to the website. Paid data: empty until an admin turns a provider on.",
+                "GET", "/api/v1/seo/maps", S(None), true),
             new("website_gaps", "Website gaps", "Topics people search for that the website doesn't cover yet.",
                 "GET", "/api/v1/website/gaps", S(None), true),
             new("website_page_check", "Check a page draft", "Checks content before saving: missing fields, claims, length, SEO title and description.",

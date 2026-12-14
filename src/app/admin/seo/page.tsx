@@ -12,6 +12,7 @@ import { SeoPages } from '@/components/crm/seo/Pages';
 import { SeoSpeedCard } from '@/components/crm/seo/Speed';
 import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
 import { SeoAuthorityTab, type AuthorityData } from '@/components/crm/seo/Authority';
+import { SeoLinksCard, SeoMapCard } from '@/components/crm/seo/Maps';
 import { SeoAiTab, type AiData } from '@/components/crm/seo/AiAnswers';
 import { SeoReportView, monthText, type ReportData } from '@/components/crm/seo/Report';
 import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/shared';
@@ -38,11 +39,11 @@ function TodayTab({ toast, reloadKey }: { toast: (m: string) => void; reloadKey:
   return <SeoToday data={data} onChanged={() => void reload()} toast={toast} />;
 }
 
-function RanksTab({ toast, editable, reloadKey }: { toast: (m: string) => void; editable: boolean; reloadKey: number }) {
+function RanksTab({ toast, editable, isAdmin, reloadKey }: { toast: (m: string) => void; editable: boolean; isAdmin: boolean; reloadKey: number }) {
   const { data, error, loading, reload } = useLoader(() => crm.get<RanksData>('/api/v1/seo/ranks?weeks=12'), [reloadKey]);
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
-  return <SeoRanks data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
+  return <div className="seo-today"><SeoMapCard editable={editable} isAdmin={isAdmin} toast={toast} /><SeoRanks data={data} editable={editable} onChanged={() => void reload()} toast={toast} /></div>;
 }
 
 function PagesTab({ reloadKey, editable, isAdmin, toast }: { reloadKey: number; editable: boolean; isAdmin: boolean; toast: (m: string) => void }) {
@@ -63,7 +64,7 @@ function AuthorityTab({ toast, editable, reloadKey }: { toast: (m: string) => vo
   const { data, error, loading, reload } = useLoader(() => crm.get<AuthorityData>('/api/v1/seo/authority'), [reloadKey]);
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
-  return <SeoAuthorityTab data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
+  return <div className="seo-today"><SeoAuthorityTab data={data} editable={editable} onChanged={() => void reload()} toast={toast} /><SeoLinksCard /></div>;
 }
 
 function AiTab({ toast, editable, reloadKey }: { toast: (m: string) => void; editable: boolean; reloadKey: number }) {
@@ -135,7 +136,7 @@ function Seo() {
         })}
       </nav>
       {tab === 'today' && <TodayTab toast={showToast} reloadKey={reloadKey} />}
-      {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
+      {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} isAdmin={!!access?.isAdmin} reloadKey={reloadKey} />}
       {tab === 'pages' && <PagesTab reloadKey={reloadKey} editable={editable} isAdmin={!!access?.isAdmin} toast={showToast} />}
       {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} reloadKey={reloadKey} />}
       {tab === 'authority' && <AuthorityTab toast={showToast} editable={editable} reloadKey={reloadKey} />}

@@ -569,6 +569,9 @@ namespace SeemanchalOutreach.Api.Services
             }
             if (snap.HasGoogleUpdated) alerts.Add(new("listing", "Google changed something on the listing. Check its suggested edits in the Business Profile.", "warn"));
 
+            // Map position by town (paid, phase 4b): drops since the run before
+            foreach (var d in SeoMaps.Drops(Load(SeoMaps.RunsKey, () => new List<MapRun>())).Take(4)) alerts.Add(new("map", d, "bad"));
+
             // Speed on phones (part of technical health; checked on Mondays)
             var speed = Load(SeoSpeed.Key, () => new SpeedReport());
             foreach (var sp in SeoSpeed.Slow(speed).Take(5))

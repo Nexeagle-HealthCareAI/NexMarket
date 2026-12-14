@@ -6146,3 +6146,4 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .seo-note { color: var(--warn-ink); margin-top: 4px; }
 .seo-answer { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; }
 .seo-answer p { margin: 6px 0 0; font-size: 14px; }
+.seo-me td { background: var(--accent-tint); }

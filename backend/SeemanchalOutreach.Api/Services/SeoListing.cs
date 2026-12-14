@@ -69,9 +69,10 @@ namespace SeemanchalOutreach.Api.Services
 
         public SeoListing(IAppSettings app, GoogleApi google, IMarketingDbContext db, ILogger<SeoListing> log) { _app = app; _google = google; _db = db; _log = log; }
 
-        public ListingSnapshot Read()
+        public ListingSnapshot Read() => ReadFrom(_app);
+        public static ListingSnapshot ReadFrom(IAppSettings app)
         {
-            var raw = _app.Get(Key);
+            var raw = app.Get(Key);
             if (string.IsNullOrWhiteSpace(raw)) return new ListingSnapshot();
             try { return JsonSerializer.Deserialize<ListingSnapshot>(raw, Json) ?? new ListingSnapshot(); } catch (JsonException) { return new ListingSnapshot(); }
         }
