@@ -43,6 +43,17 @@ namespace SeemanchalOutreach.Api.Services
         public string? PlaceId { get; set; }
         public bool HasPendingEdits { get; set; }
         public bool HasGoogleUpdated { get; set; }
+        /// <summary>Fields with an edit waiting for Google's review (Google's pendingMask, e.g. phoneNumbers, regularHours).
+        /// The values above are the owner's version, so for these fields they are not yet what the public sees.</summary>
+        public List<string> PendingFields { get; set; } = new();
+        /// <summary>Fields where Google's public version differs from the owner's (diffMask).</summary>
+        public List<string> GoogleDiffFields { get; set; } = new();
+        /// <summary>What the public sees while an edit is pending: Google's version of the phone numbers, website and hours.</summary>
+        public string? LivePhone { get; set; }
+        public List<string> LiveOtherPhones { get; set; } = new();
+        public string? LiveWebsite { get; set; }
+        public List<string> LiveHours { get; set; } = new();
+        public string? LiveDescription { get; set; }
         public int Photos { get; set; }
         public int PhotosLast30 { get; set; }
         public DateTime? LastPhotoAt { get; set; }
@@ -119,11 +130,7 @@ namespace SeemanchalOutreach.Api.Services
                 var addr = O(r, "storefrontAddress");
                 if (addr.ValueKind == JsonValueKind.Object)
                     s.Address = string.Join(", ", A(addr, "addressLines").Select(x => x.GetString()).Append(S(addr, "locality")).Append(S(addr, "administrativeArea")).Append(S(addr, "postalCode")).Where(x => !string.IsNullOrWhiteSpace(x)));
-                s.Hours = A(O(r, "regularHours"), "periods").Select(p =>
-                {
-                    string Tm(JsonElement t) => t.ValueKind == JsonValueKind.Object ? $"{(t.TryGetProperty("hours", out var h) ? h.GetInt32() : 0):00}:{(t.TryGetProperty("minutes", out var m) ? m.GetInt32() : 0):00}" : "00:00";
-                    return $"{S(p, "openDay")} {Tm(O(p, "openTime"))}–{Tm(O(p, "closeTime"))}";
-                }).ToList();
+                s.Hours = HoursOf(r);
                 s.ServiceArea = A(O(O(r, "serviceArea"), "places"), "placeInfos").Select(p => S(p, "placeName")).Where(x => x != null).Select(x => x!).ToList();
                 s.Services = A(r, "serviceItems").Select(i => S(O(i, "structuredServiceItem"), "serviceTypeId") ?? S(O(O(i, "freeFormServiceItem"), "label"), "displayName"))
                     .Where(x => x != null).Select(x => x!.StartsWith("job_type_id:") ? x[12..].Replace('_', ' ') : x).Distinct().ToList();
@@ -136,6 +143,28 @@ namespace SeemanchalOutreach.Api.Services
                 s.HasGoogleUpdated = meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty("hasGoogleUpdated", out var gu) && gu.ValueKind == JsonValueKind.True;
             }
             else s.PartErrors["info"] = Explain(info.Error, info.Status, "My Business Business Information API");
+
+            // The read above returns the owner's version, pending edits included. When something is waiting for Google's
+            // review, read Google's own version too, so the CRM shows what the public sees and which fields are pending.
+            if (s.HasPendingEdits || s.HasGoogleUpdated)
+            {
+                var upd = await _google.GetAsync(cfg, $"{Info}{cfg.GbpLocation}:getGoogleUpdated?readMask=phoneNumbers,websiteUri,regularHours,profile", ct);
+                if (upd.Ok && upd.Doc != null)
+                {
+                    using var d = upd.Doc;
+                    var r = d.RootElement;
+                    static List<string> Mask(string? m) => (m ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                    s.PendingFields = Mask(S(r, "pendingMask"));
+                    s.GoogleDiffFields = Mask(S(r, "diffMask"));
+                    var loc = O(r, "location");
+                    s.LivePhone = S(O(loc, "phoneNumbers"), "primaryPhone");
+                    s.LiveOtherPhones = A(O(loc, "phoneNumbers"), "additionalPhones").Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList();
+                    s.LiveWebsite = S(loc, "websiteUri");
+                    s.LiveHours = HoursOf(loc);
+                    s.LiveDescription = S(O(loc, "profile"), "description");
+                }
+                else _log.LogInformation("getGoogleUpdated failed: {Status} {Error}", upd.Status, upd.Error);
+            }
 
             var attrs = await _google.GetAsync(cfg, $"{Info}{cfg.GbpLocation}/attributes", ct);
             if (attrs.Ok && attrs.Doc != null) { using var d = attrs.Doc; s.Attributes = A(d.RootElement, "attributes").Count(); }
@@ -178,6 +207,37 @@ namespace SeemanchalOutreach.Api.Services
             return s;
         }
 
+        private static string FieldName(string mask) => mask.Split('.')[0] switch
+        {
+            "phoneNumbers" => "phone numbers",
+            "regularHours" => "opening hours",
+            "websiteUri" => "website link",
+            "profile" => "description",
+            "serviceItems" => "services",
+            "serviceArea" => "service area",
+            "title" => "name",
+            "categories" => "categories",
+            "storefrontAddress" => "address",
+            var other => other,
+        };
+
+        private static List<string> HoursOf(JsonElement loc) => A(O(loc, "regularHours"), "periods").Select(p =>
+        {
+            string Tm(JsonElement t) => t.ValueKind == JsonValueKind.Object ? $"{(t.TryGetProperty("hours", out var h) ? h.GetInt32() : 0):00}:{(t.TryGetProperty("minutes", out var m) ? m.GetInt32() : 0):00}" : "00:00";
+            return $"{S(p, "openDay")} {Tm(O(p, "openTime"))}–{Tm(O(p, "closeTime"))}";
+        }).ToList();
+
+        /// <summary>True when an edit to this listing field (description, website, phone, hours, services) waits for Google's review.</summary>
+        public static bool IsPending(ListingSnapshot s, string field) => field switch
+        {
+            "phone" => s.PendingFields.Any(f => f.StartsWith("phoneNumbers")),
+            "website" => s.PendingFields.Contains("websiteUri"),
+            "hours" => s.PendingFields.Any(f => f.StartsWith("regularHours")),
+            "description" => s.PendingFields.Any(f => f.StartsWith("profile")),
+            "services" => s.PendingFields.Any(f => f.StartsWith("serviceItems")),
+            _ => false,
+        };
+
         private static string Explain(string? error, int status, string api) =>
             status == 403 && (error ?? "").Contains("disabled", StringComparison.OrdinalIgnoreCase) || (error ?? "").Contains("has not been used", StringComparison.OrdinalIgnoreCase)
                 ? $"The {api} is not turned on in the Google Cloud project. A developer turns it on (APIs & Services → Library); nothing else changes."
@@ -212,7 +272,13 @@ namespace SeemanchalOutreach.Api.Services
                     desc.Length == 0 ? "No description." : $"{desc.Length} of 750 letters; names {towns} towns" + (banned.Success ? $"; uses “{banned.Value}”" : ""),
                     banned.Success ? $"Take out “{banned.Value}”: NMC rules and Google both object to it." : "Write 500 to 750 letters in plain words: MCh urologist, what he treats, OPD 10 am to 4 pm, the hospital and Line Bazar, and the towns patients come from (Purnia, Kishanganj, Araria, Katihar, Madhepura, Uttar Dinajpur, Malda). No superlatives or fees.",
                     "Claude drafts, Dr Noori approves, Talha pastes it"));
-                list.Add(new("phone", "Phone number", !string.IsNullOrEmpty(s.Phone), 1, s.Phone ?? "None.", "Add the number the OPD desk answers.", "Talha (in the Business Profile)"));
+                var phonePending = IsPending(s, "phone");
+                list.Add(new("phone", "Phone number", !string.IsNullOrEmpty(phonePending ? s.LivePhone : s.Phone), 1,
+                    phonePending
+                        ? $"Public now: {string.Join(", ", new[] { s.LivePhone }.Concat(s.LiveOtherPhones).Where(x => !string.IsNullOrEmpty(x)))}. Waiting for Google's review: {string.Join(", ", new[] { s.Phone }.Concat(s.OtherPhones).Where(x => !string.IsNullOrEmpty(x)))}."
+                        : s.Phone ?? "None.",
+                    phonePending ? "Google is reviewing the new numbers (it can take up to 7 days). Don't edit the phone again meanwhile; each new edit can restart the review." : "Add the number the OPD desk answers.",
+                    "Talha (in the Business Profile)"));
                 var site = s.Website ?? "";
                 list.Add(new("website", "Website link", site.Length > 0 && site.Contains("utm_", StringComparison.OrdinalIgnoreCase), 1,
                     site.Length == 0 ? "None." : site,
@@ -226,8 +292,10 @@ namespace SeemanchalOutreach.Api.Services
                 list.Add(new("services", "Services", s.Services.Count >= 5, 1, s.Services.Count == 0 ? "None." : $"{s.Services.Count}: " + string.Join(", ", s.Services.Take(8)),
                     "List what he treats in the words people search: kidney stone (pathri), prostate, urine infection, RIRS, TURP, cystoscopy, hydrocele, circumcision.", "Claude drafts, Talha adds them"));
                 list.Add(new("updates", "Edits by Google", !s.HasGoogleUpdated && !s.HasPendingEdits, 0.5,
-                    s.HasGoogleUpdated ? "Google changed something on the listing." : s.HasPendingEdits ? "An edit is waiting for Google's review." : "None waiting.",
-                    "Open the Business Profile, check Google's suggested changes and accept or reject each one.", "Talha"));
+                    s.PendingFields.Count > 0 ? $"Waiting for Google's review: {string.Join(", ", s.PendingFields.Select(FieldName).Distinct())}."
+                        : s.HasGoogleUpdated ? "Google changed something on the listing." : s.HasPendingEdits ? "An edit is waiting for Google's review." : "None waiting.",
+                    s.PendingFields.Count > 0 && !s.HasGoogleUpdated ? "Nothing to do but wait: Google publishes reviewed edits within about 7 days. Avoid editing those fields again meanwhile."
+                        : "Open the Business Profile, check Google's suggested changes and accept or reject each one.", "Talha"));
             }
             if (!s.PartErrors.ContainsKey("attributes") && s.At != null)
                 list.Add(new("attributes", "Attributes", s.Attributes >= 3, 0.5, $"{s.Attributes} set", "Fill the ones that are true: wheelchair-accessible entrance, appointments, online care, languages.", "Talha (in the Business Profile)"));

@@ -13,7 +13,14 @@ export interface ListingEditRow {
 }
 export interface TopicRow { topic: string; count: number; low: number; stars?: number | null; examples: { stars: number; text: string }[] }
 export interface CompareRow { what: string; listing?: string | null; website?: string | null; same?: boolean | null; fix: string }
-export interface ListingExtrasData { edits: ListingEditRow[]; topics: { reviewsWithText: number; topics: TopicRow[] }; compare: CompareRow[] }
+export interface ListingExtrasData {
+  edits: ListingEditRow[]; topics: { reviewsWithText: number; topics: TopicRow[] }; compare: CompareRow[];
+  /** Google's pendingMask: fields with an edit waiting for Google's review (phoneNumbers, regularHours, websiteUri, profile…). */
+  snapshot?: { pendingFields?: string[] | null } | null;
+}
+
+/** Which Google field mask an edit's field belongs to. */
+const MASK: Record<ListingEditRow['field'], string> = { description: 'profile', website: 'websiteUri', phone: 'phoneNumbers', hours: 'regularHours', services: 'serviceItems' };
 
 const FIELD: Record<string, string> = { description: 'Description', website: 'Website link', phone: 'Phone numbers', hours: 'Opening hours', services: 'Services' };
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -36,6 +43,14 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
   const [form, setForm] = useState<{ field: ListingEditRow['field']; text: string; otherPhones: string; days: string[]; open: string; close: string; services: string; why: string } | null>(null);
   const open = data.edits.filter((e) => e.status === 'proposed');
   const done = data.edits.filter((e) => e.status !== 'proposed').slice(0, 8);
+  const pendingMask = data.snapshot?.pendingFields ?? [];
+  // An applied edit whose field Google still holds for review isn't public yet; the newest applied edit per field carries the note.
+  const latestApplied = new Set<string>();
+  const reviewing = (e: ListingEditRow) => {
+    if (e.status !== 'applied' || latestApplied.has(e.field)) return false;
+    latestApplied.add(e.field);
+    return pendingMask.some((m) => m === MASK[e.field] || m.startsWith(MASK[e.field] + '.'));
+  };
 
   const act = async (id: string, what: 'apply' | 'reject') => {
     if (what === 'apply' && !window.confirm('Send this change to Google now? It shows on the listing once Google accepts it.')) return;
@@ -66,7 +81,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
         {open.length === 0 && done.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>No changes proposed yet.</p> : (
           <ul className="seo-checks">
             {[...open, ...done].map((e) => {
-              const [tone, label] = STATUS[e.status] ?? STATUS.proposed;
+              const [tone, label] = reviewing(e) ? (['warn', 'Sent; Google is reviewing'] as const) : STATUS[e.status] ?? STATUS.proposed;
               return (
                 <li key={e.id}>
                   <span />

@@ -256,11 +256,18 @@ namespace SeemanchalOutreach.Api.Services
             var siteUrl = SiteConfig.Load(_app).SiteUrl;
             var rows = new List<object>();
             void Row(string what, string? listing, string? website, bool? same, string fix) => rows.Add(new { what, listing, website, same, fix });
-            var lp = Digits(snap.Phone); var wp = Digits(F("phone")); var ww = Digits(F("whatsappNumber"));
-            var listed = new[] { snap.Phone }.Concat(snap.OtherPhones).Select(Digits).Where(x => x.Length == 10).ToList();
-            Row("Phone", string.Join(", ", new[] { snap.Phone }.Concat(snap.OtherPhones).Where(x => !string.IsNullOrWhiteSpace(x))), string.Join(", ", new[] { F("phone"), F("whatsappNumber") }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            // While a phone edit waits for Google's review, compare what the public sees (Google's version), not the owner's.
+            var phonePending = SeoListing.IsPending(snap, "phone");
+            var pubPhone = phonePending ? snap.LivePhone : snap.Phone;
+            var pubOthers = phonePending ? snap.LiveOtherPhones : snap.OtherPhones;
+            var lp = Digits(pubPhone); var wp = Digits(F("phone")); var ww = Digits(F("whatsappNumber"));
+            var listed = new[] { pubPhone }.Concat(pubOthers).Select(Digits).Where(x => x.Length == 10).ToList();
+            var shown = string.Join(", ", new[] { pubPhone }.Concat(pubOthers).Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (phonePending) shown += $" (Google is reviewing: {string.Join(", ", new[] { snap.Phone }.Concat(snap.OtherPhones).Where(x => !string.IsNullOrWhiteSpace(x)))})";
+            Row("Phone", shown, string.Join(", ", new[] { F("phone"), F("whatsappNumber") }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 lp.Length == 10 && wp.Length == 10 ? listed.Contains(wp) : null,
-                "Use the same number on the listing and the website, the one the OPD desk answers.");
+                phonePending ? "The new numbers are with Google for review (up to 7 days). Until then the public sees the old ones; don't edit the phone again meanwhile."
+                    : "Use the same number on the listing and the website, the one the OPD desk answers.");
             Uri.TryCreate(snap.Website, UriKind.Absolute, out var lu); Uri.TryCreate(siteUrl, UriKind.Absolute, out var su);
             Row("Website", snap.Website, siteUrl, lu != null && su != null ? lu.Host.Replace("www.", "") == su.Host.Replace("www.", "") : null,
                 "The listing must link to the hospital's own website (Dr Noori's page), with ?utm_source=google so its visits and enquiries count as Google.");
