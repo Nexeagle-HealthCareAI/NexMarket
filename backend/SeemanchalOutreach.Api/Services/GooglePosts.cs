@@ -215,7 +215,9 @@ namespace SeemanchalOutreach.Api.Services
             SocialHubPost? hub = p.HubPostId == null ? null : await _db.SocialHubPosts.FirstOrDefaultAsync(x => x.Id == p.HubPostId, ct);
             if (hub == null)
             {
-                hub = new SocialHubPost { CreatedBy = by, Topic = HubTopic, LinkTo = "website" };
+                // The Learn more button opens WhatsApp with "Ref: CODE" filled in: people here would rather message than
+                // fill in a form, and the code still credits the lead to this post. Can be switched per post in Social → Publish.
+                hub = new SocialHubPost { CreatedBy = by, Topic = HubTopic, LinkTo = "whatsapp" };
                 _db.SocialHubPosts.Add(hub);
                 _db.SocialHubTargets.Add(new SocialHubTarget { PostId = hub.Id, Platform = "gbp", Mode = "direct" });
                 p.HubPostId = hub.Id;
