@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BarChart3, Download, PencilLine, Sparkles, Table2, Trash2 } from 'lucide-react';
+import { BarChart3, Download, FileText, PencilLine, Sparkles, Table2, Trash2 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import AnalystPanel from '@/components/crm/AnalystPanel';
@@ -10,9 +10,10 @@ import { Pager } from '@/components/crm/Pager';
 import { Empty, ErrorBox, friendlyError, Modal, Skeleton, useLoader } from '@/components/crm/ui';
 import { DiseaseEntry } from './DiseaseEntry';
 import { DiseasePatterns } from './DiseasePatterns';
+import { DiseaseAnalysis } from './DiseaseAnalysis';
 import { filterQuery, NO_FILTERS, SEX_LABEL, type DiseaseOptions, type Filters } from './shared';
 
-type View = 'patterns' | 'records' | 'add' | 'ai';
+type View = 'patterns' | 'analysis' | 'records' | 'add' | 'ai';
 
 /** Disease data on the Health camps board: add it, see every row, find patterns, and ask the AI analyst. */
 export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
@@ -29,6 +30,7 @@ export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
   const blocks = (f.district ? o.districts.filter((d) => d.name === f.district) : o.districts).flatMap((d) => d.blocks.map((b) => b.name));
   const views: { k: View; l: string; icon: typeof BarChart3; show: boolean }[] = [
     { k: 'patterns', l: 'Patterns', icon: BarChart3, show: true },
+    { k: 'analysis', l: 'Analysis', icon: FileText, show: true },
     { k: 'records', l: 'All records', icon: Table2, show: true },
     { k: 'add', l: 'Add data', icon: PencilLine, show: editable },
     { k: 'ai', l: 'AI analyst', icon: Sparkles, show: true },
@@ -76,6 +78,7 @@ export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
       )}
 
       {view === 'patterns' && <DiseasePatterns filters={f} version={version} onDisease={(disease) => setF({ ...f, disease })} />}
+      {view === 'analysis' && <DiseaseAnalysis editable={editable} toast={toast} />}
       {view === 'records' && <Records filters={f} version={version} editable={editable} toast={toast} onChanged={() => setVersion((v) => v + 1)} />}
       {view === 'add' && editable && <DiseaseEntry options={o} toast={toast} onSaved={() => setVersion((v) => v + 1)} />}
       {view === 'ai' && (
