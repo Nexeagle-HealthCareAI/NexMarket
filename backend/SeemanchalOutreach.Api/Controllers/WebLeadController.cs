@@ -78,12 +78,15 @@ namespace SeemanchalOutreach.Api.Controllers
             var campaign = Clean(V("utm_campaign"), 80);
             var page = Clean(V("page"), 200);
             var fromGoogleAd = !string.IsNullOrEmpty(V("gclid")) || (utmSource == "google" && utmMedium is "cpc" or "ppc" or "paid");
-            var source = fromGoogleAd ? "google_ads" : "web";
+            // Google search or Maps without an ad: the listing's tagged website link (utm_source=google), or the website saw
+            // that the visitor arrived from a Google page (from=google).
+            var fromGoogle = !fromGoogleAd && (utmSource == "google" || string.Equals(Clean(V("from"), 20), "google", StringComparison.OrdinalIgnoreCase));
+            var source = fromGoogleAd ? "google_ads" : fromGoogle ? "google_listing" : "web";
             var sourceRef = campaign ?? (fromGoogleAd ? null : page);
             // A tracked link's website address carries its code as utm_campaign: credit the lead to it.
             var linkCode = campaign?.Trim().ToUpperInvariant();
             var link = linkCode == null || fromGoogleAd ? null : await _db.TrackedLinks.AsNoTracking().FirstOrDefaultAsync(x => x.Code == linkCode, ct);
-            if (link != null) { source = "link"; sourceRef = LeadInbox.LinkRef(link); campaign = link.Name; }
+            if (link != null) { source = link.Channel == "google" ? "google_listing" : "link"; sourceRef = LeadInbox.LinkRef(link); campaign = link.Name; }
             var now = DateTime.UtcNow;
             // Google's click ID: kept so "came to the hospital" can be sent back to Google Ads (Google → Setup).
             var gclid = GoogleConversions.CleanClickId(V("gclid"));

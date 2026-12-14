@@ -87,6 +87,13 @@ namespace SeemanchalOutreach.Api.Services
         public static string? LinkCodeOf(string? sourceRef) =>
             string.IsNullOrWhiteSpace(sourceRef) ? null : sourceRef.Split(" · ", 2)[0].Trim().ToUpperInvariant();
 
+        /// <summary>
+        /// Google as the source: the website's own codes (GGL-WEB for a visit from Google search or Maps, GGL-AD after a Google ad
+        /// click) or a tracked link made for Google (the Business Profile's website or WhatsApp button). Null otherwise.
+        /// </summary>
+        public static string? GoogleSourceOf(string? code, TrackedLink? link) =>
+            code == "GGL-AD" ? "google_ads" : code == "GGL-WEB" ? "google_listing" : link?.Channel == "google" ? "google_listing" : null;
+
         public static (string? Ref, string? Camp) ParseTags(string? text)
         {
             if (string.IsNullOrWhiteSpace(text)) return (null, null);
@@ -234,6 +241,8 @@ namespace SeemanchalOutreach.Api.Services
             if (code != null) partner = await db.Contacts.AsNoTracking().FirstOrDefaultAsync(c => c.ReferralCode == code && !c.IsMerged, ct);
             // Not a partner's code: a tracked link (Instagram bio, a hoarding's QR, a pamphlet…).
             var link = code != null && partner == null ? await db.TrackedLinks.AsNoTracking().FirstOrDefaultAsync(x => x.Code == code, ct) : null;
+            // The website adds GGL-WEB (or GGL-AD after a Google ad click) to its WhatsApp message when the visit came from Google.
+            var googleSource = GoogleSourceOf(code, link);
             // A Click-to-WhatsApp ad that is in the content library: credit that content.
             var adContent = m.AdId != null ? await Attribution.ByAdAsync(db, m.AdId, ct) : null;
             // The sender may be a partner themselves (an ASHA worker or RMP doctor writing about a patient).
@@ -244,7 +253,7 @@ namespace SeemanchalOutreach.Api.Services
             if (senderPartner != null) conv.PartnerClientId ??= senderPartner.ClientId;
 
             // A partner just chatting (no patient code, no camp) stays a conversation unless the rules say otherwise.
-            var makeLead = lead != null || partner != null || link != null || camp != null || m.AdRef != null || senderPartner == null || rules.PartnerMessagesAreLeads;
+            var makeLead = lead != null || partner != null || link != null || googleSource != null || camp != null || m.AdRef != null || senderPartner == null || rules.PartnerMessagesAreLeads;
             bool isNew = false, reopened = false;
             if (makeLead)
             {
@@ -255,8 +264,8 @@ namespace SeemanchalOutreach.Api.Services
                     {
                         Phone = phone,
                         Name = !string.IsNullOrWhiteSpace(m.ProfileName) ? m.ProfileName!.Trim() : senderPartner?.Name ?? ("+" + phone),
-                        Source = partner != null ? "partner_qr" : link != null ? "link" : m.AdRef != null ? "ad" : camp != null ? "camp" : senderPartner != null ? "partner" : "whatsapp",
-                        SourceRef = partner != null ? code : link != null ? LinkRef(link) : adContent != null && m.AdRef != null ? LinkRef(adContent) : m.AdRef ?? camp,
+                        Source = partner != null ? "partner_qr" : googleSource ?? (link != null ? "link" : m.AdRef != null ? "ad" : camp != null ? "camp" : senderPartner != null ? "partner" : "whatsapp"),
+                        SourceRef = partner != null ? code : link != null ? LinkRef(link) : googleSource != null ? "Website, came from Google" : adContent != null && m.AdRef != null ? LinkRef(adContent) : m.AdRef ?? camp,
                         PartnerClientId = partner?.ClientId ?? senderPartner?.ClientId,
                         Note = Shorten(m.Text, 500),
                         CreatedAt = now,
@@ -288,10 +297,16 @@ namespace SeemanchalOutreach.Api.Services
                         lead.SourceRef = code;
                         db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "source", Text = $"Credited to {partner.Name} (code {code})", CreatedAt = now });
                     }
+                    if (googleSource != null && link == null && lead.Source == "whatsapp")
+                    {
+                        lead.Source = googleSource;
+                        lead.SourceRef = "Website, came from Google";
+                        db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "source", Text = $"Came from Google through the website ({code})", CreatedAt = now });
+                    }
                     if (link != null && lead.Source == "whatsapp")
                     {
                         // Someone who had written before with nothing to go on: now we know where they saw us.
-                        lead.Source = "link";
+                        lead.Source = googleSource ?? "link";
                         lead.SourceRef = LinkRef(link);
                         db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "source", Text = $"Came from the tracked link “{link.Name}” ({link.Code})", CreatedAt = now });
                     }

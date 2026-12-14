@@ -100,6 +100,7 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SitePublisher>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteInsights>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteIndexing>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoListing>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoListingEdits>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoAuthority>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoReport>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoMaps>();

@@ -11,6 +11,7 @@ import { SeoRanks } from '@/components/crm/seo/Ranks';
 import { SeoPages } from '@/components/crm/seo/Pages';
 import { SeoSpeedCard } from '@/components/crm/seo/Speed';
 import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
+import { SeoListingExtras, type ListingExtrasData } from '@/components/crm/seo/ListingExtras';
 import { SeoAuthorityTab, type AuthorityData } from '@/components/crm/seo/Authority';
 import { SeoLinksCard, SeoMapCard } from '@/components/crm/seo/Maps';
 import { SeoAiTab, type AiData } from '@/components/crm/seo/AiAnswers';
@@ -53,11 +54,11 @@ function PagesTab({ reloadKey, editable, isAdmin, toast }: { reloadKey: number; 
   return <div className="seo-today"><SeoSpeedCard editable={editable} isAdmin={isAdmin} toast={toast} /><SeoPages data={data} /></div>;
 }
 
-function ListingTab({ toast, canSend, reloadKey }: { toast: (m: string) => void; canSend: boolean; reloadKey: number }) {
-  const { data, error, loading, reload } = useLoader(() => crm.get<ListingData>('/api/v1/seo/listing'), [reloadKey]);
+function ListingTab({ toast, canSend, editable, canPublish, reloadKey }: { toast: (m: string) => void; canSend: boolean; editable: boolean; canPublish: boolean; reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<ListingData & ListingExtrasData>('/api/v1/seo/listing'), [reloadKey]);
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
-  return <SeoListingTab data={data} canSend={canSend} onChanged={() => void reload()} toast={toast} />;
+  return <div className="seo-today"><SeoListingTab data={data} canSend={canSend} onChanged={() => void reload()} toast={toast} /><SeoListingExtras data={data} editable={editable} canPublish={canPublish} onChanged={() => void reload()} toast={toast} /></div>;
 }
 
 function AuthorityTab({ toast, editable, reloadKey }: { toast: (m: string) => void; editable: boolean; reloadKey: number }) {
@@ -138,7 +139,7 @@ function Seo() {
       {tab === 'today' && <TodayTab toast={showToast} reloadKey={reloadKey} />}
       {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} isAdmin={!!access?.isAdmin} reloadKey={reloadKey} />}
       {tab === 'pages' && <PagesTab reloadKey={reloadKey} editable={editable} isAdmin={!!access?.isAdmin} toast={showToast} />}
-      {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} reloadKey={reloadKey} />}
+      {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} editable={editable} canPublish={canEdit(access, 'website_publish')} reloadKey={reloadKey} />}
       {tab === 'authority' && <AuthorityTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
       {tab === 'ai' && <AiTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
       {tab === 'report' && <ReportTab toast={showToast} reloadKey={reloadKey} />}

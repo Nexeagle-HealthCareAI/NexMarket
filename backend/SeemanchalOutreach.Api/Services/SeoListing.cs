@@ -22,6 +22,11 @@ namespace SeemanchalOutreach.Api.Services
         public Dictionary<string, string> PartErrors { get; set; } = new();
         public string? Title { get; set; }
         public string? PrimaryCategory { get; set; }
+        /// <summary>Google's id for the main category (categories/gcid:…), needed to add services.</summary>
+        public string? PrimaryCategoryId { get; set; }
+        /// <summary>The services exactly as Google holds them, so adding one keeps the rest.</summary>
+        public string? ServiceItemsJson { get; set; }
+        public string? HoursText { get; set; }
         public List<string> Categories { get; set; } = new();
         public string? Description { get; set; }
         public string? Phone { get; set; }
@@ -103,6 +108,8 @@ namespace SeemanchalOutreach.Api.Services
                 s.Title = S(r, "title");
                 var cats = O(r, "categories");
                 s.PrimaryCategory = S(O(cats, "primaryCategory"), "displayName");
+                s.PrimaryCategoryId = S(O(cats, "primaryCategory"), "name");
+                s.ServiceItemsJson = r.TryGetProperty("serviceItems", out var si) && si.ValueKind == JsonValueKind.Array ? si.GetRawText() : "[]";
                 s.Categories = A(cats, "additionalCategories").Select(c => S(c, "displayName")).Where(x => x != null).Select(x => x!).ToList();
                 s.Description = S(O(r, "profile"), "description");
                 s.Phone = S(O(r, "phoneNumbers"), "primaryPhone");

@@ -26,7 +26,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public SeoListingController(SeoListing listing, IMarketingDbContext db) { _listing = listing; _db = db; }
 
         [HttpGet]
-        public async Task<IActionResult> Get([FromServices] WhatsAppOutbox outbox, [FromServices] IWhatsAppSender wa, CancellationToken ct)
+        public async Task<IActionResult> Get([FromServices] WhatsAppOutbox outbox, [FromServices] IWhatsAppSender wa, [FromServices] SeoListingEdits edits, CancellationToken ct)
         {
             var s = _listing.Read();
             var checks = SeoListing.Checks(s, await _listing.ReplyRateAsync(ct));
@@ -36,6 +36,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 snapshot = s, checks, score, measured, reviews = await _listing.ReviewStatsAsync(ct),
                 reviewTemplate = outbox.Config.Template("review_request"), whatsappReady = wa.IsConfigured,
                 requests = await CandidatesAsync(ct),
+                edits = edits.All().Take(30), topics = await edits.TopicsAsync(ct), compare = await edits.CompareAsync(ct),
             });
         }
 
@@ -48,6 +49,32 @@ namespace SeemanchalOutreach.Api.Controllers
             var s = await _listing.RefreshAsync(User.AgentIdOf() ?? "admin", ct);
             if (s.Error != null) return BadRequest(new { message = s.Error });
             return Ok(new { at = s.At, problems = s.PartErrors.Values });
+        }
+
+        /// <summary>Proposes a change to the listing (description, website, hours or services); nothing changes on Google until a person applies it.</summary>
+        [HttpPost("edits")]
+        [PageAccess(Pages.Website)]
+        public async Task<IActionResult> Propose([FromBody] ListingEdit dto, [FromServices] SeoListingEdits edits, CancellationToken ct)
+        {
+            var (e, err) = await edits.ProposeAsync(dto, User.AgentIdOf() ?? "admin", ct);
+            return err != null ? BadRequest(new { message = err }) : Ok(e);
+        }
+
+        /// <summary>Sends a proposed change to Google. Only people who can publish the website (Dr Noori, admins).</summary>
+        [HttpPost("edits/{id:guid}/apply")]
+        [PageAccess(Pages.WebsitePublish)]
+        public async Task<IActionResult> Apply(Guid id, [FromServices] SeoListingEdits edits, CancellationToken ct)
+        {
+            var err = await edits.ApplyAsync(id, User.AgentIdOf() ?? "admin", ct);
+            return err != null ? BadRequest(new { message = err }) : Ok(new { ok = true });
+        }
+
+        [HttpPost("edits/{id:guid}/reject")]
+        [PageAccess(Pages.WebsitePublish)]
+        public async Task<IActionResult> Reject(Guid id, [FromServices] SeoListingEdits edits, CancellationToken ct)
+        {
+            var err = await edits.RejectAsync(id, User.AgentIdOf() ?? "admin", ct);
+            return err != null ? BadRequest(new { message = err }) : Ok(new { ok = true });
         }
 
         /// <summary>People who came to the hospital in the last 30 days, and whether they were already asked for a review.</summary>
