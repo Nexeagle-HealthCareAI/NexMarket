@@ -11,7 +11,7 @@ interface Competitor { name: string; category?: string | null; rating?: number |
 interface MapRun { at: string; provider: string; calls: number; points: MapPoint[]; competitors: Competitor[] }
 interface Links { at: string; backlinks?: number | null; referringDomains?: number | null; rank?: number | null; topDomains: { domain: string; backlinks: number }[]; error?: string | null }
 export interface MapsData {
-  provider: 'none' | 'places' | 'dataforseo'; ready: boolean; hasPlacesKey: boolean; hasDfs: boolean; callsPerRun: number; towns: string[]; words: string[];
+  provider: 'none' | 'places' | 'dataforseo'; ready: boolean; hasPlacesKey: boolean; hasDfs: boolean; linksOn: boolean; callsPerRun: number; towns: string[]; words: string[];
   latest?: MapRun | null; previous?: MapRun | null; drops: string[]; links?: Links | null; linksHistory: { at: string; backlinks?: number | null; referringDomains?: number | null }[];
 }
 
@@ -24,13 +24,14 @@ function Settings({ data, onClose, onSaved, toast }: { data: MapsData; onClose: 
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [words, setWords] = useState(data.words.join('\n'));
+  const [linksOn, setLinksOn] = useState(data.linksOn);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
       await crm.put('/api/v1/seo/maps/settings', {
         provider, words: words.split('\n').map((w) => w.trim()).filter(Boolean),
-        placesKey: placesKey || null, dfsLogin: login || null, dfsPassword: password || null,
+        placesKey: placesKey || null, dfsLogin: login || null, dfsPassword: password || null, linksOn: provider === 'dataforseo' && linksOn,
       });
       toast('Saved. Keys are stored encrypted and never shown again.'); onSaved(); onClose();
     } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
@@ -52,6 +53,7 @@ function Settings({ data, onClose, onSaved, toast }: { data: MapsData; onClose: 
             <input className="crm-input" autoComplete="off" value={login} onChange={(e) => setLogin(e.target.value)} /></label>
           <label className="seo-field"><span>DataForSEO API password</span>
             <input className="crm-input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="seo-check"><input type="checkbox" checked={linksOn} onChange={(e) => setLinksOn(e.target.checked)} /> Also fetch links data (DataForSEO&apos;s Backlinks plan has a monthly minimum; leave off unless you take that plan)</label>
         </>}
         <label className="seo-field"><span>Searches to check from each town (one per line, up to 5)</span>
           <textarea className="crm-textarea" rows={3} value={words} onChange={(e) => setWords(e.target.value)} /></label>
@@ -150,7 +152,7 @@ export function SeoLinksCard() {
       <h2 className="ws-h2">Links to the website (full data) <span className="crm-sub">{l ? `checked ${when(l.at)}` : ''}</span></h2>
       {!l ? (
         <p className="crm-sub" style={{ margin: 0 }}>
-          {data.provider === 'dataforseo' ? 'Not checked yet; it runs with the Monday map check.' : 'Off. Full links data comes from DataForSEO (paid) once an admin turns it on in Ranks → Map position. Until then, the monthly check above finds pages naming Dr Noori for free.'}
+          {data.linksOn ? 'Not checked yet; it runs with the Monday map check.' : 'Off. Full links data comes from DataForSEO\'s Backlinks plan (paid, monthly minimum), turned on in Ranks → Map position. Until then, the monthly check above finds pages naming Dr Noori for free.'}
         </p>
       ) : l.error ? <p className="ws-warn">{l.error}</p> : <>
         <div className="seo-figs">

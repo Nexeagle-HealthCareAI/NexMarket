@@ -326,7 +326,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     // Sent by hand to someone who came for a visit, never in bulk and never only to happy patients (Google's rules).
                     Name = "nx_review_request", Category = "MARKETING", Footer = stop,
-                    Body = "नमस्ते {{1}} जी, " + h + " आने के लिए धन्यवाद। अगर आप चाहें, तो {{2}} के बारे में अपना अनुभव Google पर लिख सकते हैं। इससे इलाके के दूसरे लोगों को जानकारी मिलती है: {{3}}",
+                    Body = "नमस्ते {{1}} जी, " + h + " आने के लिए धन्यवाद। अगर आप चाहें, तो {{2}} के बारे में अपना अनुभव Google पर लिख सकते हैं, इस लिंक पर: {{3}} इससे इलाके के दूसरे लोगों को जानकारी मिलती है।",
                     Examples = new() { "रीना", "डॉ. अहमद", "https://g.page/r/example/review" },
                 }, "review_request"),
                 (new WaTemplateDto

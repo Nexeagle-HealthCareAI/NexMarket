@@ -18,6 +18,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public string? DfsLogin { get; set; }
         public string? DfsPassword { get; set; }
         public List<string>? Words { get; set; }
+        public bool? LinksOn { get; set; }
     }
 
     /// <summary>SEO → Ranks (map position by town, competitors) and Authority (links): paid data, off until an admin turns it on.</summary>
@@ -37,7 +38,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var links = _maps.Links();
             return Ok(new
             {
-                provider = _maps.Provider, ready = _maps.Ready, hasPlacesKey = _maps.HasPlacesKey, hasDfs = _maps.HasDfs,
+                provider = _maps.Provider, ready = _maps.Ready, hasPlacesKey = _maps.HasPlacesKey, hasDfs = _maps.HasDfs, linksOn = _maps.LinksOn,
                 callsPerRun = _maps.CallsPerRun, towns = _maps.Towns().Select(t => t.Name), words = _maps.Words(),
                 latest = runs.FirstOrDefault(), previous = runs.Skip(1).FirstOrDefault(),
                 history = runs.Take(12).Select(r => new { r.At, r.Provider, found = r.Points.Count(p => p.Rank != null), top3 = r.Points.Count(p => p.Rank is <= 3), total = r.Points.Count }),
@@ -53,7 +54,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var provider = dto.Provider ?? "none";
             if (!SeoMaps.Providers.Contains(provider)) return BadRequest(new { message = "Provider must be none, places or dataforseo." });
             if (new[] { dto.PlacesKey, dto.DfsLogin, dto.DfsPassword }.Any(k => k != null && k.Length > 200)) return BadRequest(new { message = "That key is too long." });
-            await _maps.SaveSettingsAsync(provider, dto.PlacesKey, dto.DfsLogin, dto.DfsPassword, dto.Words, User.AgentIdOf() ?? "admin", ct);
+            await _maps.SaveSettingsAsync(provider, dto.PlacesKey, dto.DfsLogin, dto.DfsPassword, dto.Words, dto.LinksOn, User.AgentIdOf() ?? "admin", ct);
             return Ok(new { provider = _maps.Provider, ready = _maps.Ready });
         }
 

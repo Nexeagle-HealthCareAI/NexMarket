@@ -70,7 +70,7 @@ namespace SeemanchalOutreach.Api.Services
     public class SeoMaps
     {
         public const string RunsKey = "seo.mapRuns", LinksKey = "seo.backlinks", ProviderKey = "seo.mapProvider", TownsKey = "seo.mapTowns", WordsKey = "seo.mapWords",
-            PlacesKey = "seo.placesKey", DfsLoginKey = "seo.dfsLogin", DfsPasswordKey = "seo.dfsPassword";
+            PlacesKey = "seo.placesKey", DfsLoginKey = "seo.dfsLogin", DfsPasswordKey = "seo.dfsPassword", LinksOnKey = "seo.linksOn";
         public static readonly string[] Providers = { "none", "places", "dataforseo" };
 
         public sealed record Town(string Name, double Lat, double Lng);
@@ -102,6 +102,8 @@ namespace SeemanchalOutreach.Api.Services
         public string Provider => Providers.Contains(_app.Get(ProviderKey)) ? _app.Get(ProviderKey)! : "none";
         public bool HasPlacesKey => !string.IsNullOrWhiteSpace(_app.Get(PlacesKey));
         public bool HasDfs => !string.IsNullOrWhiteSpace(_app.Get(DfsLoginKey)) && !string.IsNullOrWhiteSpace(_app.Get(DfsPasswordKey));
+        /// <summary>Links data is a separate DataForSEO plan (a monthly minimum), so it has its own switch.</summary>
+        public bool LinksOn => Provider == "dataforseo" && HasDfs && _app.Get(LinksOnKey) == "true";
         public bool Ready => Provider switch { "places" => HasPlacesKey, "dataforseo" => HasDfs, _ => false };
         public List<Town> Towns() { var t = Load<List<Town>>(TownsKey, () => new()); return t.Count > 0 ? t : DefaultTowns; }
         public List<string> Words() { var w = Load<List<string>>(WordsKey, () => new()); return w.Count > 0 ? w : DefaultWords; }
@@ -110,9 +112,10 @@ namespace SeemanchalOutreach.Api.Services
         public int CallsPerRun => Towns().Count * Words().Count;
 
         /// <summary>Saves the provider and its keys (keys encrypted). A key left null is kept; "" removes it.</summary>
-        public async Task SaveSettingsAsync(string provider, string? placesKey, string? dfsLogin, string? dfsPassword, List<string>? words, string by, CancellationToken ct)
+        public async Task SaveSettingsAsync(string provider, string? placesKey, string? dfsLogin, string? dfsPassword, List<string>? words, bool? linksOn, string by, CancellationToken ct)
         {
             var v = new Dictionary<string, string?> { [ProviderKey] = provider };
+            if (linksOn != null) v[LinksOnKey] = linksOn.Value ? "true" : "false";
             if (placesKey != null) v[PlacesKey] = placesKey.Trim();
             if (dfsLogin != null) v[DfsLoginKey] = dfsLogin.Trim();
             if (dfsPassword != null) v[DfsPasswordKey] = dfsPassword.Trim();
@@ -129,7 +132,7 @@ namespace SeemanchalOutreach.Api.Services
                 using var scope = _scopes.CreateScope();
                 var me = scope.ServiceProvider.GetRequiredService<SeoMaps>();
                 try { await me.RunAsync(by, CancellationToken.None); } catch (Exception ex) { _log.LogWarning(ex, "Map position check failed"); }
-                try { if (me.Provider == "dataforseo") await me.BacklinksAsync(by, CancellationToken.None); } catch (Exception ex) { _log.LogWarning(ex, "Backlink check failed"); }
+                try { if (me.LinksOn) await me.BacklinksAsync(by, CancellationToken.None); } catch (Exception ex) { _log.LogWarning(ex, "Backlink check failed"); }
             });
             return null;
         }
