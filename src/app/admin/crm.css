@@ -6196,3 +6196,7 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .sr-run:first-of-type { border-top: 0; }
 .sr-run-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 560px) { .sr-actions, .sr-two { grid-template-columns: 1fr; } .sr-facts, .sr-hist li { grid-template-columns: 1fr; } }
+.sr-drop { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 84px; padding: 16px; border: 2px dashed var(--border); border-radius: 14px; background: var(--bg); font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; }
+.sr-drop:hover { border-color: var(--accent); }
+.sr-drop.is-busy { cursor: progress; opacity: .8; }
+.sr-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

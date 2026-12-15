@@ -67,3 +67,33 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     }
 }
+
+namespace SeemanchalOutreach.Domain.Entities
+{
+    /// <summary>
+    /// A signboard photo or a list (Excel, CSV, PDF, a photo of a printed list) the team uploads on Find more contacts.
+    /// Claude reads it and adds what it shows to Check before adding. Status: waiting | read | skipped
+    /// </summary>
+    public class ScratchUpload
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        /// <summary>photo | list</summary>
+        public string Kind { get; set; } = "photo";
+        public string FileKey { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+        public string Mime { get; set; } = string.Empty;
+        public int Size { get; set; }
+        public string? District { get; set; }
+        public string? Town { get; set; }
+        public string? Note { get; set; }
+        public string Status { get; set; } = "waiting";
+        /// <summary>Records it gave.</summary>
+        public int Records { get; set; }
+        /// <summary>What Claude found or why it was skipped.</summary>
+        public string? ReadNote { get; set; }
+        public string By { get; set; } = string.Empty;
+        public string? ByName { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? ReadAt { get; set; }
+    }
+}

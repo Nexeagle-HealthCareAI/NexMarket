@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download, ExternalLink, Info, PhoneCall, Search, TriangleAlert, X } from 'lucide-react';
+import { Camera, Download, ExternalLink, FileSpreadsheet, Info, PhoneCall, Search, TriangleAlert, Upload, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, PageHead, Pill, Skeleton, useLoader, useToast, type Tone } from '@/components/crm/ui';
 
@@ -398,6 +398,7 @@ function FindMore({ toast, onBack }: { toast: (m: string) => void; onBack: () =>
               <span className="crm-sub">{live ? 'A search is already waiting or running.' : `${districts.length} districts × ${ks.length} kinds = ${districts.length * ks.length} searches. You can leave this page.`}</span>
             </div>
           </section>
+          <UploadBox districts={d.districts} toast={toast} />
           {d.runs.length > 0 && (
             <section className="crm-card sr-block">
               <strong>Searches</strong>
@@ -445,5 +446,87 @@ function RunRow({ r, kinds, onCancel }: { r: Run; kinds: { key: string; label: s
       </div>
       {r.note && <p className="crm-sub" style={{ margin: 0 }}>{r.note}</p>}
     </div>
+  );
+}
+
+interface Up { id: string; kind: string; fileName: string; mime: string; size: number; district?: string | null; town?: string | null; note?: string | null; status: string; records: number; readNote?: string | null; byName?: string | null; createdAt: string; readAt?: string | null }
+
+const UP: Record<string, { l: string; tone: Tone }> = { waiting: { l: 'Waiting for Claude', tone: 'warn' }, read: { l: 'Read', tone: 'ok' }, skipped: { l: 'Skipped', tone: 'neutral' } };
+
+/** Signboard photos and lists the team uploads; Claude reads each and puts what it shows in Check before adding. */
+function UploadBox({ districts, toast }: { districts: string[]; toast: (m: string) => void }) {
+  const list = useLoader(() => crm.get<{ waiting: number; uploads: Up[] }>('/api/v1/contact-book/scratch/uploads'), []);
+  const [kind, setKind] = useState<'photo' | 'list'>('photo');
+  const [district, setDistrict] = useState('');
+  const [town, setTown] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const send = async (files: FileList | null) => {
+    if (!files?.length) return;
+    let ok = 0;
+    const fails: string[] = [];
+    for (const [i, f] of Array.from(files).entries()) {
+      setBusy(`Uploading ${i + 1} of ${files.length}…`);
+      const fd = new FormData();
+      fd.append('file', f); fd.append('kind', kind);
+      if (district) fd.append('district', district);
+      if (town.trim()) fd.append('town', town.trim());
+      if (note.trim()) fd.append('note', note.trim());
+      try { await crm.upload('/api/v1/contact-book/scratch/uploads', fd); ok++; }
+      catch (e) { fails.push(`${f.name}: ${friendlyError(e)}`); }
+    }
+    setBusy(null);
+    toast(fails.length ? `${ok} uploaded. Not uploaded: ${fails.join('; ')}` : `${ok} uploaded. Claude reads them in its next round.`);
+    await list.reload();
+  };
+
+  const ups = list.data?.uploads ?? [];
+  return (
+    <section className="crm-card sr-block" aria-label="Signboard photos and lists">
+      <strong>Add from signboard photos or a list</strong>
+      <span className="crm-sub">Photos of clinic, medical store and lab boards from the field, or a list someone gives (chemist association, IMA, distributor, old camp sheet). Claude reads each one and puts what it shows in Check before adding.</span>
+      <div className="crm-chips" role="group" aria-label="What you are adding">
+        <button type="button" className="crm-chip" aria-pressed={kind === 'photo'} onClick={() => setKind('photo')}><Camera size={14} aria-hidden /> Signboard photos</button>
+        <button type="button" className="crm-chip" aria-pressed={kind === 'list'} onClick={() => setKind('list')}><FileSpreadsheet size={14} aria-hidden /> A list</button>
+      </div>
+      <div className="sr-two">
+        <label className="crm-field">District
+          <select className="crm-select" value={district} onChange={(e) => setDistrict(e.target.value)}>
+            <option value="">Not sure / mixed</option>
+            {districts.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className="crm-field">Town or block<input className="crm-input" value={town} maxLength={80} onChange={(e) => setTown(e.target.value)} placeholder="e.g. Kasba" /></label>
+      </div>
+      <label className="crm-field">{kind === 'list' ? 'Who gave the list' : 'Note (optional)'}<input className="crm-input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'list' ? 'e.g. Purnia Chemist & Druggist Association' : 'e.g. Line Bazar main road, left side'} /></label>
+      <label className={`sr-drop ${busy ? 'is-busy' : ''}`}>
+        <Upload size={18} aria-hidden />
+        <span>{busy ?? (kind === 'photo' ? 'Choose photos (JPG or PNG, several at once)' : 'Choose a file: Excel, CSV, PDF, Word or a photo of a printed list')}</span>
+        <input type="file" multiple disabled={!!busy} accept={kind === 'photo' ? 'image/jpeg,image/png,image/webp' : '.xlsx,.xls,.csv,.pdf,.docx,.txt,image/jpeg,image/png'}
+          onChange={(e) => { void send(e.target.files); e.target.value = ''; }} />
+      </label>
+      {ups.length > 0 && (
+        <div className="crm-table-wrap">
+          <table className="crm-table sr-table">
+            <thead><tr><th>File</th><th>Place</th><th>By</th><th>Status</th><th>Records</th></tr></thead>
+            <tbody>
+              {ups.map((u) => {
+                const st = UP[u.status] ?? UP.waiting;
+                return (
+                  <tr key={u.id}>
+                    <td>{u.kind === 'photo' ? <Camera size={14} aria-hidden /> : <FileSpreadsheet size={14} aria-hidden />} {u.fileName}{u.note && <div className="crm-sub">{u.note}</div>}</td>
+                    <td>{[u.town, u.district].filter(Boolean).join(', ') || '—'}</td>
+                    <td className="crm-sub">{u.byName ?? '—'}<div>{when(u.createdAt)}</div></td>
+                    <td><Pill tone={st.tone}>{st.l}</Pill>{u.readNote && <div className="crm-sub">{u.readNote}</div>}</td>
+                    <td>{u.status === 'read' ? u.records : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

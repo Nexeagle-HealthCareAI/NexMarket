@@ -6,7 +6,9 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.IO;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SeemanchalOutreach.Api.Security;
@@ -90,7 +92,8 @@ namespace SeemanchalOutreach.Api.Controllers
     {
         private readonly IMarketingDbContext _db;
         private readonly IPermissionService _perms;
-        public ScratchController(IMarketingDbContext db, IPermissionService perms) { _db = db; _perms = perms; }
+        private readonly IFileStore _files;
+        public ScratchController(IMarketingDbContext db, IPermissionService perms, IFileStore files) { _db = db; _perms = perms; _files = files; }
 
         private string Me => User.AgentIdOf();
         private async Task<string> MyNameAsync(CancellationToken ct) =>
@@ -412,6 +415,99 @@ namespace SeemanchalOutreach.Api.Controllers
             r.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
             return Ok(RunView(r));
+        }
+
+        // ───────────────────────────── Signboard photos and lists ─────────────────────────────
+
+        private const long MaxUpload = 15_000_000;
+        private static readonly Dictionary<string, string> UploadTypes = new()
+        {
+            [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".webp"] = "image/webp",
+            [".pdf"] = "application/pdf", [".csv"] = "text/csv", [".txt"] = "text/plain",
+            [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", [".xls"] = "application/vnd.ms-excel",
+            [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        };
+
+        private static object UploadView(ScratchUpload u) => new
+        {
+            u.Id, u.Kind, u.FileName, u.Mime, u.Size, u.District, u.Town, u.Note, u.Status, u.Records, u.ReadNote, u.ByName, u.CreatedAt, u.ReadAt,
+        };
+
+        /// <summary>A signboard photo, or a list (Excel, CSV, PDF, Word, a photo of a printed list), for Claude to read into records.</summary>
+        [HttpPost("uploads")]
+        [RequestSizeLimit(MaxUpload + 1_000_000)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxUpload + 1_000_000)]
+        public async Task<IActionResult> Upload([FromForm] IFormFile file, [FromForm] string? kind, [FromForm] string? district, [FromForm] string? town, [FromForm] string? note, CancellationToken ct)
+        {
+            if (file == null || file.Length == 0) return BadRequest(new { message = "Choose a file." });
+            if (file.Length > MaxUpload) return BadRequest(new { message = "Files can be up to 15 MB." });
+            var ext = Path.GetExtension(file.FileName ?? "").ToLowerInvariant();
+            if (!UploadTypes.TryGetValue(ext, out var mime)) return BadRequest(new { message = "Upload a photo (JPG, PNG), or a list as Excel, CSV, PDF or Word." });
+            await using var s = file.OpenReadStream();
+            var head = new byte[(int)Math.Min(512, file.Length)];
+            var read = 0;
+            while (read < head.Length) { var n = await s.ReadAsync(head.AsMemory(read), ct); if (n == 0) break; read += n; }
+            if (!WorkDocsController.LooksLike(ext, head[..read])) return BadRequest(new { message = "This file isn't what its name says. Save it again and upload that." });
+            s.Position = 0;
+            var name = Path.GetFileName(file.FileName ?? "file" + ext);
+            if (name.Length > 150) name = name[^150..];
+            var key = await _files.SaveAsync("scratch", name, s, mime, ct);
+            var d = ScratchReport.District(district);
+            var u = new ScratchUpload
+            {
+                Kind = kind == "list" || !mime.StartsWith("image/") ? "list" : "photo", FileKey = key, FileName = name, Mime = mime, Size = (int)file.Length,
+                District = d, Town = ScratchReport.Clip(town, 80), Note = ScratchReport.Clip(note, 300), By = Me, ByName = await MyNameAsync(ct),
+            };
+            _db.ScratchUploads.Add(u);
+            await _db.SaveChangesAsync(ct);
+            return Ok(UploadView(u));
+        }
+
+        [HttpGet("uploads")]
+        public async Task<IActionResult> Uploads([FromQuery] string? status, CancellationToken ct)
+        {
+            var q = _db.ScratchUploads.AsNoTracking().AsQueryable();
+            if (!string.IsNullOrWhiteSpace(status)) q = q.Where(u => u.Status == status);
+            var rows = await q.OrderBy(u => u.Status == "waiting" ? 0 : 1).ThenByDescending(u => u.CreatedAt).Take(100).ToListAsync(ct);
+            var waiting = await _db.ScratchUploads.CountAsync(u => u.Status == "waiting", ct);
+            return Ok(new { waiting, uploads = rows.Select(UploadView) });
+        }
+
+        /// <summary>The photo or file itself.</summary>
+        [HttpGet("uploads/{id:guid}/content")]
+        public async Task<IActionResult> UploadContent(Guid id, CancellationToken ct)
+        {
+            var u = await _db.ScratchUploads.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (u == null) return NotFound(new { message = "Not found." });
+            var f = await _files.OpenAsync(u.FileKey, ct);
+            if (f == null) return NotFound(new { message = "The file is no longer stored." });
+            return File(f.Value.Content, u.Mime, u.FileName);
+        }
+
+        public class ScratchUploadDoneDto
+        {
+            /// <summary>read | skipped | waiting</summary>
+            public string? Status { get; set; }
+            public int? Records { get; set; }
+            public string? Note { get; set; }
+        }
+
+        /// <summary>Marks a photo or list as read (with how many records it gave), or skipped with why.</summary>
+        [HttpPatch("uploads/{id:guid}")]
+        public async Task<IActionResult> UploadDone(Guid id, [FromBody] ScratchUploadDoneDto dto, CancellationToken ct)
+        {
+            var u = await _db.ScratchUploads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (u == null) return NotFound(new { message = "Not found." });
+            if (dto.Status != null)
+            {
+                if (dto.Status is not ("read" or "skipped" or "waiting")) return BadRequest(new { message = "Status: read, skipped or waiting." });
+                u.Status = dto.Status;
+                u.ReadAt = dto.Status == "waiting" ? null : DateTime.UtcNow;
+            }
+            if (dto.Records != null) u.Records = Math.Max(0, dto.Records.Value);
+            if (dto.Note != null) u.ReadNote = ScratchReport.Clip(dto.Note, 500);
+            await _db.SaveChangesAsync(ct);
+            return Ok(UploadView(u));
         }
     }
 }

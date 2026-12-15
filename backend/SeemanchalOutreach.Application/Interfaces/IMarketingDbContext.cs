@@ -125,6 +125,7 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<WaBookingFlow> WaBookingFlows { get; }
         DbSet<ScratchContact> ScratchContacts { get; }
         DbSet<ScratchRun> ScratchRuns { get; }
+        DbSet<ScratchUpload> ScratchUploads { get; }
         DbSet<TrackedLink> TrackedLinks { get; }
         DbSet<LeadTouch> LeadTouches { get; }
         DbSet<KwTopic> KwTopics { get; }
