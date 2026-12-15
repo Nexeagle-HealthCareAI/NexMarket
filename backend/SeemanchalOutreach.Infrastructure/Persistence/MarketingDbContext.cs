@@ -650,6 +650,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasIndex(e => new { e.Status, e.LastActivityAt });
                 entity.HasIndex(e => e.OwnerId);
                 entity.HasIndex(e => e.PartnerClientId);
+                entity.HasIndex(e => e.VisitOn);
             });
             modelBuilder.Entity<LeadActivity>(entity =>
             {

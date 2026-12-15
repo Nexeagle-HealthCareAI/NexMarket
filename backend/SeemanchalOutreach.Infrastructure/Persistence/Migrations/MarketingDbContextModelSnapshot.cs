@@ -3907,6 +3907,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("RemindedEveAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RemindedMorningAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text");
@@ -3921,6 +3927,18 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<int>("Unread")
                         .HasColumnType("integer");
 
+                    b.Property<string>("VisitDoctor")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("VisitOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("VisitSetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VisitTime")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");
@@ -3931,6 +3949,8 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("Status", "LastActivityAt");
+
+                    b.HasIndex("VisitOn");
 
                     b.ToTable("leads", "marketing");
                 });

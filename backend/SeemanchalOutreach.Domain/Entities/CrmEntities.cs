@@ -609,6 +609,14 @@ namespace SeemanchalOutreach.Domain.Entities
         /// <summary>When "came to the hospital" (Arrived) and "Admitted" were sent to Google Ads as conversions.</summary>
         public DateTime? AdsArrivedSentAt { get; set; }
         public DateTime? AdsAdmittedSentAt { get; set; }
+
+        // The day the person said they'll come (from 1HMS, the WhatsApp booking chat or the desk), and the reminders sent for it.
+        public DateOnly? VisitOn { get; set; }
+        public string? VisitTime { get; set; }                     // HH:mm, if a time was given
+        public string? VisitDoctor { get; set; }
+        public DateTime? VisitSetAt { get; set; }
+        public DateTime? RemindedEveAt { get; set; }               // the evening before
+        public DateTime? RemindedMorningAt { get; set; }           // the morning of the visit
         /// <summary>Why Google refused this lead's conversion, if it did (shown on Google → Setup).</summary>
         public string? AdsUploadError { get; set; }
     }

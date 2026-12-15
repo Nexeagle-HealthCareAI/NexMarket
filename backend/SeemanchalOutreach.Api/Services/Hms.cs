@@ -228,6 +228,7 @@ namespace SeemanchalOutreach.Api.Services
                     _db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "status", By = by, CreatedAt = now.AddMilliseconds(1), Text = $"{LeadInbox.StatusLabel(lead.Status)} → {LeadInbox.StatusLabel("appointment")} (booked in 1HMS)" });
                     lead.Status = "appointment"; lead.ClosedAt = null; lead.LostReason = null;
                 }
+                LeadVisits.Set(_db, lead, date, booking.Time, booking.DoctorName, by, "booked in 1HMS");
                 lead.LastActivityAt = now;
             }
             await _db.SaveChangesAsync(ct);
@@ -242,6 +243,8 @@ namespace SeemanchalOutreach.Api.Services
             if (!r.Ok) return r.Body is { } e ? Str(e, "message") ?? r.Error : r.Error;
             var now = DateTime.UtcNow;
             b.Status = "cancelled"; b.HmsStatus = "CANCELLED"; b.UpdatedAt = now;
+            if (b.LeadId != null && await _db.Leads.FirstOrDefaultAsync(l => l.Id == b.LeadId, ct) is { } cl && cl.VisitOn == b.Date)
+                LeadVisits.Set(_db, cl, null, null, null, by, "1HMS booking cancelled");
             if (b.LeadId != null) _db.LeadActivities.Add(new LeadActivity { LeadId = b.LeadId.Value, Kind = "note", By = by, CreatedAt = now, Text = $"1HMS appointment for {b.Date:ddd d MMM} cancelled{(string.IsNullOrWhiteSpace(reason) ? "" : $": {reason}")}" });
             await _db.SaveChangesAsync(ct);
             return null;
@@ -269,6 +272,8 @@ namespace SeemanchalOutreach.Api.Services
             var now = DateTime.UtcNow;
             var old = b.Date;
             b.Date = date; b.Time = t?.ToString(@"hh\:mm", CultureInfo.InvariantCulture); b.UpdatedAt = now;
+            if (b.LeadId != null && await _db.Leads.FirstOrDefaultAsync(l => l.Id == b.LeadId, ct) is { } ml && (ml.VisitOn == null || ml.VisitOn == old))
+                LeadVisits.Set(_db, ml, date, b.Time, b.DoctorName, by, "moved in 1HMS");
             if (b.LeadId != null) _db.LeadActivities.Add(new LeadActivity { LeadId = b.LeadId.Value, Kind = "note", By = by, CreatedAt = now, Text = $"1HMS appointment moved from {old:ddd d MMM} to {date:ddd d MMM}{(b.Time != null ? " " + b.Time : "")}" });
             await _db.SaveChangesAsync(ct);
             return null;

@@ -16,6 +16,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 const USE_LABEL: Record<string, string> = {
   lead_followup: 'Lead follow-up', doctor_availability: 'Broadcast: doctor available', schedule_change: 'Broadcast: schedule change',
   camp_invite: 'Broadcast: camp invite', general_update: 'Broadcast: general update', form_welcome: 'Form lead: instant thank-you', camp_booked: 'Camp: token for an agent booking', review_request: 'Google review request after a visit',
+  visit_reminder: 'Visit reminder (evening before and that morning)',
 };
 
 const MEDIA_LABEL: Record<string, string> = { IMAGE: 'picture', DOCUMENT: 'PDF', VIDEO: 'video' };

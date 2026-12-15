@@ -6200,3 +6200,32 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .sr-drop:hover { border-color: var(--accent); }
 .sr-drop.is-busy { cursor: progress; opacity: .8; }
 .sr-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* Visits: who is coming today and tomorrow, and who didn't come (Leads inbox) */
+.vs-strip { display: flex; flex-direction: column; gap: 8px; }
+.vs-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.vs-box { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.vs-box:disabled { cursor: default; opacity: .7; }
+.vs-box[aria-expanded="true"] { border-color: var(--accent, #2f6fde); box-shadow: 0 0 0 2px rgba(47, 111, 222, .12); }
+.vs-box.is-warn strong { color: #b45309; }
+.vs-box-top { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-2); width: 100%; }
+.vs-chev { margin-left: auto; }
+.vs-box[aria-expanded="true"] .vs-chev { transform: rotate(180deg); }
+.vs-box strong { font-size: 22px; line-height: 1.2; }
+.vs-box-sub { font-size: 12px; color: var(--text-2); }
+.vs-off { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: #b45309; }
+.vs-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.vs-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; flex-wrap: wrap; }
+.vs-row + .vs-row { border-top: 1px solid var(--border); }
+.vs-name { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; flex: 1; min-width: 180px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.vs-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vs-date { height: 32px; width: 150px; font-size: 13px; }
+.vs-came { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #15803d; }
+.vs-fact { grid-column: span 2; }
+.vs-fact-row { display: flex; gap: 6px; align-items: center; }
+.vs-fact-row .crm-input { flex: 1; min-width: 0; }
+.vs-fact-row .vs-time { flex: 0 0 110px; }
+@media (max-width: 760px) {
+  .vs-boxes { grid-template-columns: 1fr 1fr; }
+  .vs-fact { grid-column: span 2; }
+}

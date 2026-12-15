@@ -43,6 +43,7 @@ namespace SeemanchalOutreach.Application.Interfaces
             ("form_welcome", "Facebook/Instagram form: instant thank-you", new[] { "Person's first name", "Hospital name" }),
             ("camp_booked", "Health camp: token for a person an agent booked", new[] { "Person's first name", "Camp", "Date and time", "Place", "Token" }),
             ("review_request", "Google review request after a visit", new[] { "Person's first name", "Doctor", "Review link" }),
+            ("visit_reminder", "Visit reminder (the evening before and that morning)", new[] { "Person's first name", "Day", "Time", "Doctor" }),
         };
 
         /// <summary>Setting key → server configuration key it falls back to.</summary>
@@ -114,7 +115,9 @@ namespace SeemanchalOutreach.Application.Interfaces
             {
                 var t = pick("template." + kind, "WhatsApp:Templates:" + kind);
                 // Before this page existed, a broadcast kind with no template configured was sent as a template of the same name.
-                if (t == null && kind is not ("lead_followup" or "form_welcome" or "review_request")) t = kind;
+                // Visit reminders use the appointment confirmation pack template unless another is chosen.
+                if (t == null && kind == "visit_reminder") t = "nx_appointment_confirm";
+                if (t == null && kind is not ("lead_followup" or "form_welcome" or "review_request" or "visit_reminder")) t = kind;
                 if (t != null) c.Templates[kind] = t;
             }
             return c;

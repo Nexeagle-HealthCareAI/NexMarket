@@ -49,6 +49,14 @@ namespace SeemanchalOutreach.Api.Controllers
         public string? PartnerClientId { get; set; }
     }
 
+    public class LeadVisitDto
+    {
+        /// <summary>yyyy-MM-dd; empty clears the visit day.</summary>
+        public string? Date { get; set; }
+        /// <summary>HH:mm, optional.</summary>
+        public string? Time { get; set; }
+    }
+
     public class LeadNoteDto
     {
         public string Text { get; set; } = string.Empty;
@@ -472,6 +480,66 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(new { ok = true, saved = touch != null, linked = touch?.LinkId != null });
         }
 
+        /// <summary>Sets the day they said they'll come (or clears it). Reminders go out the evening before and that morning.</summary>
+        [HttpPut("{id:guid}/visit")]
+        public async Task<IActionResult> SetVisit(Guid id, [FromBody] LeadVisitDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            DateOnly? day = null;
+            if (!string.IsNullOrWhiteSpace(dto.Date))
+            {
+                if (!DateOnly.TryParseExact(dto.Date.Trim(), "yyyy-MM-dd", out var d)) return BadRequest(new { message = "Give the day as yyyy-MM-dd." });
+                var today = DateOnly.FromDateTime(IstClock.NowIst);
+                if (d < today || d > today.AddDays(90)) return BadRequest(new { message = "Pick a day from today up to 90 days ahead." });
+                day = d;
+            }
+            string? time = null;
+            if (!string.IsNullOrWhiteSpace(dto.Time))
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(dto.Time.Trim(), @"^([01]?\d|2[0-3]):[0-5]\d$")) return BadRequest(new { message = "Give the time as HH:mm, e.g. 11:30." });
+                time = dto.Time.Trim().PadLeft(5, '0');
+            }
+            var me = User.AgentIdOf();
+            var now = DateTime.UtcNow;
+            if (day != null && l.Status is "new" or "contacted" or "lost")
+            {
+                _db.LeadActivities.Add(new LeadActivity { LeadId = id, Kind = "status", By = me, CreatedAt = now, Text = $"{LeadInbox.StatusLabel(l.Status)} → {LeadInbox.StatusLabel("appointment")} (gave a day)" });
+                l.Status = "appointment"; l.ClosedAt = null; l.LostReason = null;
+            }
+            LeadVisits.Set(_db, l, day, time, null, me, "set by the desk");
+            await _db.SaveChangesAsync(ct);
+            var names = await NamesAsync(new[] { l.OwnerId }, ct);
+            return Ok(Row(l, names, await PartnersAsync(new[] { l.PartnerClientId }, ct)));
+        }
+
+        /// <summary>Who is coming today and tomorrow, the next days, and who had a day that has passed without coming.</summary>
+        [HttpGet("visits")]
+        public async Task<IActionResult> Visits(CancellationToken ct)
+        {
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            var from = today.AddDays(-14);
+            var to = today.AddDays(7);
+            var rows = await _db.Leads.AsNoTracking()
+                .Where(l => l.VisitOn != null && l.VisitOn >= from && l.VisitOn <= to && (l.VisitOn >= today || l.Status == "appointment"))
+                .OrderBy(l => l.VisitOn).ThenBy(l => l.VisitTime).Take(400).ToListAsync(ct);
+            var names = await NamesAsync(rows.Select(r => r.OwnerId), ct);
+            var partners = await PartnersAsync(rows.Select(r => r.PartnerClientId), ct);
+            object V(Lead l) => Row(l, names, partners);
+            var remindersOn = !string.Equals(_settings.Get(LeadVisits.SettingOn), "off", StringComparison.OrdinalIgnoreCase)
+                && LeadInbox.Wa(_settings, _config).Template("visit_reminder") != null;
+            return Ok(new
+            {
+                today = today.ToString("yyyy-MM-dd"),
+                remindersOn,
+                comingToday = rows.Where(l => l.VisitOn == today).Select(V),
+                comingTomorrow = rows.Where(l => l.VisitOn == today.AddDays(1)).Select(V),
+                later = rows.Where(l => l.VisitOn > today.AddDays(1)).Select(V),
+                missed = rows.Where(l => l.VisitOn < today && l.Status == "appointment").OrderByDescending(l => l.VisitOn).Select(V),
+                cameToday = rows.Count(l => l.VisitOn == today && l.Status is "arrived" or "admitted"),
+            });
+        }
+
         [HttpPost("{id:guid}/notes")]
         public async Task<IActionResult> AddNote(Guid id, [FromBody] LeadNoteDto dto, CancellationToken ct)
         {
@@ -600,6 +668,8 @@ namespace SeemanchalOutreach.Api.Controllers
             note = l.Note, lastMessage = l.LastMessage, unread = l.Unread, optOut = l.OptOut,
             createdAt = l.CreatedAt, lastActivityAt = l.LastActivityAt, firstResponseAt = l.FirstResponseAt, lastInboundAt = l.LastInboundAt,
             windowOpen = LeadInbox.WindowOpen(l),
+            visitOn = l.VisitOn?.ToString("yyyy-MM-dd"), visitTime = l.VisitTime, visitDoctor = l.VisitDoctor,
+            remindedEveAt = l.RemindedEveAt, remindedMorningAt = l.RemindedMorningAt,
         };
     }
 

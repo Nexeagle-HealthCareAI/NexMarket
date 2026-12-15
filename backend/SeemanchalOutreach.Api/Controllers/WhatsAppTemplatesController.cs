@@ -334,7 +334,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     Name = "nx_appointment_confirm", Category = "UTILITY",
                     Body = "नमस्ते {{1}}, " + h + " में आपका अपॉइंटमेंट {{2}} को {{3}} बजे {{4}} के साथ तय है। कृपया पुरानी रिपोर्ट और पर्चे साथ लाएं।",
                     Examples = new() { "रीना", "12 नवंबर", "11", "डॉ. अहमद" },
-                }, null),
+                }, "visit_reminder"),
                 (new WaTemplateDto
                 {
                     Name = "nx_referral_update", Category = "UTILITY",

@@ -338,6 +338,16 @@ namespace SeemanchalOutreach.Api.Services
                     if (lead != null) _db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "note", By = "whatsapp", CreatedAt = now, Text = $"Asked for an appointment on WhatsApp ({details}) but 1HMS didn't book it: {r.Error}. Call to confirm." });
                 }
             }
+            // A day picked in the chat but not booked in 1HMS still counts: the desk sees it under Visits and reminders go out.
+            if (!booked && flow.Day != null && lead != null)
+            {
+                if (lead.Status is "new" or "contacted" or "lost")
+                {
+                    _db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "status", By = "whatsapp", CreatedAt = now, Text = $"{LeadInbox.StatusLabel(lead.Status)} → {LeadInbox.StatusLabel("appointment")} (picked a day on WhatsApp)" });
+                    lead.Status = "appointment"; lead.ClosedAt = null; lead.LostReason = null;
+                }
+                LeadVisits.Set(_db, lead, flow.Day, null, null, "whatsapp", "picked in the WhatsApp booking chat");
+            }
             flow.Step = "done";
             flow.DoneAt = now;
             flow.UpdatedAt = now;

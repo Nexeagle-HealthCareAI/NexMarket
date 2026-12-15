@@ -17,6 +17,7 @@ import { Empty, ErrorBox, friendlyError, initials, Modal, PageHead, Pill, Skelet
 import { PLACEHOLDERS, WaMedia } from '@/components/crm/wa/WaInbox';
 import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '@/components/crm/leads/LeadProgress';
 import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
+import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
 
 // ─── Types ───
 interface Lead {
@@ -28,6 +29,7 @@ interface Lead {
   note?: string | null; lastMessage?: string | null; unread: number; optOut: boolean;
   createdAt: string; lastActivityAt: string; firstResponseAt?: string | null; lastInboundAt?: string | null;
   windowOpen: boolean;
+  visitOn?: string | null; visitTime?: string | null; visitDoctor?: string | null; remindedEveAt?: string | null; remindedMorningAt?: string | null;
 }
 interface ListRes {
   items: Lead[]; total: number; page: number; pageSize: number;
@@ -213,6 +215,8 @@ function LeadsPage() {
           <span className="ld-overdue-go">Show them →</span>
         </button>
       )}
+
+      <VisitsStrip ping={ping} editable={editable} onOpen={(id) => open(id)} onChanged={changed} toast={showToast} />
 
       </div>
 
@@ -428,6 +432,9 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
               {l.status === s.key && <Check size={13} aria-hidden />}{s.label}
             </button>
           ))}
+        </div>
+        <div className="ld-fact-row">
+          <VisitDay lead={l} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
         </div>
         <div className="ld-fact-row">
           <label className="ld-fact">
