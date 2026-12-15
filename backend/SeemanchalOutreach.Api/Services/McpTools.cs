@@ -215,7 +215,7 @@ namespace SeemanchalOutreach.Api.Services
             new("whatsapp_report_save", "Save what a report says", "Saves the values read from a report (tests and results, dates, names, impressions as written) and a short observation for the desk, shown beside the chat. The observation explains in plain words what the report is about and what to bring up with the doctor; it is never a diagnosis.",
                 "PUT", "/api/v1/whatsapp/reports/{id}", S(new[] { "id" }, Id("report (message)"),
                     ("data", P("string", "The values in the report, one per line, as written (up to 4,000 characters).")),
-                    ("note", P("string", "A short observation for the desk in plain words (up to 1,000 characters)."))), false),
+                    ("note", P("string", "The observation for the desk in simple Hinglish, as points: one per line, each starting with a short label and a colon (e.g. Report: CT, 26 Oct | Pathri: baayi kidney mein 15 mm | Dhyan dein: ...); the key label is shown in bold (up to 1,000 characters)."))), false),
             new("whatsapp_alert_doctor", "Alert the doctor about a patient", "Sends the doctor, on his own WhatsApp, a short alert in points (simple Hinglish): the patient's name, number, problem, key points from the reports and a link to the chat, then the reports they sent in the last 7 days. Once per patient in 12 hours unless force is set.",
                 "POST", "/api/v1/whatsapp/conversations/{phone}/alert-doctor", S(new[] { "phone" }, ("phone", P("string", "The patient's number.")),
                     ("problem", P("string", "The patient's problem in a few simple Hinglish words, one line (e.g. Peshab ki dhaar patli, ilaaj chahiye).")),

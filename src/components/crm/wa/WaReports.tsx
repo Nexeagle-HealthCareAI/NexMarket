@@ -11,6 +11,19 @@ export interface Report {
   read: boolean; data?: string | null; note?: string | null; readBy?: string | null; readAt?: string | null; toDoctorAt?: string | null;
 }
 
+/** A saved text as points: one per line, a short "Label:" at the start shown in bold. */
+function Points({ text, className }: { text: string; className: string }) {
+  const lines = text.split('\n').map((l) => l.replace(/^\s*[•\-*]\s*/, '').trim()).filter(Boolean);
+  return (
+    <ul className={className}>
+      {lines.map((l, i) => {
+        const m = /^([^:]{1,28}):\s*(.+)$/.exec(l);
+        return <li key={i}>{m ? <><strong>{m[1]}:</strong> {m[2]}</> : l}</li>;
+      })}
+    </ul>
+  );
+}
+
 /** Loads one person's reports (last 30 days); the panel shows only when there are some. */
 export function useReports(phone: string, ping: number) {
   const [items, setItems] = useState<Report[] | null>(null);
@@ -42,7 +55,7 @@ export function WaReports({ items, onOpen }: { items: Report[]; onOpen: (id: str
         <strong><FileText size={15} aria-hidden /> Reports ({items.length})</strong>
         {unread > 0 && <span className="wa-rep-pill">{unread} not read yet</span>}
       </div>
-      <p className="wa-rep-hint">Read by Claude: the values in each report and a short observation. It explains the report; it is not a diagnosis. The doctor decides.</p>
+      <p className="wa-rep-hint">Claude ne report padh kar zaroori baatein likhi hain. Yeh samajhne ke liye hai, diagnosis nahi; faisla doctor karenge.</p>
       <ol className="wa-rep-list">
         {items.map((r) => {
           const isImg = r.type === 'image' || (r.mime ?? '').startsWith('image/');
@@ -58,8 +71,13 @@ export function WaReports({ items, onOpen }: { items: Report[]; onOpen: (id: str
               {r.caption && <span className="lj-said">“{r.caption}”</span>}
               {r.read ? (
                 <>
-                  {r.note && <div className="wa-rep-note"><Sparkles size={13} aria-hidden /><span>{r.note}</span></div>}
-                  {r.data && <pre className="wa-rep-data">{r.data}</pre>}
+                  {r.note && <div className="wa-rep-note"><Sparkles size={13} aria-hidden /><Points text={r.note} className="wa-rep-points" /></div>}
+                  {r.data && (
+                    <details className="wa-rep-more">
+                      <summary>Report mein kya likha hai</summary>
+                      <Points text={r.data} className="wa-rep-data" />
+                    </details>
+                  )}
                   <span className="lj-at">Read {r.readAt ? when(r.readAt) : ''}{r.readBy ? ` by ${r.readBy}` : ''}</span>
                 </>
               ) : <span className="lj-at">Not read yet. Claude reads new reports in its next WhatsApp round.</span>}
