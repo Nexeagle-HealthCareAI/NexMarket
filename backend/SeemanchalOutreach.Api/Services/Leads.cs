@@ -164,6 +164,8 @@ namespace SeemanchalOutreach.Api.Services
             public string? MediaId { get; set; }
             public string? MediaMime { get; set; }
             public string? MediaFile { get; set; }
+            /// <summary>The doctor's own number (where patient alerts go): kept in the inbox, but never a lead and never auto-answered.</summary>
+            public bool Staff { get; set; }
         }
 
         /// <summary>What is kept on an incoming message about its photo or file (in ParamsJson; incoming messages have no template values).</summary>
@@ -253,7 +255,7 @@ namespace SeemanchalOutreach.Api.Services
             if (senderPartner != null) conv.PartnerClientId ??= senderPartner.ClientId;
 
             // A partner just chatting (no patient code, no camp) stays a conversation unless the rules say otherwise.
-            var makeLead = lead != null || partner != null || link != null || googleSource != null || camp != null || m.AdRef != null || senderPartner == null || rules.PartnerMessagesAreLeads;
+            var makeLead = !m.Staff && (lead != null || partner != null || link != null || googleSource != null || camp != null || m.AdRef != null || senderPartner == null || rules.PartnerMessagesAreLeads);
             bool isNew = false, reopened = false;
             if (makeLead)
             {
@@ -379,6 +381,7 @@ namespace SeemanchalOutreach.Api.Services
                 reply = !rules.InOfficeHours(now) && !string.IsNullOrWhiteSpace(rules.AfterHoursReply) ? rules.AfterHoursReply : cfg.AutoReply;
                 source = "auto";
             }
+            if (m.Staff) reply = null;
             if (!string.IsNullOrWhiteSpace(reply)) await outbox.SendTextAsync(phone, reply!.Trim(), source!, null, lead?.Id, ct);
 
             var owner = lead?.OwnerId ?? conv.AssignedTo;

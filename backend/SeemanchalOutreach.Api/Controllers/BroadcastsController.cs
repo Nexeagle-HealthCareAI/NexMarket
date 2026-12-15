@@ -290,9 +290,13 @@ namespace SeemanchalOutreach.Api.Controllers
         private readonly VoiceNotes _voiceNotes;
         /// <summary>Voice notes in this request: written out after the reply to Meta; the Vita agents are told then.</summary>
         private readonly List<VoiceNotes.Note> _voice = new();
+        /// <summary>The doctor wrote in this request: reports waiting for him go to his chat once everything is saved.</summary>
+        private string? _doctorWrote;
+        private readonly DoctorAlertFlusher _flusher;
 
-        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, AgentEvents agents, VoiceNotes voiceNotes)
+        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, AgentEvents agents, VoiceNotes voiceNotes, DoctorAlertFlusher flusher)
         {
+            _flusher = flusher;
             _voiceNotes = voiceNotes;
             _agents = agents;
             _settings = settings;
@@ -356,6 +360,7 @@ namespace SeemanchalOutreach.Api.Controllers
             // A lead whose only new message is a voice note is told to Vita once the note has been written out.
             foreach (var id in _wroteIn.Where(id => _voice.All(v => v.LeadId != id))) _agents.Publish("lead.message", id.ToString());
             _voiceNotes.Queue(_voice);
+            if (_doctorWrote != null) _flusher.Queue(_doctorWrote);
             return Ok();
         }
 
@@ -474,8 +479,12 @@ namespace SeemanchalOutreach.Api.Controllers
                 adRef = (rf.TryGetProperty("headline", out var h) ? h.GetString() : null)
                     ?? (rf.TryGetProperty("source_id", out var sid) ? "Ad " + sid.GetString() : "Ad");
             }
+            var doctorPhone = PatientReports.LoadAlert(_settings).Phone;
+            var fromDoctor = doctorPhone != null && (LeadInbox.NormalizePhone(from) ?? from) == doctorPhone;
+            if (fromDoctor) _doctorWrote = doctorPhone;
             var res = await LeadInbox.IngestAsync(_db, _perms, _notifier, _outbox, new LeadInbox.Inbound
             {
+                Staff = fromDoctor,
                 From = from, ProfileName = profileName, Type = type, Text = text,
                 WaMessageId = m.TryGetProperty("id", out var mid) ? mid.GetString() : null, AdRef = adRef,
                 AdId = ReferralPart(m, "source_id"), AdUrl = ReferralPart(m, "source_url"), AdClickId = ReferralPart(m, "ctwa_clid"),

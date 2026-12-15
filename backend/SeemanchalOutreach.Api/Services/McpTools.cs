@@ -207,6 +207,24 @@ namespace SeemanchalOutreach.Api.Services
             new("whatsapp_send_text", "Send a WhatsApp reply", "Sends a text from the hospital's number. Only within 24 hours of the person's last message; otherwise use a template. Show the text to the user first.",
                 "POST", "/api/v1/whatsapp/conversations/{phone}/text", S(new[] { "phone", "text" }, ("phone", P("string", "The number.")), ("text", P("string", "The message."))),
                 false, OpenWorld: true),
+            new("whatsapp_reports", "Reports sent on WhatsApp", "Photos and documents patients sent (reports, prescriptions, scans): all, one person's, or only those nobody has read yet (pending), with what was read from each.",
+                "GET", "/api/v1/whatsapp/reports", S(None, ("phone", P("string", "Only this number.")), ("pending", P("boolean", "Only reports not read yet.")),
+                    ("days", P("integer", "How far back, 1 to 30 days. Default 7."))), true),
+            new("whatsapp_report_open", "Open a report sent on WhatsApp", "The photo or PDF itself, to read. Comes back as a picture or a file.",
+                "GET", "/api/v1/whatsapp/reports/{id}/content", S(new[] { "id" }, Id("report (message)")), true),
+            new("whatsapp_report_save", "Save what a report says", "Saves the values read from a report (tests and results, dates, names, impressions as written) and a short observation for the desk, shown beside the chat. The observation explains in plain words what the report is about and what to bring up with the doctor; it is never a diagnosis.",
+                "PUT", "/api/v1/whatsapp/reports/{id}", S(new[] { "id" }, Id("report (message)"),
+                    ("data", P("string", "The values in the report, one per line, as written (up to 4,000 characters).")),
+                    ("note", P("string", "A short observation for the desk in plain words (up to 1,000 characters)."))), false),
+            new("whatsapp_alert_doctor", "Alert the doctor about a patient", "Sends the doctor, on his own WhatsApp, the patient's name, number, a short summary (what they say and what the reports show) and a link to the chat, then the reports they sent in the last 7 days. Once per patient in 12 hours unless force is set.",
+                "POST", "/api/v1/whatsapp/conversations/{phone}/alert-doctor", S(new[] { "phone", "summary" }, ("phone", P("string", "The patient's number.")),
+                    ("summary", P("string", "One or two lines: what the patient says and what the reports show (up to 700 characters).")),
+                    ("force", P("boolean", "Send even though this patient was sent in the last 12 hours."))), false, OpenWorld: true),
+            new("whatsapp_doctor_alert", "Doctor alert settings", "Where doctor alerts go, the template used, and reports waiting for the doctor to reply.",
+                "GET", "/api/v1/whatsapp/doctor-alert", S(None), true),
+            new("whatsapp_doctor_alert_set", "Set doctor alerts", "Admins only. The doctor's WhatsApp number for patient alerts, and the approved template (default nx_patient_alert, values: name, number, summary, reports, link).",
+                "PUT", "/api/v1/whatsapp/doctor-alert", S(None, ("phone", P("string", "The doctor's WhatsApp number; empty to turn alerts off.")),
+                    ("template", P("string", "Template name.")), ("language", P("string", "Template language, e.g. en."))), false),
             new("whatsapp_templates", "WhatsApp templates", "Approved message templates, their languages and placeholders.",
                 "GET", "/api/v1/whatsapp/templates", S(None), true),
             new("whatsapp_send_template", "Send a WhatsApp template", "Sends an approved template (works outside the 24-hour window; charged by Meta). Show the filled message to the user first.",
@@ -632,8 +650,18 @@ namespace SeemanchalOutreach.Api.Services
 
         public async Task<(bool Ok, string Text)> CallAsync(McpTool tool, JsonObject? args, string bearer, CancellationToken ct)
         {
+            var (ok, text, _) = await CallWithMediaAsync(tool, args, bearer, ct);
+            return (ok, text);
+        }
+
+        /// <summary>
+        /// Like <see cref="CallAsync"/>, and when the answer carries pictures or files for Claude to read (mcpImages,
+        /// mcpFiles: a patient's report), they come back as MCP content blocks instead of being cut off as text.
+        /// </summary>
+        public async Task<(bool Ok, string Text, JsonArray? Media)> CallWithMediaAsync(McpTool tool, JsonObject? args, string bearer, CancellationToken ct)
+        {
             var (method, pathAndQuery, body, error) = McpCatalog.Build(tool, args);
-            if (error != null) return (false, error);
+            if (error != null) return (false, error, null);
             using var req = new HttpRequestMessage(new HttpMethod(method), Base() + pathAndQuery);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -646,14 +674,43 @@ namespace SeemanchalOutreach.Api.Services
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
-                return (false, "NexMarket didn't answer: " + ex.Message);
+                return (false, "NexMarket didn't answer: " + ex.Message, null);
             }
             using (res)
             {
                 var text = await res.Content.ReadAsStringAsync(ct);
-                if (!res.IsSuccessStatusCode) return (false, ErrorText((int)res.StatusCode, text));
-                return (true, Shorten(Pretty(text)));
+                if (!res.IsSuccessStatusCode) return (false, ErrorText((int)res.StatusCode, text), null);
+                var media = TakeMedia(ref text);
+                return (true, Shorten(Pretty(text)), media);
             }
+        }
+
+        /// <summary>Takes mcpImages / mcpFiles out of a JSON answer and turns them into MCP image and resource blocks.</summary>
+        private static JsonArray? TakeMedia(ref string text)
+        {
+            if (!text.Contains("\"mcpImages\"") && !text.Contains("\"mcpFiles\"")) return null;
+            JsonObject? o;
+            try { o = JsonNode.Parse(text) as JsonObject; } catch (JsonException) { return null; }
+            if (o == null) return null;
+            var blocks = new JsonArray();
+            if (o["mcpImages"] is JsonArray imgs)
+                foreach (var i in imgs.OfType<JsonObject>())
+                    blocks.Add(new JsonObject { ["type"] = "image", ["data"] = i["data"]?.GetValue<string>(), ["mimeType"] = i["mime"]?.GetValue<string>() ?? "image/jpeg" });
+            if (o["mcpFiles"] is JsonArray fls)
+                foreach (var f in fls.OfType<JsonObject>())
+                    blocks.Add(new JsonObject
+                    {
+                        ["type"] = "resource",
+                        ["resource"] = new JsonObject
+                        {
+                            ["uri"] = "nexmarket://report/" + Uri.EscapeDataString(f["name"]?.GetValue<string>() ?? "report"),
+                            ["mimeType"] = f["mime"]?.GetValue<string>() ?? "application/pdf",
+                            ["blob"] = f["data"]?.GetValue<string>(),
+                        },
+                    });
+            o.Remove("mcpImages"); o.Remove("mcpFiles");
+            text = o.ToJsonString();
+            return blocks.Count > 0 ? blocks : null;
         }
 
         private static string Pretty(string text)

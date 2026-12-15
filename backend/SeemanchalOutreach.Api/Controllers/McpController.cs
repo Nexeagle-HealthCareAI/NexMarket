@@ -93,10 +93,12 @@ namespace SeemanchalOutreach.Api.Controllers
                     var name = prms?["name"]?.GetValue<string>();
                     var tool = McpCatalog.Find(name);
                     if (tool == null) return Error(id, -32602, $"Unknown tool: {name}");
-                    var (ok, text) = await _loop.CallAsync(tool, prms?["arguments"] as JsonObject, token, ct);
+                    var (ok, text, media) = await _loop.CallWithMediaAsync(tool, prms?["arguments"] as JsonObject, token, ct);
+                    var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
+                    if (media != null) foreach (var b in media.ToList()) { media.Remove(b); content.Add(b); }
                     return Result(id, new JsonObject
                     {
-                        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+                        ["content"] = content,
                         ["isError"] = !ok,
                     });
                 }

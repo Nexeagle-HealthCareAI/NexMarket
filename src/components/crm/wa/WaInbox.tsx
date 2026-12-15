@@ -14,6 +14,7 @@ import { place } from '@/lib/crm/access';
 import { DocPicker } from './DocPicker';
 import { MediaViewer, type ViewItem } from './MediaViewer';
 import { LeadJourney } from '@/components/crm/leads/LeadJourney';
+import { useReports, WaReports } from './WaReports';
 import './wa-leads.css';
 
 interface Conv {
@@ -180,6 +181,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
   const count = useRef(0);
   const clock = useNow(60000);
   const enc = encodeURIComponent(phone);
+  const reports = useReports(phone, ping);
 
   const load = useCallback(async () => {
     try {
@@ -242,8 +244,11 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
     rows.push(m);
   }
 
+  const showJourney = !!(withJourney && d.lead);
+  const showReports = !!reports && reports.length > 0;
+  const side = showJourney || showReports;
   return (
-    <div className={withJourney && d.lead ? `wa-with-journey${journeyOpen ? ' is-journey' : ''}` : undefined} style={withJourney && d.lead ? undefined : { display: 'contents' }}>
+    <div className={side ? `wa-with-journey${journeyOpen ? ' is-journey' : ''}` : undefined} style={side ? undefined : { display: 'contents' }}>
     <div className="ch-conv">
       <header className="ch-head ld-head">
         <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label="Back to conversations"><ArrowLeft size={18} /></button>
@@ -253,7 +258,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
           <span className="crm-cell-sub" style={{ display: 'block' }}>{showPhone(c.phone)} · since {when(c.createdAt)}</span>
         </span>
         <a className="ld-head-btn" href={`tel:+${c.phone}`} title="Call"><PhoneCall size={16} aria-hidden /> <span>Call</span></a>
-        {withJourney && d.lead && <button type="button" className="ld-head-btn wa-journey-toggle" onClick={() => setJourneyOpen((v) => !v)} aria-pressed={journeyOpen}><Share2 size={16} aria-hidden /> <span>Journey</span></button>}
+        {side && <button type="button" className="ld-head-btn wa-journey-toggle" onClick={() => setJourneyOpen((v) => !v)} aria-pressed={journeyOpen}><Share2 size={16} aria-hidden /> <span>{showReports && !showJourney ? 'Reports' : showReports ? 'Reports & journey' : 'Journey'}</span></button>}
         {c.status === 'open'
           ? <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'done' }, 'Marked done.')} title="Nothing more to do"><CheckCircle2 size={16} aria-hidden /> <span>Done</span></button>
           : <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'open' }, 'Opened again.')}><RotateCcw size={16} aria-hidden /> <span>Reopen</span></button>}
@@ -330,7 +335,13 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
           }} />
       )}
     </div>
-    {withJourney && d.lead && <LeadJourney key={d.lead.id} leadId={d.lead.id} onChanged={onChanged} toast={toast} />}
+    {side && (
+      <div className="wa-side">
+        {journeyOpen && <button type="button" className="crm-btn is-secondary is-sm wa-side-back" onClick={() => setJourneyOpen(false)}><ArrowLeft size={14} aria-hidden /> Back to the chat</button>}
+        {showReports && <WaReports items={reports!} onOpen={openMedia} />}
+        {showJourney && <LeadJourney key={d.lead!.id} leadId={d.lead!.id} onChanged={onChanged} toast={toast} />}
+      </div>
+    )}
     </div>
   );
 }
