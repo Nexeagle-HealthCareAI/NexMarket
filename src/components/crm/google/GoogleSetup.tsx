@@ -19,7 +19,7 @@ interface Data {
   /** A separate Google account used for YouTube only, when the channel belongs to another email. */
   youtubeAccount?: { email?: string | null; connectedAt?: string | null } | null;
 }
-interface Opt { id: string; name?: string | null; detail?: string | null; account?: string | null; currency?: string | null; manager?: boolean }
+interface Opt { id: string; name?: string | null; detail?: string | null; account?: string | null; currency?: string | null; manager?: boolean; login?: string | null }
 interface Part { items: Opt[]; error?: string | null }
 interface Options { gbp: Part; gsc: Part; ga4: Part; youtube: Part; ads: Part }
 
@@ -116,7 +116,7 @@ export function GoogleSetup({ onSaved, toast }: { onSaved: () => void; toast: (m
         gscSite: pick.gsc ?? '',
         ga4Property: pick.ga4 ?? '', ga4Name: ga4?.name ?? '',
         ytChannel: pick.youtube ?? '', ytName: yt?.name ?? '',
-        adsCustomer: pick.ads ?? '', adsLoginCustomer: ads?.manager ? pick.ads : '', adsName: ads?.name ?? '', adsCurrency: ads?.currency ?? '',
+        adsCustomer: pick.ads ?? '', adsLoginCustomer: ads?.manager ? pick.ads : (ads?.login ?? ''), adsName: ads?.name ?? '', adsCurrency: ads?.currency ?? '',
       });
       setData(r); toast('Saved. Press “Fetch now” to bring in the numbers.'); onSaved();
     } catch (e) { toast(friendlyError(e)); } finally { setSaving(false); }

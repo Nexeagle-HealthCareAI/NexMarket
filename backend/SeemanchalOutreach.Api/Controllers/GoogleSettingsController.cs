@@ -265,7 +265,25 @@ namespace SeemanchalOutreach.Api.Controllers
                             {
                                 name = GoogleApi.Str(cu, "descriptiveName"); currency = GoogleApi.Str(cu, "currencyCode"); manager = GoogleApi.Str(cu, "manager") == "true";
                             }
-                    list.Add(new { id, name = name ?? FormatCid(id), detail = manager ? "Manager account" : currency, currency, manager });
+                    list.Add(new { id, name = name ?? FormatCid(id), detail = manager ? "Manager account" : currency, currency, manager, login = (string?)null });
+                    if (!manager) continue;
+                    // Ad accounts made under a manager are opened through it (login-customer-id), so list them with the manager as login.
+                    var kids = await _api.PostAsync(c, $"https://googleads.googleapis.com/{c.AdsVersion}/customers/{id}/googleAds:search",
+                        new { query = "SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.manager, customer_client.status FROM customer_client WHERE customer_client.level > 0 AND customer_client.manager = FALSE" },
+                        ct, GoogleSyncService.AdsHeaders(c, id));
+                    if (!kids.Ok || kids.Doc == null) continue;
+                    using (kids.Doc)
+                        if (kids.Doc.RootElement.TryGetProperty("results", out var kres))
+                            foreach (var k in kres.EnumerateArray().Take(25))
+                            {
+                                if (!k.TryGetProperty("customerClient", out var cc)) continue;
+                                var kid = GoogleApi.Str(cc, "id");
+                                if (string.IsNullOrEmpty(kid) || kid == id) continue;
+                                var kname = GoogleApi.Str(cc, "descriptiveName");
+                                var kcur = GoogleApi.Str(cc, "currencyCode");
+                                var status = GoogleApi.Str(cc, "status");
+                                list.Add(new { id = kid, name = kname ?? FormatCid(kid), detail = $"via {name ?? FormatCid(id)}" + (status is null or "ENABLED" ? "" : $" · {status.ToLowerInvariant()}"), currency = kcur, manager = false, login = id });
+                            }
                 }
                 return list;
             });
