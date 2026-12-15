@@ -73,6 +73,8 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleSyncService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleConversions>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsAccount>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsService>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.HmsService>();
+builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordPlannerService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.GoogleSyncScheduler>();
