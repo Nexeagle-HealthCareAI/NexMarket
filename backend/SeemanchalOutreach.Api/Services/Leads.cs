@@ -166,6 +166,10 @@ namespace SeemanchalOutreach.Api.Services
             public string? MediaFile { get; set; }
             /// <summary>The doctor's own number (where patient alerts go): kept in the inbox, but never a lead and never auto-answered.</summary>
             public bool Staff { get; set; }
+            /// <summary>The id of the reply button or list row they tapped, when they tapped one.</summary>
+            public string? ReplyId { get; set; }
+            /// <summary>The WhatsApp booking chat answers this message itself: no instant or keyword reply.</summary>
+            public bool NoAutoReply { get; set; }
         }
 
         /// <summary>What is kept on an incoming message about its photo or file (in ParamsJson; incoming messages have no template values).</summary>
@@ -379,20 +383,27 @@ namespace SeemanchalOutreach.Api.Services
             }
 
             // Replies: a keyword rule first (at most once per rule per 12 hours), else the instant reply to a new enquiry.
-            var rule = reply == null ? rules.Match(m.Text) : null;
+            var rule = reply == null && !m.NoAutoReply ? rules.Match(m.Text) : null;
             if (rule != null)
             {
                 var since = now.AddHours(-12);
                 var tag = "rule:" + rule.Id;
                 if (!await db.WaMessages.AnyAsync(x => x.Phone == phone && x.Source == tag && x.CreatedAt >= since, ct)) { reply = rule.Reply; source = tag; }
             }
-            if (reply == null && (isNew || reopened))
+            if (reply == null && (isNew || reopened) && !m.NoAutoReply)
             {
                 reply = !rules.InOfficeHours(now) && !string.IsNullOrWhiteSpace(rules.AfterHoursReply) ? rules.AfterHoursReply : cfg.AutoReply;
                 source = "auto";
             }
             if (m.Staff) reply = null;
-            if (!string.IsNullOrWhiteSpace(reply)) await outbox.SendTextAsync(phone, reply!.Trim(), source!, null, lead?.Id, ct);
+            if (!string.IsNullOrWhiteSpace(reply))
+            {
+                // The instant reply carries the "Appointment lein" button, which starts the booking chat (WaBookingBot).
+                if (source == "auto" && lead != null && outbox.BookingBotOn)
+                    await outbox.SendInteractiveAsync(phone, WaBookingBot.StartButton(reply!.Trim()), reply!.Trim() + "\n\n[ " + WaBookingBot.StartLabel + " ]", source!, null, lead.Id, ct);
+                else
+                    await outbox.SendTextAsync(phone, reply!.Trim(), source!, null, lead?.Id, ct);
+            }
 
             var owner = lead?.OwnerId ?? conv.AssignedTo;
             var to = owner != null ? new List<string> { owner } : await DeskPeopleAsync(db, perms, ct);

@@ -135,6 +135,8 @@ namespace SeemanchalOutreach.Api.Services
 
         public WhatsAppConfig Config => LeadInbox.Wa(_settings, _config);
         public WaAutomation Rules => WaAutomation.Load(_settings);
+        /// <summary>The "Appointment lein" button on the instant reply and the booking chat behind it (setting whatsapp.bookingBot = off turns it off).</summary>
+        public bool BookingBotOn => !string.Equals(_settings.Get("whatsapp.bookingBot"), "off", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The conversation for a number, created if it's the first message either way.</summary>
         public async Task<WaConversation> ConversationAsync(string phone, string? name, CancellationToken ct)
@@ -201,6 +203,41 @@ namespace SeemanchalOutreach.Api.Services
                 msg.WaMessageId = r.MessageId;
                 msg.Error = r.Error;
             }
+            await RecordAsync(msg, ct);
+            return msg;
+        }
+
+        /// <summary>
+        /// A message with reply buttons (up to 3) or a list (up to 10 rows), only within 24 hours of their last message.
+        /// <paramref name="interactive"/> is Meta's "interactive" object. The inbox shows <paramref name="preview"/>.
+        /// When WhatsApp refuses it, the same words go as plain text so the person still gets them.
+        /// </summary>
+        public async Task<WaMessage> SendInteractiveAsync(string phone, object interactive, string preview, string source, string? by, Guid? leadId, CancellationToken ct)
+        {
+            var msg = new WaMessage { Phone = phone, LeadId = leadId, Direction = "out", Type = "text", Text = preview, SentBy = by, Source = source, CreatedAt = DateTime.UtcNow };
+            var blocked = await BlockedAsync(phone, false, ct);
+            if (blocked != null) { msg.Status = "blocked"; msg.Error = blocked; await RecordAsync(msg, ct); return msg; }
+            var to = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.NormalizeIndianPhone(phone);
+            if (to == null) { msg.Status = "failed"; msg.Error = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.BadNumber; await RecordAsync(msg, ct); return msg; }
+            var payload = new Dictionary<string, object?> { ["messaging_product"] = "whatsapp", ["recipient_type"] = "individual", ["to"] = to, ["type"] = "interactive", ["interactive"] = interactive };
+            var r = await _wa.GraphPostAsync($"{Config.PhoneNumberId}/messages", payload, ct);
+            if (r.Ok && r.Json != null)
+            {
+                msg.Status = "sent";
+                try
+                {
+                    using var d = JsonDocument.Parse(r.Json);
+                    if (d.RootElement.TryGetProperty("messages", out var ms) && ms.ValueKind == JsonValueKind.Array && ms.GetArrayLength() > 0 && ms[0].TryGetProperty("id", out var id))
+                        msg.WaMessageId = id.GetString();
+                }
+                catch (JsonException) { }
+                await RecordAsync(msg, ct);
+                return msg;
+            }
+            var plain = await _wa.SendTextAsync(phone, preview, ct);
+            msg.Status = plain.Ok ? "sent" : "failed";
+            msg.WaMessageId = plain.MessageId;
+            msg.Error = plain.Ok ? null : plain.Error ?? r.Error;
             await RecordAsync(msg, ct);
             return msg;
         }

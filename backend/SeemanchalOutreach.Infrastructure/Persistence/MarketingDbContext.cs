@@ -46,6 +46,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<GoogleAdClick> GoogleAdClicks => Set<GoogleAdClick>();
         public DbSet<GoogleFormLead> GoogleFormLeads => Set<GoogleFormLead>();
         public DbSet<HmsBooking> HmsBookings => Set<HmsBooking>();
+        public DbSet<WaBookingFlow> WaBookingFlows => Set<WaBookingFlow>();
         public DbSet<FieldSurvey> FieldSurveys => Set<FieldSurvey>();
         public DbSet<FieldSurveyAssignee> FieldSurveyAssignees => Set<FieldSurveyAssignee>();
         public DbSet<FieldSurveyTrack> FieldSurveyTracks => Set<FieldSurveyTrack>();
@@ -328,6 +329,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasIndex(e => e.At);
             });
             modelBuilder.Entity<HmsBooking>(entity => { entity.ToTable("hms_bookings"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.Date); });
+            modelBuilder.Entity<WaBookingFlow>(entity => { entity.ToTable("wa_booking_flows"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Phone).IsUnique(); });
             modelBuilder.Entity<GoogleAdDraft>(entity => { entity.ToTable("google_ad_drafts"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); });
             modelBuilder.Entity<GoogleAdChange>(entity => { entity.ToTable("google_ad_changes"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.CampaignId); entity.HasIndex(e => e.At); });
             modelBuilder.Entity<GoogleAdClick>(entity => { entity.ToTable("google_ad_clicks"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Code).IsUnique(); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.CampaignId); });

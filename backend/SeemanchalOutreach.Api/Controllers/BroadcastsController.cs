@@ -293,9 +293,11 @@ namespace SeemanchalOutreach.Api.Controllers
         /// <summary>The doctor wrote in this request: reports waiting for him go to his chat once everything is saved.</summary>
         private string? _doctorWrote;
         private readonly DoctorAlertFlusher _flusher;
+        private readonly WaBookingBot _booking;
 
-        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, AgentEvents agents, VoiceNotes voiceNotes, DoctorAlertFlusher flusher)
+        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, AgentEvents agents, VoiceNotes voiceNotes, DoctorAlertFlusher flusher, WaBookingBot booking)
         {
+            _booking = booking;
             _flusher = flusher;
             _voiceNotes = voiceNotes;
             _agents = agents;
@@ -481,6 +483,11 @@ namespace SeemanchalOutreach.Api.Controllers
             }
             var doctorPhone = PatientReports.LoadAlert(_settings).Phone;
             var fromDoctor = doctorPhone != null && (LeadInbox.NormalizePhone(from) ?? from) == doctorPhone;
+            // The booking chat ("Appointment lein"): a tapped booking button, or a typed answer while they're booking.
+            var replyId = ReplyIdOf(m);
+            var phoneKey = LeadInbox.NormalizePhone(from) ?? from;
+            var bookingTurn = !fromDoctor && !isStop && _outbox.BookingBotOn
+                && (WaBookingBot.IsBookingReply(replyId) || (type is "text" or "button" && await _booking.ActiveAsync(phoneKey, ct)));
             if (fromDoctor) _doctorWrote = doctorPhone;
             var res = await LeadInbox.IngestAsync(_db, _perms, _notifier, _outbox, new LeadInbox.Inbound
             {
@@ -489,7 +496,9 @@ namespace SeemanchalOutreach.Api.Controllers
                 WaMessageId = m.TryGetProperty("id", out var mid) ? mid.GetString() : null, AdRef = adRef,
                 AdId = ReferralPart(m, "source_id"), AdUrl = ReferralPart(m, "source_url"), AdClickId = ReferralPart(m, "ctwa_clid"),
                 MediaId = MediaPart(m, "id"), MediaMime = MediaPart(m, "mime_type"), MediaFile = MediaPart(m, "filename"),
+                ReplyId = replyId, NoAutoReply = bookingTurn,
             }, ct);
+            var bookingHandled = bookingTurn && await _booking.HandleAsync(phoneKey, replyId, type, text, profileName, res.Lead, ct);
 
             // A reply within 7 days of a broadcast credits the broadcast. A lead that came with nothing else to go on
             // ("whatsapp") takes it as its source.
@@ -510,10 +519,10 @@ namespace SeemanchalOutreach.Api.Controllers
             }
 
             // A reply to a broadcast linked to a health camp ("book", the booking button) books them and sends the token.
-            var campBooking = isStop ? null : await CampReplies.TryBookAsync(_db, _outbox, r, from, type, text, profileName, res.Lead?.Id, ct);
+            var campBooking = isStop || bookingHandled ? null : await CampReplies.TryBookAsync(_db, _outbox, r, from, type, text, profileName, res.Lead?.Id, ct);
             if (campBooking != null)
                 await _live.PublishAsync(new LiveEvent { Kind = "lead", Text = campBooking == "booked" ? $"{profileName ?? from} booked a camp place from a WhatsApp reply" : $"{profileName ?? from} asked to book a camp ({campBooking})" });
-            if (res.Lead != null && !isStop && campBooking == null && !string.IsNullOrWhiteSpace(text)) _wroteIn.Add(res.Lead.Id);
+            if (res.Lead != null && !isStop && campBooking == null && !bookingHandled && !string.IsNullOrWhiteSpace(text)) _wroteIn.Add(res.Lead.Id);
             if (type == "audio" && m.TryGetProperty("audio", out var au) && au.TryGetProperty("id", out var auId) && auId.GetString() is { Length: > 0 } mediaId
                 && m.TryGetProperty("id", out var wamid) && wamid.GetString() is { Length: > 0 } wid)
                 _voice.Add(new VoiceNotes.Note(wid, mediaId, res.Lead?.Id));
@@ -524,6 +533,19 @@ namespace SeemanchalOutreach.Api.Controllers
                 Text = isStop ? $"{who} unsubscribed from WhatsApp updates" : $"WhatsApp from {who}: {Shorten(text)}",
                 RefId = res.Lead?.Id.ToString() ?? contacts.FirstOrDefault()?.ClientId,
             });
+        }
+
+        /// <summary>The id of the reply button or list row they tapped (interactive replies only).</summary>
+        public static string? ReplyIdOf(JsonElement m)
+        {
+            if (!m.TryGetProperty("interactive", out var i) || i.ValueKind != JsonValueKind.Object) return null;
+            foreach (var k in new[] { "button_reply", "list_reply" })
+                if (i.TryGetProperty(k, out var r) && r.ValueKind == JsonValueKind.Object && r.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                {
+                    var v = id.GetString();
+                    return v != null && v.Length <= 64 ? v : null;
+                }
+            return null;
         }
 
         /// <summary>A field of a Click-to-WhatsApp ad's referral: source_id (the ad ID), source_url, ctwa_clid, source_type.</summary>
