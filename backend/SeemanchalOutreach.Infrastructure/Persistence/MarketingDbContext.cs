@@ -50,6 +50,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<ScratchContact> ScratchContacts => Set<ScratchContact>();
         public DbSet<ScratchRun> ScratchRuns => Set<ScratchRun>();
         public DbSet<ScratchUpload> ScratchUploads => Set<ScratchUpload>();
+        public DbSet<BrandVideo> BrandVideos => Set<BrandVideo>();
         public DbSet<FieldSurvey> FieldSurveys => Set<FieldSurvey>();
         public DbSet<FieldSurveyAssignee> FieldSurveyAssignees => Set<FieldSurveyAssignee>();
         public DbSet<FieldSurveyTrack> FieldSurveyTracks => Set<FieldSurveyTrack>();
@@ -336,6 +337,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
             modelBuilder.Entity<ScratchContact>(entity => { entity.ToTable("scratch_contacts"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Phone).IsUnique(); entity.HasIndex(e => e.District); entity.HasIndex(e => e.Status); });
             modelBuilder.Entity<ScratchRun>(entity => { entity.ToTable("scratch_runs"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); });
             modelBuilder.Entity<ScratchUpload>(entity => { entity.ToTable("scratch_uploads"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); });
+            modelBuilder.Entity<BrandVideo>(entity => { entity.ToTable("brand_videos"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); entity.HasIndex(e => e.CreatedAt); entity.HasIndex(e => e.ShareToken); });
             modelBuilder.Entity<GoogleAdDraft>(entity => { entity.ToTable("google_ad_drafts"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); });
             modelBuilder.Entity<GoogleAdChange>(entity => { entity.ToTable("google_ad_changes"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.CampaignId); entity.HasIndex(e => e.At); });
             modelBuilder.Entity<GoogleAdClick>(entity => { entity.ToTable("google_ad_clicks"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Code).IsUnique(); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.CampaignId); });

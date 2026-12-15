@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BarChart3, CalendarDays, LayoutList, CheckCircle2, HelpCircle, Megaphone, PenLine, Video } from 'lucide-react';
+import { BarChart3, CalendarDays, LayoutList, CheckCircle2, HelpCircle, Film, Megaphone, PenLine, Video } from 'lucide-react';
 import { canEdit, canView, useAccess } from '@/lib/crm/access';
 import { PageHead, Skeleton, useToast } from '@/components/crm/ui';
 import { BrandQuestions } from '@/components/crm/brand/BrandQuestions';
@@ -12,11 +12,13 @@ import { BrandChannels } from '@/components/crm/brand/BrandChannels';
 import { BrandWeekly } from '@/components/crm/brand/BrandWeekly';
 import { BrandScripts } from '@/components/crm/brand/BrandScripts';
 import { BrandBroadcasts } from '@/components/crm/brand/BrandBroadcasts';
+import { BrandVideos } from '@/components/crm/brand/BrandVideos';
 
 const TABS = [
   { key: 'weekly', label: 'This week', icon: CalendarDays },
   { key: 'posts', label: 'Posts by week', icon: LayoutList },
   { key: 'scripts', label: 'Video scripts', icon: Video },
+  { key: 'videos', label: 'Videos', icon: Film },
   { key: 'questions', label: 'Questions', icon: HelpCircle },
   { key: 'write', label: 'Write', icon: PenLine },
   { key: 'approvals', label: 'Approvals', icon: CheckCircle2 },
@@ -44,7 +46,7 @@ function Brand() {
   const social = canView(access, 'social');
   const approver = canEdit(access, 'website_review');
   // Someone who only approves (the doctor) sees what waits for him: answers, the week's posts and his video scripts.
-  const tabs = TABS.filter((t) => social || t.key === 'approvals' || t.key === 'weekly' || t.key === 'posts' || t.key === 'scripts');
+  const tabs = TABS.filter((t) => social || t.key === 'approvals' || t.key === 'weekly' || t.key === 'posts' || t.key === 'scripts' || t.key === 'videos');
   const asked = (params.get('tab') ?? (params.get('a') ? 'write' : social ? 'weekly' : 'approvals')) as TabKey;
   const tab: TabKey = access && !tabs.some((t) => t.key === asked) ? tabs[0]?.key ?? 'approvals' : asked;
   const answerId = params.get('a');
@@ -80,6 +82,7 @@ function Brand() {
       {tab === 'weekly' && <BrandWeekly toast={showToast} onAllPosts={() => go({ tab: 'posts' })} />}
       {tab === 'posts' && <BrandWeekly key="posts" view="posts" toast={showToast} />}
       {tab === 'scripts' && <BrandScripts toast={showToast} />}
+      {tab === 'videos' && <BrandVideos toast={showToast} />}
       {tab === 'broadcasts' && <BrandBroadcasts />}
       {tab === 'channels' && <BrandChannels />}
       {toast}

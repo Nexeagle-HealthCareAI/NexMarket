@@ -1101,6 +1101,13 @@ export const crm = {
     }
     return res.json() as Promise<T>;
   },
+  /** Sends raw bytes (one piece of a large upload) with the session cookie. */
+  async putRaw<T>(path: string, body: Blob): Promise<T> {
+    const res = await doFetch(path, { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } });
+    const text = await res.text().catch(() => '');
+    if (!res.ok) throw new Error(`API ${path} → ${res.status}: ${text || res.statusText}`);
+    return (text ? JSON.parse(text) : undefined) as T;
+  },
   /** A private file (e.g. a chat attachment) as a blob, fetched with the session cookie. */
   async blob(path: string): Promise<Blob> {
     const res = await doFetch(path, {});

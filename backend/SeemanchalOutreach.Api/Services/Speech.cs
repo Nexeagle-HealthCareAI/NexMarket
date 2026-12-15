@@ -100,6 +100,46 @@ namespace SeemanchalOutreach.Api.Services
             _logger.LogInformation("Speech to text: {Seconds:0.0}s for {Who}", seconds, who);
             return (text, seconds, language);
         }
+
+        /// <summary>
+        /// A video's sound written out with timings: each word and each sentence with when it starts and ends, so Brand
+        /// Studio can cut pauses and retakes and put captions on at the right moment. The audio is the video's own
+        /// sound, made small first (mono, 16 kHz, compressed), and is not kept by Groq or here.
+        /// </summary>
+        public async Task<string> TranscribeTimedAsync(Stream audio, string fileName, string? lang, string hint, CancellationToken ct)
+        {
+            if (!Configured) throw new AnalystUnavailableException("Speech to text isn't switched on yet. Add the Groq API key on the server (Groq__ApiKey).");
+            using var form = new MultipartFormDataContent();
+            var file = new StreamContent(audio);
+            file.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            form.Add(file, "file", fileName);
+            form.Add(new StringContent(_settings.SpeechModel), "model");
+            form.Add(new StringContent("verbose_json"), "response_format");
+            form.Add(new StringContent("word"), "timestamp_granularities[]");
+            form.Add(new StringContent("segment"), "timestamp_granularities[]");
+            form.Add(new StringContent("0"), "temperature");
+            var code = WhisperLanguage(lang);
+            if (code != null) form.Add(new StringContent(code), "language");
+            if (!string.IsNullOrWhiteSpace(hint)) form.Add(new StringContent(hint.Length > 600 ? hint[..600] : hint), "prompt");
+            var client = _http.CreateClient("groq");
+            using var req = new HttpRequestMessage(HttpMethod.Post, _settings.BaseUrl.TrimEnd('/') + "/audio/transcriptions") { Content = form };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ApiKey);
+            using var res = await client.SendAsync(req, ct);
+            var body = await res.Content.ReadAsStringAsync(ct);
+            if (!res.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Groq speech (video) returned {Status}: {Body}", (int)res.StatusCode, body.Length > 400 ? body[..400] : body);
+                throw new AnalystUnavailableException((int)res.StatusCode switch
+                {
+                    401 => "The Groq API key was refused. Check Groq__ApiKey on the server.",
+                    413 => "The video's sound is too long to write out in one go. Keep videos under 20 minutes.",
+                    429 => "Speech to text is busy just now. It will try again in a few minutes.",
+                    _ => "Couldn't write out the video's sound just now. It will try again.",
+                });
+            }
+            _logger.LogInformation("Speech to text (video) done for {File}", fileName);
+            return body;
+        }
     }
 
     /// <summary>The app's microphone: a short recording in, written text out.</summary>

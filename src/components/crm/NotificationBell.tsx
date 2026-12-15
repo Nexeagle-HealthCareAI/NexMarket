@@ -58,7 +58,7 @@ export function crmHref(link?: string | null): string | null {
   if (k === 'money') return '/admin/payments';
   if (k === 'spend') return '/admin/spend';
   if (k === 'gads' && id) return `/admin/google?tab=ads&draft=${encodeURIComponent(id)}`;
-  if (k === 'brand' && (id === 'weekly' || id === 'scripts' || id === 'broadcasts')) return `/admin/brand?tab=${id}`;
+  if (k === 'brand' && (id === 'weekly' || id === 'scripts' || id === 'videos' || id === 'broadcasts')) return `/admin/brand?tab=${id}`;
   if (k === 'brand') return id ? `/admin/brand?tab=write&a=${encodeURIComponent(id)}` : '/admin/brand';
   if (k === 'website') return id && /^[0-9a-f-]{36}$/i.test(id) ? `/admin/website?id=${encodeURIComponent(id)}` : '/admin/website';
   if (k === 'leave') return '/admin/leave';

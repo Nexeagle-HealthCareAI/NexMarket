@@ -126,6 +126,7 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<ScratchContact> ScratchContacts { get; }
         DbSet<ScratchRun> ScratchRuns { get; }
         DbSet<ScratchUpload> ScratchUploads { get; }
+        DbSet<BrandVideo> BrandVideos { get; }
         DbSet<TrackedLink> TrackedLinks { get; }
         DbSet<LeadTouch> LeadTouches { get; }
         DbSet<KwTopic> KwTopics { get; }

@@ -16,6 +16,11 @@ RUN dotnet publish SeemanchalOutreach.Api/SeemanchalOutreach.Api.csproj \
     -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+# Brand Studio → Videos renders with FFmpeg; captions need fonts for Hindi, Bengali and Urdu.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fontconfig \
+ && rm -rf /var/lib/apt/lists/* \
+ && fc-cache -f
 WORKDIR /app
 COPY --from=build /app/publish .
 
