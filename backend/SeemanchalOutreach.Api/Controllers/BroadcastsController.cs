@@ -485,6 +485,8 @@ namespace SeemanchalOutreach.Api.Controllers
             var fromDoctor = doctorPhone != null && (LeadInbox.NormalizePhone(from) ?? from) == doctorPhone;
             // The booking chat ("Appointment lein"): a tapped booking button, or a typed answer while they're booking.
             var replyId = ReplyIdOf(m);
+            // A template's quick-reply button ("📅 Appointment lein" on a broadcast) arrives as a "button" message with its text.
+            if (replyId == null && type == "button" && WaBookingBot.IsStartText(text)) replyId = "bk_start";
             var phoneKey = LeadInbox.NormalizePhone(from) ?? from;
             var bookingTurn = !fromDoctor && !isStop && _outbox.BookingBotOn
                 && (WaBookingBot.IsBookingReply(replyId) || (type is "text" or "button" && await _booking.ActiveAsync(phoneKey, ct)));

@@ -57,6 +57,13 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>The instant reply with the button that starts booking.</summary>
         public static object StartButton(string body) => Buttons(body, ("bk_start", StartLabel));
 
+        /// <summary>The text of a template's quick-reply button that starts booking: "Appointment lein", "📅 Appointment lein", "Appointment book karein"…</summary>
+        public static bool IsStartText(string? text)
+        {
+            var t = Regex.Replace((text ?? "").ToLowerInvariant(), @"[^a-z\u0900-\u097f ]", "").Trim();
+            return t is "appointment lein" or "appointment len" or "appointment book karein" or "book appointment" or "अपॉइंटमेंट लें" or "अपॉइंटमेंट बुक करें";
+        }
+
         public static bool IsBookingReply(string? replyId) => replyId != null && replyId.StartsWith("bk_", StringComparison.Ordinal);
 
         /// <summary>Whether this number is in the middle of booking (a typed answer then belongs to the booking chat).</summary>
