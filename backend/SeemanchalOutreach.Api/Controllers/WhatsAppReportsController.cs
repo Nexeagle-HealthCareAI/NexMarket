@@ -176,8 +176,12 @@ namespace SeemanchalOutreach.Api.Controllers
 
         public class DoctorAlertDto
         {
-            /// <summary>One or two lines: what the patient says and what the reports show.</summary>
+            /// <summary>One or two lines: what the patient says and what the reports show (the older one-paragraph alert).</summary>
             public string? Summary { get; set; }
+            /// <summary>The patient's problem in a few words, in simple Hinglish (one line).</summary>
+            public string? Problem { get; set; }
+            /// <summary>What the doctor should see at a glance: key report findings and anything urgent, one point per item.</summary>
+            public List<string>? Points { get; set; }
             /// <summary>Send again even though this patient was sent within the last 12 hours.</summary>
             public bool Force { get; set; }
         }
@@ -197,13 +201,18 @@ namespace SeemanchalOutreach.Api.Controllers
             var c = await _db.WaConversations.FirstOrDefaultAsync(x => x.Phone == p, ct);
             if (c == null) return NotFound();
             if (c.Phone == a.Phone) return BadRequest(new { message = "That is the doctor's own chat." });
-            var summary = System.Text.RegularExpressions.Regex.Replace((dto.Summary ?? "").Trim(), @"\s+", " ");
-            if (summary.Length < 10) return BadRequest(new { message = "Write a short summary of what the patient says and what the reports show." });
-            if (summary.Length > 700) return BadRequest(new { message = "Keep the summary under 700 characters." });
+            static string OneLine(string? t) => System.Text.RegularExpressions.Regex.Replace((t ?? "").Trim(), @"\s+", " ");
+            var problem = OneLine(dto.Problem);
+            var points = (dto.Points ?? new List<string>()).Select(OneLine).Where(x => x.Length > 0).Take(6).ToList();
+            var summary = OneLine(dto.Summary);
+            if (problem.Length == 0 && summary.Length == 0) return BadRequest(new { message = "Write the patient's problem (and the main points from the reports)." });
+            if (problem.Length > 200 || points.Any(x => x.Length > 200) || summary.Length > 700) return BadRequest(new { message = "Keep the problem and each point under 200 characters." });
+            if (summary.Length == 0) summary = problem + (points.Count > 0 ? ". " + string.Join("; ", points) : "");
+            if (problem.Length == 0) problem = summary.Length > 200 ? summary[..200] : summary;
 
             // Once per patient in 12 hours unless asked again: the doctor shouldn't get the same patient twice.
             var since = DateTime.UtcNow.AddHours(-12);
-            if (!dto.Force && await _db.WaMessages.AnyAsync(m => m.Phone == a.Phone && m.Direction == "out" && m.TemplateName == a.Template && m.CreatedAt >= since && m.Status == "sent" && m.ParamsJson != null && m.ParamsJson.Contains(p), ct))
+            if (!dto.Force && await _db.WaMessages.AnyAsync(m => m.Phone == a.Phone && m.Direction == "out" && m.Source == "alert" && m.Type != "image" && m.Type != "document" && m.CreatedAt >= since && m.Status == "sent" && ((m.ParamsJson != null && m.ParamsJson.Contains(p)) || m.Text.Contains("?c=" + p)), ct))
                 return Conflict(new { message = "The doctor already got an alert for this patient in the last 12 hours." });
 
             var reports = (await _db.WaMessages.Where(m => m.Phone == p && m.Direction == "in" && (m.Type == "image" || m.Type == "document") && m.CreatedAt >= DateTime.UtcNow.AddDays(-7))
@@ -213,11 +222,35 @@ namespace SeemanchalOutreach.Api.Controllers
             var origin = Request.Headers.Origin.ToString();
             var baseUrl = (origin.StartsWith("https://") ? origin : _config["App:WebUrl"] ?? "https://nexmarket.nexeagle.com").TrimEnd('/');
             var link = $"{baseUrl}/admin/whatsapp?c={p}";
-            var values = new List<string> { name, PatientReports.Show(p), summary, reportsText, link };
-            var preview = $"New patient on WhatsApp: {name}, {PatientReports.Show(p)}. {summary} Reports: {reportsText}. Reply OK to get the reports here, or open the chat: {link}";
+            var key = points.Count == 0 ? "Report nahi bheja" : string.Join(" | ", points);
+            if (key.Length > 600) key = key[..600] + "…";
+            var reportsHi = reports.Count == 0 ? "Koi report nahi" : reports.Count == 1 ? "1 report" : $"{reports.Count} reports";
 
             await outbox.ConversationAsync(a.Phone, "Doctor alerts", ct);
-            var msg = await outbox.SendTemplateAsync(a.Phone, a.Template, a.Language, values, preview, "alert", User.AgentIdOf(), null, null, ct);
+            var docConv = await _db.WaConversations.AsNoTracking().FirstOrDefaultAsync(x => x.Phone == a.Phone, ct);
+            var docOpen = docConv?.LastInboundAt != null && docConv.LastInboundAt > DateTime.UtcNow.AddHours(-24);
+            WaMessage msg;
+            if (docOpen)
+            {
+                // The doctor wrote in the last 24 hours: a free message, laid out in points so he takes it in at a glance.
+                var lines = new List<string> { "🩺 *Naya patient*", "", $"👤 *{name}*", $"📞 {PatientReports.Show(p)}", "", $"❗ *Problem:* {problem}" };
+                if (points.Count > 0) { lines.Add(""); lines.Add("🔎 *Zaroori baatein:*"); lines.AddRange(points.Select(x => "• " + x)); }
+                lines.Add(""); lines.Add($"📄 *Report:* {reportsHi}{(reports.Count > 0 ? " (neeche aa rahe hain)" : "")}");
+                lines.Add($"💬 Chat: {link}");
+                msg = await outbox.SendTextAsync(a.Phone, string.Join("\n", lines), "alert", User.AgentIdOf(), null, ct);
+            }
+            else
+            {
+                // Outside the 24 hours only an approved template goes. The old template takes one paragraph; any other takes
+                // one value per line: name, number, problem, key points, reports, link.
+                var legacy = a.Template == "nx_patient_alert";
+                var values = legacy ? new List<string> { name, PatientReports.Show(p), summary, reportsText, link }
+                    : new List<string> { name, PatientReports.Show(p), problem, key, reportsHi, link };
+                var preview = legacy
+                    ? $"New patient on WhatsApp: {name}, {PatientReports.Show(p)}. {summary} Reports: {reportsText}. Reply OK to get the reports here, or open the chat: {link}"
+                    : $"🩺 Naya patient\n👤 {name}\n📞 {PatientReports.Show(p)}\n❗ Problem: {problem}\n🔎 Zaroori: {key}\n📄 Report: {reportsHi}\nReports yahin paane ke liye OK reply karein.\nChat: {link}";
+                msg = await outbox.SendTemplateAsync(a.Phone, a.Template, a.Language, values, preview, "alert", User.AgentIdOf(), null, null, ct);
+            }
             await _db.SaveChangesAsync(ct);
             if (msg.Status != "sent") return BadRequest(new { message = msg.Error ?? "WhatsApp didn't accept the alert." });
 
@@ -228,9 +261,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var sent = 0; string? fileError = null; var waiting = 0;
             if (reports.Count > 0)
             {
-                var doc = await _db.WaConversations.AsNoTracking().FirstOrDefaultAsync(x => x.Phone == a.Phone, ct);
-                var open = doc?.LastInboundAt != null && doc.LastInboundAt > DateTime.UtcNow.AddHours(-24);
-                if (open)
+                if (docOpen)
                     (sent, fileError) = await PatientReports.SendFilesAsync(_db, outbox, http, files, LeadInbox.Wa(_settings, _config), a.Phone, reports, $"{name} ({PatientReports.Show(p)})", User.AgentIdOf(), ct);
                 var left = reports.Where(m => !PatientReports.Fields(m).ContainsKey("toDoctorAt")).Select(m => m.Id).ToList();
                 if (left.Count > 0)
