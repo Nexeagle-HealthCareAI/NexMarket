@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BarChart3, CalendarDays, CheckCircle2, HelpCircle, Megaphone, PenLine, Video } from 'lucide-react';
+import { BarChart3, CalendarDays, LayoutList, CheckCircle2, HelpCircle, Megaphone, PenLine, Video } from 'lucide-react';
 import { canEdit, canView, useAccess } from '@/lib/crm/access';
 import { PageHead, Skeleton, useToast } from '@/components/crm/ui';
 import { BrandQuestions } from '@/components/crm/brand/BrandQuestions';
@@ -15,6 +15,7 @@ import { BrandBroadcasts } from '@/components/crm/brand/BrandBroadcasts';
 
 const TABS = [
   { key: 'weekly', label: 'This week', icon: CalendarDays },
+  { key: 'posts', label: 'Posts by week', icon: LayoutList },
   { key: 'scripts', label: 'Video scripts', icon: Video },
   { key: 'questions', label: 'Questions', icon: HelpCircle },
   { key: 'write', label: 'Write', icon: PenLine },
@@ -43,7 +44,7 @@ function Brand() {
   const social = canView(access, 'social');
   const approver = canEdit(access, 'website_review');
   // Someone who only approves (the doctor) sees what waits for him: answers, the week's posts and his video scripts.
-  const tabs = TABS.filter((t) => social || t.key === 'approvals' || t.key === 'weekly' || t.key === 'scripts');
+  const tabs = TABS.filter((t) => social || t.key === 'approvals' || t.key === 'weekly' || t.key === 'posts' || t.key === 'scripts');
   const asked = (params.get('tab') ?? (params.get('a') ? 'write' : social ? 'weekly' : 'approvals')) as TabKey;
   const tab: TabKey = access && !tabs.some((t) => t.key === asked) ? tabs[0]?.key ?? 'approvals' : asked;
   const answerId = params.get('a');
@@ -76,7 +77,8 @@ function Brand() {
       {tab === 'questions' && <BrandQuestions toast={showToast} onOpen={(id) => go({ tab: 'write', a: id })} />}
       {tab === 'write' && <BrandWrite answerId={answerId} toast={showToast} onBack={() => go({ tab: 'questions' })} onSent={() => go({ tab: 'questions' })} />}
       {tab === 'approvals' && <BrandApprovals toast={showToast} onOpen={social ? (id) => go({ tab: 'write', a: id }) : undefined} />}
-      {tab === 'weekly' && <BrandWeekly toast={showToast} />}
+      {tab === 'weekly' && <BrandWeekly toast={showToast} onAllPosts={() => go({ tab: 'posts' })} />}
+      {tab === 'posts' && <BrandWeekly key="posts" view="posts" toast={showToast} />}
       {tab === 'scripts' && <BrandScripts toast={showToast} />}
       {tab === 'broadcasts' && <BrandBroadcasts />}
       {tab === 'channels' && <BrandChannels />}

@@ -6036,6 +6036,10 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .bs-week-item:hover { border-color: #c9cedb; }
 .bs-week-item.is-static { cursor: default; }
 .bs-week-day { flex: 0 0 92px; font-weight: 600; font-size: 13.5px; line-height: 1.4; }
+.bs-plat-post { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
+.bs-plat-post-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bs-plat-post-head .bs-week-day { flex: 0 0 auto; }
+.bs-plat-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 14px; line-height: 1.55; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--bg, #f6f8fb); }
 .bs-week-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .bs-week-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
 .bs-plat-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }

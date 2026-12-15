@@ -51,11 +51,14 @@ function save(blob: Blob, name: string) {
  * This week: two posts a week, each ready for every platform, approved by the doctor, then scheduled through
  * Social → Publish or posted by hand and marked here with the numbers it got. Past weeks show what each brought.
  */
-export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
+export function BrandWeekly({ toast, view = 'week', onAllPosts }: { toast: (m: string) => void; view?: 'week' | 'posts'; onAllPosts?: () => void }) {
   const { data, error, loading, reload } = useLoader(() => crm.get<WeeklyRes>('/api/v1/brand/weekly?weeks=12'), []);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [seed, setSeed] = useState<{ topic: string; search: string } | null>(null);
+  const [plat, setPlat] = useState<string>(() => { try { return localStorage.getItem('bs-posts-plat') ?? ''; } catch { return ''; } });
+  const [copyToast, copy] = useCopy(toast);
+  const pickPlat = (p: string) => { setPlat(p); try { localStorage.setItem('bs-posts-plat', p); } catch { /* private mode */ } };
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -75,6 +78,92 @@ export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
   }
 
   const cur = data.weeks.find((w) => w.week === data.thisWeek);
+  const shown = view === 'week' ? groups.filter((g) => g.w >= data.thisWeek).slice(-2) : groups;
+  const used = data.channels.filter((c) => data.items.some((i) => i.channels.some((x) => x.platform === c.key && x.on && x.text)));
+
+  const weekCards = shown.map((g) => {
+    const w = data.weeks.find((x) => x.week === g.w);
+    const items = plat ? g.items.filter((i) => i.channels.some((c) => c.platform === plat && c.on && c.text)) : g.items;
+    return (
+      <section key={g.w} className="crm-card">
+        <div className="crm-card-head">
+          <strong>{weekLabel(g.w)}{g.w === data.thisWeek ? ' · this week' : ''}</strong>
+          <span style={{ flex: 1 }} />
+          {w && <span className="crm-sub">{w.posted} of {w.platforms} platforms posted · {n(w.views)} views · {w.likes} likes · {w.leads} leads · {w.booked} came</span>}
+        </div>
+        {view === 'posts' && plat ? (
+          <div className="bs-stack" style={{ gap: 12 }}>
+            {items.length === 0 && <span className="crm-sub">Nothing for {label(data.channels, plat)} this week.</span>}
+            {items.map((i) => {
+              const st = PLAN_STATUS[i.status] ?? PLAN_STATUS.draft;
+              const c = i.channels.find((x) => x.platform === plat)!;
+              const r = i.results.find((x) => x.platform === plat);
+              const ok = ['approved', 'scheduled', 'out'].includes(i.status);
+              return (
+                <div key={i.id} className="bs-plat-post">
+                  <div className="bs-plat-post-head">
+                    <span className="bs-week-day">{dayLabel(i.day)} <span className="crm-sub">{i.time}</span></span>
+                    <strong style={{ flex: 1, minWidth: 0 }}>{i.title || i.topic}</strong>
+                    <Pill tone={st.tone}>{st.l}</Pill>
+                    {r?.status === 'posted' && <Pill tone="ok">Posted</Pill>}
+                    <button type="button" className="crm-btn is-sm" onClick={() => void copy(c.text, `${label(data.channels, plat)} text`)}>Copy</button>
+                    <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setOpen(i.id)}>Open</button>
+                  </div>
+                  {!ok && <span className="crm-sub bs-over">Not approved yet. Wait for Dr Noori before posting.</span>}
+                  <pre className="bs-plat-text">{c.text}</pre>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bs-week-list">
+            {items.map((i) => {
+              const st = PLAN_STATUS[i.status] ?? PLAN_STATUS.draft;
+              const on = i.results.length ? i.results : i.channels.filter((c) => c.on && c.text).map((c) => ({ platform: c.platform, status: 'ready' } as Result));
+              return (
+                <button key={i.id} type="button" className="bs-week-item" onClick={() => setOpen(i.id)}>
+                  <span className="bs-week-day">{dayLabel(i.day)}<br /><span className="crm-sub">{i.time}</span></span>
+                  <span className="bs-week-main">
+                    <strong>{i.title || i.topic}</strong>
+                    <span className="crm-sub">{i.search}{i.areas.length ? ` · ${i.areas.join(', ')}` : ''}</span>
+                    <span className="bs-plat-row">
+                      {on.map((r) => <span key={r.platform} className={`bs-plat ${r.status === 'posted' ? 'is-done' : r.status === 'failed' ? 'is-bad' : ''}`}>{r.status === 'posted' && <Check size={11} aria-hidden />}{label(data.channels, r.platform)}</span>)}
+                    </span>
+                  </span>
+                  <span className="bs-week-side">
+                    <Pill tone={st.tone}>{st.l}</Pill>
+                    {i.views + i.leads > 0 && <span className="crm-sub">{n(i.views)} views · {i.leads} leads</span>}
+                    {i.flags.length > 0 && <span className="crm-sub bs-over">{i.flags.length} to change</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  });
+
+  if (view === 'posts') {
+    return (
+      <div className="bs-stack">
+        <div className="crm-card-head">
+          <h2 className="crm-h" style={{ margin: 0 }}>Posts by week</h2>
+          <span style={{ flex: 1 }} />
+          {data.canEdit && <button type="button" className="crm-btn is-sm" onClick={() => setAdding(true)}><Plus size={15} aria-hidden /> New post</button>}
+        </div>
+        <div className="crm-chips" role="group" aria-label="Platform">
+          <button type="button" className="crm-chip" aria-pressed={!plat} onClick={() => pickPlat('')}>All platforms</button>
+          {used.map((c) => <button key={c.key} type="button" className="crm-chip" aria-pressed={plat === c.key} onClick={() => pickPlat(c.key)}>{label(data.channels, c.key)}</button>)}
+        </div>
+        {plat && <span className="crm-sub">Every {label(data.channels, plat)} text, week by week. Copy, paste it in {label(data.channels, plat)}, then open the post to mark it posted.</span>}
+        {groups.length === 0 && <Empty title="No posts yet">Two posts a week, each written for every platform. Press New post, or ask Claude to write this week&apos;s.</Empty>}
+        {weekCards}
+        {copyToast}
+      </div>
+    );
+  }
+
   return (
     <div className="bs-stack">
       <BrandAsked canEdit={data.canEdit} toast={toast} onWrite={(topic, words) => { setSeed({ topic, search: words.slice(0, 2).join(' ') }); setAdding(true); }} />
@@ -86,47 +175,13 @@ export function BrandWeekly({ toast }: { toast: (m: string) => void }) {
       </section>
 
       <div className="crm-card-head">
-        <h2 className="crm-h" style={{ margin: 0 }}>Posts by week</h2>
+        <h2 className="crm-h" style={{ margin: 0 }}>This week and next</h2>
         <span style={{ flex: 1 }} />
+        {onAllPosts && <button type="button" className="crm-btn is-secondary is-sm" onClick={onAllPosts}>All posts by week →</button>}
         {data.canEdit && <button type="button" className="crm-btn is-sm" onClick={() => setAdding(true)}><Plus size={15} aria-hidden /> New post</button>}
       </div>
-
-      {groups.length === 0 && <Empty title="No posts yet">Two posts a week, each written for every platform. Press New post, or ask Claude to write this week&apos;s.</Empty>}
-      {groups.map((g) => {
-        const w = data.weeks.find((x) => x.week === g.w);
-        return (
-          <section key={g.w} className="crm-card">
-            <div className="crm-card-head">
-              <strong>{weekLabel(g.w)}{g.w === data.thisWeek ? ' · this week' : ''}</strong>
-              <span style={{ flex: 1 }} />
-              {w && <span className="crm-sub">{w.posted} of {w.platforms} platforms posted · {n(w.views)} views · {w.likes} likes · {w.leads} leads · {w.booked} came</span>}
-            </div>
-            <div className="bs-week-list">
-              {g.items.map((i) => {
-                const st = PLAN_STATUS[i.status] ?? PLAN_STATUS.draft;
-                const on = i.results.length ? i.results : i.channels.filter((c) => c.on && c.text).map((c) => ({ platform: c.platform, status: 'ready' } as Result));
-                return (
-                  <button key={i.id} type="button" className="bs-week-item" onClick={() => setOpen(i.id)}>
-                    <span className="bs-week-day">{dayLabel(i.day)}<br /><span className="crm-sub">{i.time}</span></span>
-                    <span className="bs-week-main">
-                      <strong>{i.title || i.topic}</strong>
-                      <span className="crm-sub">{i.search}{i.areas.length ? ` · ${i.areas.join(', ')}` : ''}</span>
-                      <span className="bs-plat-row">
-                        {on.map((r) => <span key={r.platform} className={`bs-plat ${r.status === 'posted' ? 'is-done' : r.status === 'failed' ? 'is-bad' : ''}`}>{r.status === 'posted' && <Check size={11} aria-hidden />}{label(data.channels, r.platform)}</span>)}
-                      </span>
-                    </span>
-                    <span className="bs-week-side">
-                      <Pill tone={st.tone}>{st.l}</Pill>
-                      {i.views + i.leads > 0 && <span className="crm-sub">{n(i.views)} views · {i.leads} leads</span>}
-                      {i.flags.length > 0 && <span className="crm-sub bs-over">{i.flags.length} to change</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+      {shown.length === 0 && <Empty title="Nothing for this week yet">Two posts a week, each written for every platform. Press New post, or ask Claude to write this week&apos;s.</Empty>}
+      {weekCards}
     </div>
   );
 }
