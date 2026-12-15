@@ -16,7 +16,7 @@ namespace SeemanchalOutreach.Api.Services
     public class GoogleAdsAccount
     {
         /// <summary>Added to every ad's link, so the website and Leads inbox know which campaign a visitor came from.</summary>
-        public const string FinalUrlSuffix = "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}";
+        public const string FinalUrlSuffix = "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_term={keyword}";
         public const string ArrivedName = "NexMarket: Came to hospital";
         public const string AdmittedName = "NexMarket: Admitted";
 
@@ -64,7 +64,7 @@ namespace SeemanchalOutreach.Api.Services
 
             var (camps, campErr) = await SearchAsync(cfg,
                 "SELECT campaign.id, campaign.name, campaign.status, campaign.serving_status, campaign.primary_status, campaign.primary_status_reasons, " +
-                "campaign.advertising_channel_type, campaign.start_date, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED' ORDER BY campaign.id DESC LIMIT 50", ct);
+                "campaign.advertising_channel_type, campaign.start_date_time, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED' ORDER BY campaign.id DESC LIMIT 50", ct);
             var (convs, convErr) = await SearchAsync(cfg,
                 "SELECT conversion_action.id, conversion_action.name, conversion_action.type, conversion_action.status, conversion_action.category, conversion_action.primary_for_goal " +
                 "FROM conversion_action WHERE conversion_action.status != 'REMOVED'", ct);
@@ -85,7 +85,7 @@ namespace SeemanchalOutreach.Api.Services
                     id = S(x, "campaign", "id"), name = S(x, "campaign", "name"), status = S(x, "campaign", "status"),
                     serving = S(x, "campaign", "servingStatus"), primary = S(x, "campaign", "primaryStatus"),
                     reasons = Get(x, "campaign", "primaryStatusReasons") is { ValueKind: JsonValueKind.Array } rs ? rs.EnumerateArray().Select(r => r.GetString()).ToList() : new List<string?>(),
-                    channel = S(x, "campaign", "advertisingChannelType"), start = S(x, "campaign", "startDate"),
+                    channel = S(x, "campaign", "advertisingChannelType"), start = S(x, "campaign", "startDateTime"),
                     dailyBudget = long.TryParse(S(x, "campaignBudget", "amountMicros"), out var m) ? Math.Round(m / 1_000_000.0, 2) : (double?)null,
                 }),
                 campaignsError = campErr,

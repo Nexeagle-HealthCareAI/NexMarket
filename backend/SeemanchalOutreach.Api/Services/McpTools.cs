@@ -397,6 +397,22 @@ namespace SeemanchalOutreach.Api.Services
                     ("daily", P("number", "New daily budget in rupees.")), ("confirm", P("boolean", "The user agreed to a big raise."))),
                 false, Destructive: true, OpenWorld: true),
 
+            // ── Google ads ──
+            new("google_ads_campaigns", "Google Ads campaigns", "Google Search campaigns: spend, clicks, calls, CRM leads (WhatsApp code, website form, lead form), patients who came, cost per patient, daily budget, on/off/ended; drafts waiting for approval.",
+                "GET", "/api/v1/google/ads/campaigns", S(None, From, To), true),
+            new("google_ads_campaign", "Open a Google Ads campaign", "One campaign day by day, its keywords and the searches that showed it, the leads it brought and its change history.",
+                "GET", "/api/v1/google/ads/campaigns/{id}", S(new[] { "id" }, ("id", P("string", "Google Ads campaign id.")), ("days", P("integer", "How many days, default 14."))), true),
+            new("google_ads_switch", "Switch a Google Ads campaign on or off", "Pauses or starts a campaign on Google straight away. Switching on spends money: ask the user first.",
+                "POST", "/api/v1/google/ads/campaigns/{id}/status", S(new[] { "id", "on" }, ("id", P("string", "Google Ads campaign id.")), ("on", P("boolean", "true to run, false to pause."))),
+                false, Destructive: true, OpenWorld: true),
+            new("google_ads_budget", "Change a Google Ads daily budget", "Sets the daily budget in rupees. A raise of more than half needs confirm=true after the user agrees.",
+                "PUT", "/api/v1/google/ads/campaigns/{id}/budget", S(new[] { "id", "daily" }, ("id", P("string", "Google Ads campaign id.")),
+                    ("daily", P("number", "New daily budget in rupees.")), ("confirm", P("boolean", "The user agreed to a big raise."))),
+                false, Destructive: true, OpenWorld: true),
+            new("google_ads_block_search", "Block a search on a Google campaign", "Stops the campaign showing for a search (adds it as a phrase negative keyword). Use for searches that waste money: jobs, free, home remedies.",
+                "POST", "/api/v1/google/ads/campaigns/{id}/block", S(new[] { "id", "text" }, ("id", P("string", "Google Ads campaign id.")), ("text", P("string", "The words to block."))),
+                false, OpenWorld: true),
+
             // ── Health camps: disease data ──
             new("camp_disease_options", "Disease data options", "What the disease register accepts: the condition list, age bands, districts with their blocks and panchayats, recent camps (id, title, date, block) and the most rows one save takes.",
                 "GET", "/api/v1/camps/disease/options", S(None), true),

@@ -72,6 +72,7 @@ builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.GoogleApi>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleSyncService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleConversions>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsAccount>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordPlannerService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.GoogleSyncScheduler>();
@@ -274,6 +275,16 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 40,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+            }));
+    // The website asks for a Google ad click code once per ad visit; Google's lead-form webhook posts each lead.
+    options.AddPolicy("adclick", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
                 Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));

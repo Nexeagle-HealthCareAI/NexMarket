@@ -10,7 +10,8 @@ import { PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
 import { DateRangeBar, type DateRangeKey, type DateRangeValue } from '@/components/crm/DateRange';
 import { GoogleOverview } from '@/components/crm/google/GoogleOverview';
 import { GoogleReviews } from '@/components/crm/google/GoogleReviews';
-import { AdsTab, ListingTab, SearchTab, WebsiteTab, YoutubeTab } from '@/components/crm/google/GoogleTabs';
+import { ListingTab, SearchTab, WebsiteTab, YoutubeTab } from '@/components/crm/google/GoogleTabs';
+import { GoogleAds } from '@/components/crm/google/ads/GoogleAds';
 import { SOURCE_COLOR } from '@/components/crm/google/shared';
 import { GoogleSetup } from '@/components/crm/google/GoogleSetup';
 import { KeywordPlanner } from '@/components/crm/google/KeywordPlanner';
@@ -121,7 +122,7 @@ function GooglePage() {
       {tab === 'posts' && <GooglePosts canEdit={canEdit(access, 'social')} canApprove={canEdit(access, 'website_review')} toast={showToast} />}
       {tab === 'reviews' && <GoogleReviews canReply={canEdit(access, 'social')} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'youtube' && <YoutubeTab range={range} onTab={(t) => go(t)} toast={showToast} />}
-      {tab === 'ads' && <AdsTab range={range} onTab={(t) => go(t)} toast={showToast} />}
+      {tab === 'ads' && <GoogleAds range={range} toast={showToast} />}
       {tab === 'planner' && <KeywordPlanner editable={canEdit(access, 'social') || canEdit(access, 'analytics')} isAdmin={!!access?.isAdmin} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ai' && (
         <AnalystPanel scope="google"

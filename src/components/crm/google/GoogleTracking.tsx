@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Copy, Link2 } from 'lucide-react';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
-const ADS_SUFFIX = 'utm_source=google&utm_medium=cpc&utm_campaign={campaignid}';
+const ADS_SUFFIX = 'utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_term={keyword}';
 const SOURCES = [
   { k: 'facebook', l: 'Facebook' }, { k: 'instagram', l: 'Instagram' }, { k: 'whatsapp', l: 'WhatsApp' },
   { k: 'youtube', l: 'YouTube' }, { k: 'poster', l: 'Poster / QR code' }, { k: 'sms', l: 'SMS' }, { k: 'google', l: 'Google (not an ad)' },

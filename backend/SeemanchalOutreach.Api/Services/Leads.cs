@@ -245,6 +245,9 @@ namespace SeemanchalOutreach.Api.Services
             var link = code != null && partner == null ? await db.TrackedLinks.AsNoTracking().FirstOrDefaultAsync(x => x.Code == code, ct) : null;
             // The website adds GGL-WEB (or GGL-AD after a Google ad click) to its WhatsApp message when the visit came from Google.
             var googleSource = GoogleSourceOf(code, link);
+            // "GA-7K2M": the website's code for one Google ad click, so the chat is credited to that click, campaign and keyword.
+            var adClick = code != null && partner == null && link == null && GoogleAdsService.IsClickCode(code) ? await db.GoogleAdClicks.FirstOrDefaultAsync(x => x.Code == code, ct) : null;
+            if (adClick != null) googleSource = "google_ads";
             // A Click-to-WhatsApp ad that is in the content library: credit that content.
             var adContent = m.AdId != null ? await Attribution.ByAdAsync(db, m.AdId, ct) : null;
             // The sender may be a partner themselves (an ASHA worker or RMP doctor writing about a patient).
@@ -267,7 +270,7 @@ namespace SeemanchalOutreach.Api.Services
                         Phone = phone,
                         Name = !string.IsNullOrWhiteSpace(m.ProfileName) ? m.ProfileName!.Trim() : senderPartner?.Name ?? ("+" + phone),
                         Source = partner != null ? "partner_qr" : googleSource ?? (link != null ? "link" : m.AdRef != null ? "ad" : camp != null ? "camp" : senderPartner != null ? "partner" : "whatsapp"),
-                        SourceRef = partner != null ? code : link != null ? LinkRef(link) : googleSource != null ? "Website, came from Google" : adContent != null && m.AdRef != null ? LinkRef(adContent) : m.AdRef ?? camp,
+                        SourceRef = partner != null ? code : link != null ? LinkRef(link) : adClick != null ? $"Google ad ({code})" : googleSource != null ? "Website, came from Google" : adContent != null && m.AdRef != null ? LinkRef(adContent) : m.AdRef ?? camp,
                         PartnerClientId = partner?.ClientId ?? senderPartner?.ClientId,
                         Note = Shorten(m.Text, 500),
                         CreatedAt = now,
@@ -302,7 +305,7 @@ namespace SeemanchalOutreach.Api.Services
                     if (googleSource != null && link == null && lead.Source == "whatsapp")
                     {
                         lead.Source = googleSource;
-                        lead.SourceRef = "Website, came from Google";
+                        lead.SourceRef = adClick != null ? $"Google ad ({code})" : "Website, came from Google";
                         db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "source", Text = $"Came from Google through the website ({code})", CreatedAt = now });
                     }
                     if (link != null && lead.Source == "whatsapp")
@@ -350,6 +353,13 @@ namespace SeemanchalOutreach.Api.Services
                     await Attribution.TouchAsync(db, lead.Id, "whatsapp", "ad", ct, link: adContent, adId: m.AdId, @ref: m.AdRef,
                         detail: string.Join(" ", new[] { m.AdClickId != null ? "ctwa_clid=" + m.AdClickId : null, m.AdUrl }.Where(x => x != null)));
                 if (camp != null) await Attribution.TouchAsync(db, lead.Id, "camp", "camp", ct, @ref: camp);
+                if (adClick != null)
+                {
+                    await Attribution.TouchAsync(db, lead.Id, "whatsapp", "ad", ct, @ref: adClick.CampaignId ?? "Google ad", detail: adClick.Keyword);
+                    var click = adClick.Gclid; // only a gclid can be reported back as a conversion
+                    if (click != null && lead.Gclid == null && lead.AdsArrivedSentAt == null) { lead.Gclid = click; lead.GclidAt = adClick.CreatedAt; }
+                    if (adClick.LeadId == null) { adClick.LeadId = lead.Id; adClick.UsedAt = now; }
+                }
             }
 
             // "Camp: KSB12" from a camp's QR poster: book them into that camp and confirm.

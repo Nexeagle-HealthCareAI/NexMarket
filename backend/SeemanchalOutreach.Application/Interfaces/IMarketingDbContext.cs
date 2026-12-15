@@ -117,6 +117,10 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<SocialConversation> SocialConversations { get; }
         DbSet<SocialMessage> SocialMessages { get; }
         DbSet<AdLead> AdLeads { get; }
+        DbSet<GoogleAdDraft> GoogleAdDrafts { get; }
+        DbSet<GoogleAdChange> GoogleAdChanges { get; }
+        DbSet<GoogleAdClick> GoogleAdClicks { get; }
+        DbSet<GoogleFormLead> GoogleFormLeads { get; }
         DbSet<TrackedLink> TrackedLinks { get; }
         DbSet<LeadTouch> LeadTouches { get; }
         DbSet<KwTopic> KwTopics { get; }
