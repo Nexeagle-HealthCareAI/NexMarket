@@ -78,7 +78,7 @@ export function BrandApprovals({ toast, onOpen }: { toast: (m: string) => void; 
             {Object.entries(a.bodies).filter(([, t]) => t && t.trim()).map(([k, t]) => (
               <section key={k}><h4>{LANG_NAME[k] ?? k}</h4><p dir={k === 'ur' ? 'rtl' : undefined} lang={k} style={{ whiteSpace: 'pre-line' }}>{t}</p></section>
             ))}
-            {on.map((c) => <section key={c.platform}><h4>{c.platform === 'gbp' ? 'Google Business Profile' : c.platform === 'youtube' ? 'YouTube Short script' : c.platform[0].toUpperCase() + c.platform.slice(1)}</h4><p style={{ whiteSpace: 'pre-line' }}>{c.text}</p></section>)}
+            {on.map((c) => <section key={c.platform}><h4>{c.platform === 'gbp' ? 'Google Business Profile' : c.platform === 'youtube' ? 'YouTube Short script' : ({ wastatus: 'WhatsApp Status', yttitle: 'YouTube title', ytdesc: 'YouTube description', yttags: 'YouTube tags', wachannel: 'WhatsApp Channel' } as Record<string, string>)[c.platform] ?? c.platform[0].toUpperCase() + c.platform.slice(1)}</h4><p style={{ whiteSpace: 'pre-line' }}>{c.text}</p></section>)}
           </div>
         )}
         <span className="crm-sub">Goes to: his website{on.length ? ', ' + on.map((c) => (c.platform === 'gbp' ? 'Google' : c.platform === 'youtube' ? 'YouTube (he records it)' : c.platform)).join(', ') : ''}</span>

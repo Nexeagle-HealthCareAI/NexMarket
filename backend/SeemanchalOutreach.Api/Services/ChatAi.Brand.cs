@@ -28,6 +28,10 @@ namespace SeemanchalOutreach.Api.Services
             "substack" => "substack: English, one section of a monthly newsletter, 120 to 220 words, with a short heading line first.",
             "youtube" => "youtube: a 40 to 50 second script in simple spoken Hindi (Devanagari) for him to say to camera, starting with the question.",
             "wachannel" => "wachannel: a post for his WhatsApp Channel in simple Hindi (Devanagari), 60 to 120 words, warm, ends with one line on when to see a doctor.",
+            "wastatus" => "wastatus: a WhatsApp Status line in simple Hindi (Devanagari), one or two short lines under 140 characters, that goes on the card picture; no links, no phone numbers.",
+            "yttitle" => "yttitle: a YouTube title in Hinglish or Hindi, under 70 characters, the question people search first, then the place (e.g. Purnia); no best, no clickbait.",
+            "ytdesc" => "ytdesc: a YouTube description: two short paragraphs in simple Hindi (Devanagari) then two lines of English, what the video explains and when to see a doctor, then the hospital's name and town; no phone numbers, no prices, no promises.",
+            "yttags" => "yttags: 8 to 12 YouTube tags, comma separated, the words people type (Hindi, Hinglish and English), including the town.",
             "whatsapp" => "whatsapp: a WhatsApp broadcast message in simple Hindi (Devanagari), under 90 words, starts 'नमस्ते,', no links, no phone numbers.",
             "googleads" => "googleads: a Google search ad in English, written as five lines exactly: 'Headline 1: …', 'Headline 2: …', 'Headline 3: …' (each under 30 characters), " +
                 "'Description 1: …', 'Description 2: …' (each under 90 characters). Factual: no best, no promises, no prices.",

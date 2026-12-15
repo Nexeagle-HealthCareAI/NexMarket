@@ -98,6 +98,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 return new(key, c.Label, c.Max, c.Ads, "here", null, key switch
                 {
                     "youtube" => "A script he records; it stays here for the video.",
+                    "wastatus" => "Kept here for his WhatsApp Status: copy it into WhatsApp → Updates → My status, with the post's card.",
+                    "yttitle" or "ytdesc" or "yttags" => "Kept here for YouTube: paste it when uploading the video in YouTube Studio.",
                     "whatsapp" => "Kept here for a WhatsApp broadcast: copy it into WhatsApp → Broadcasts. Only people who agreed to messages get it, and Meta charges for each one.",
                     _ => "Kept here for a Google Ads search ad to his answer's page: up to 3 headlines of 30 characters and 2 descriptions of 90, once Google Ads is set up.",
                 });
@@ -202,7 +204,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var a = new BrandAnswer
             {
                 QuestionId = q.Id, CreatedBy = Me,
-                ChannelsJson = JsonSerializer.Serialize(BrandRules.Channels.Select(c => new BrandRules.Channel { Platform = c.Key, Text = "", On = true }), BrandRules.Json),
+                ChannelsJson = JsonSerializer.Serialize(BrandRules.Channels.Select(c => new BrandRules.Channel { Platform = c.Key, Text = "", On = !BrandRules.OffByDefault.Contains(c.Key) }), BrandRules.Json),
             };
             _db.BrandAnswers.Add(a);
             q.AnswerId = a.Id; q.Status = "writing"; q.UpdatedAt = DateTime.UtcNow;

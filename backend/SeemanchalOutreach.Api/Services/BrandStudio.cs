@@ -34,10 +34,15 @@ namespace SeemanchalOutreach.Api.Services
             ("linkedin", "LinkedIn", 3000, false), ("substack", "Substack", 20000, false), ("reddit", "Reddit", 10000, false),
             ("quora", "Quora", 20000, false), ("practo", "Practo", 3000, false), ("justdial", "Justdial", 1000, false),
             ("gbp", "Google Business Profile", 1500, false),
+            ("wastatus", "WhatsApp Status", 700, false),
+            ("yttitle", "YouTube title", 100, false), ("ytdesc", "YouTube description", 5000, false), ("yttags", "YouTube tags", 500, false),
         };
 
+        /// <summary>Channels added later, for the weekly posts: on an answer they start unticked, so older answers aren't held up.</summary>
+        public static readonly string[] OffByDefault = { "wastatus", "yttitle", "ytdesc", "yttags" };
+
         /// <summary>Channels whose words stay in Brand Studio instead of going into the Social → Publish post.</summary>
-        public static readonly string[] KeptHere = { "youtube", "whatsapp", "googleads" };
+        public static readonly string[] KeptHere = { "youtube", "whatsapp", "googleads", "wastatus", "yttitle", "ytdesc", "yttags" };
 
         public static bool IsChannel(string? key) => Channels.Any(c => c.Key == key);
 
@@ -240,7 +245,7 @@ namespace SeemanchalOutreach.Api.Services
             List<Channel> l;
             try { l = JsonSerializer.Deserialize<List<Channel>>(json, Json) ?? new(); } catch (JsonException) { l = new(); }
             l = l.Where(c => IsChannel(c.Platform)).GroupBy(c => c.Platform).Select(g => g.First()).ToList();
-            if (fill) l.AddRange(Channels.Where(c => l.All(x => x.Platform != c.Key)).Select(c => new Channel { Platform = c.Key, Text = "", On = true }));
+            if (fill) l.AddRange(Channels.Where(c => l.All(x => x.Platform != c.Key)).Select(c => new Channel { Platform = c.Key, Text = "", On = !OffByDefault.Contains(c.Key) }));
             return l.OrderBy(c => Array.FindIndex(Channels, x => x.Key == c.Platform)).ToList();
         }
 

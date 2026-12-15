@@ -196,7 +196,7 @@ function PostEditor({ item, seed, res, toast, onBack, onSaved, reload }: {
     lang: item?.lang ?? 'hi', title: item?.title ?? '', p1: item?.points[0] ?? '', p2: item?.points[1] ?? '', p3: item?.points[2] ?? '',
     style: item?.style ?? 'light', pagePath: item?.pagePath ?? '',
   }));
-  const [chans, setChans] = useState<Channel[]>(() => item?.channels ?? ['instagram', 'facebook', 'wachannel', 'gbp'].map((p) => ({ platform: p, text: '', on: true })));
+  const [chans, setChans] = useState<Channel[]>(() => item?.channels ?? ['instagram', 'facebook', 'wachannel', 'wastatus', 'gbp'].map((p) => ({ platform: p, text: '', on: true })));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');

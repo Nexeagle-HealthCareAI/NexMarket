@@ -532,7 +532,7 @@ namespace SeemanchalOutreach.Api.Services
                     ("channels", new JsonObject
                     {
                         ["type"] = "array",
-                        ["description"] = "Each platform's text. Platforms: instagram, facebook, wachannel, whatsapp (broadcast), youtube (Short script), googleads, snapchat, sharechat, x, linkedin, substack, reddit, quora, practo, justdial, gbp.",
+                        ["description"] = "Each platform's text. Platforms: instagram, facebook, wachannel, wastatus (WhatsApp Status, on the card picture), whatsapp (broadcast), youtube (Short script), yttitle, ytdesc, yttags (YouTube title, description and tags), googleads, snapchat, sharechat, x, linkedin, substack, reddit, quora, practo, justdial, gbp.",
                         ["items"] = S(new[] { "platform", "text" }, ("platform", P("string", "Platform key.")), ("text", P("string", "The text for this platform.")), ("on", P("boolean", "false to keep it but not post it. Default true."))),
                     }),
                     ("submit", P("boolean", "true sends it to the doctor for approval."))),
