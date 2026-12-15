@@ -441,6 +441,36 @@ namespace SeemanchalOutreach.Api.Services
                     ("date", P("string", "New day, yyyy-MM-dd.")), ("time", P("string", "New time HH:mm, optional."))),
                 false, OpenWorld: true),
 
+            // ── All contacts: Scratch report ──
+            new("scratch_runs", "Scratch report searches", "Searches the team asked for on All contacts → Find more contacts: districts, kinds of places (doctor, nursing_home, pharmacy, lab, rmp, ambulance, shop, other) and where to look. open=true gives only those waiting or running. Run them by searching public listings and adding what you find with scratch_add.",
+                "GET", "/api/v1/contact-book/scratch/runs", S(None, ("open", P("boolean", "Only searches waiting or running."))), true),
+            new("scratch_run_update", "Update a Scratch report search", "Marks a search running, done or cancelled, and records progress per district and kind (\"Purnia|pharmacy\": number found, -1 while searching).",
+                "PATCH", "/api/v1/contact-book/scratch/runs/{id}", S(new[] { "id" }, ("id", P("string", "The search's id.")), ("status", P("string", "running, done or cancelled.", "running", "done", "cancelled")),
+                    ("progress", new JsonObject { ["type"] = "object", ["description"] = "\"District|kind\" → how many found.", ["additionalProperties"] = new JsonObject { ["type"] = "integer" } }),
+                    ("note", P("string", "A short note for the team (what was searched, what was hard to find)."))), false),
+            new("scratch_add", "Add contacts to the Scratch report", "Adds publicly listed contacts of clinics, nursing homes, medical stores, labs, RMP clinics, ambulances and shops in Purnia, Kishanganj, Katihar, Araria, Madhepura, Uttar Dinajpur and Malda. ONLY numbers a business lists for the public (directory listings, government facility lists, its own website or signboard), each with where it was found; never personal mobiles from social media, chat groups or people-finder sites, and never Google Maps data. A number already here gets the source added instead of a second record. Rows wait in \"To check\" until the team adds them. Run with dryRun true first.",
+                "POST", "/api/v1/contact-book/scratch", S(new[] { "rows" },
+                    ("rows", new JsonObject
+                    {
+                        ["type"] = "array", ["description"] = "Up to 300 rows.",
+                        ["items"] = S(new[] { "name", "type", "phone", "district", "source" },
+                            ("name", P("string", "The clinic, shop or centre as listed.")), ("person", P("string", "The doctor or proprietor named on the listing, if any.")),
+                            ("type", P("string", "Kind of place.", "doctor", "nursing_home", "pharmacy", "lab", "rmp", "ambulance", "shop", "other")),
+                            ("phone", P("string", "The listed number.")), ("phone2", P("string", "A second listed number.")),
+                            ("address", P("string", "Address as listed.")), ("town", P("string", "Town or block.")), ("district", P("string", "District.")),
+                            ("hours", P("string", "Opening hours, if listed.")), ("source", P("string", "Where it is listed: Justdial, IndiaMART, Bihar health facility list, Clinic website…")),
+                            ("sourceUrl", P("string", "The page it is listed on."))),
+                    }),
+                    ("runId", P("string", "The search these came from (scratch_runs).")), ("dryRun", P("boolean", "true to check without saving."))), false),
+            new("scratch_list", "Scratch report", "Contacts in the Scratch report with their status (new = not called, interested, callback, not_interested, wrong, closed, partner, review = waiting to be checked), counts per district and who handles each.",
+                "GET", "/api/v1/contact-book/scratch", S(None, ("q", P("string", "Name, number or town.")), ("district", P("string", "District.")),
+                    ("type", P("string", "Kind of place.")), ("status", P("string", "Status.")), Page, ("size", P("integer", "10 to 200. Default 50."))), true),
+            new("scratch_update", "Update a Scratch report contact", "Records a call's outcome, a note, who handles it, the next step date or whether they agreed to WhatsApp updates (only when they said yes on the call).",
+                "PATCH", "/api/v1/contact-book/scratch/{id}", S(new[] { "id" }, ("id", P("string", "The contact's id.")),
+                    ("status", P("string", "Outcome.", "new", "interested", "callback", "not_interested", "wrong", "closed", "partner")), ("note", P("string", "Note.")),
+                    ("ownerId", P("string", "Who handles it (agent id), empty for nobody.")), ("nextOn", P("string", "yyyy-MM-dd.")),
+                    ("waConsent", P("boolean", "They agreed on a call to get WhatsApp updates."))), false),
+
             // ── Health camps: disease data ──
             new("camp_disease_options", "Disease data options", "What the disease register accepts: the condition list, age bands, districts with their blocks and panchayats, recent camps (id, title, date, block) and the most rows one save takes.",
                 "GET", "/api/v1/camps/disease/options", S(None), true),

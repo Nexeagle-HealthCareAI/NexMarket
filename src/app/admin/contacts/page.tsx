@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ScratchReport } from '@/components/crm/contacts/ScratchReport';
 import Link from 'next/link';
 import { Download, Phone, Search, Send } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
@@ -34,7 +36,34 @@ const showPhone = (p: string) => { const d = p.slice(-10); return `+91 ${d.slice
  * enquiry, once each. Search and narrow it, call from it, download it as a calling sheet, or send the same people a
  * WhatsApp broadcast.
  */
-export default function ContactsPage() {
+export default function ContactsWrap() {
+  return (
+    <Suspense fallback={<main className="crm-page"><Skeleton h={520} /></main>}>
+      <Contacts />
+    </Suspense>
+  );
+}
+
+/** All contacts has two tabs: the people NexMarket already knows, and the Scratch report of publicly listed contacts. */
+function Contacts() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const tab = params.get('tab') === 'scratch' ? 'scratch' : 'people';
+  const go = (t: 'people' | 'scratch', extra?: Record<string, string>) => {
+    const sp = new URLSearchParams(t === 'scratch' ? { tab: 'scratch', ...extra } : {});
+    router.replace(`/admin/contacts${sp.size ? `?${sp}` : ''}`, { scroll: false });
+  };
+  const tabs = (
+    <nav className="crm-tabs" role="tablist" aria-label="All contacts">
+      <button type="button" role="tab" className="crm-tab" aria-selected={tab === 'people'} onClick={() => go('people')}>People we know</button>
+      <button type="button" role="tab" className="crm-tab" aria-selected={tab === 'scratch'} onClick={() => go('scratch')}>Scratch report</button>
+    </nav>
+  );
+  if (tab === 'scratch') return <ScratchReport tabs={tabs} find={params.get('find') === '1'} onFind={(on) => go('scratch', on ? { find: '1' } : {})} />;
+  return <ContactsPage tabs={tabs} />;
+}
+
+function ContactsPage({ tabs }: { tabs: ReactNode }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
@@ -93,6 +122,7 @@ export default function ContactsPage() {
         <button type="button" className="crm-btn is-secondary" disabled={busy || !d?.total} onClick={() => void exportCsv()}><Download size={16} aria-hidden /> {busy ? 'Preparing…' : 'Download'}</button>
         <Link className="crm-btn" href={broadcastHref()} aria-disabled={!d?.canMessage}><Send size={16} aria-hidden /> Broadcast to these</Link>
       </PageHead>
+      {tabs}
 
       <section className="crm-card ab-filters" aria-label="Narrow the list">
         <label className="ab-search">

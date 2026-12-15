@@ -123,6 +123,8 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<GoogleFormLead> GoogleFormLeads { get; }
         DbSet<HmsBooking> HmsBookings { get; }
         DbSet<WaBookingFlow> WaBookingFlows { get; }
+        DbSet<ScratchContact> ScratchContacts { get; }
+        DbSet<ScratchRun> ScratchRuns { get; }
         DbSet<TrackedLink> TrackedLinks { get; }
         DbSet<LeadTouch> LeadTouches { get; }
         DbSet<KwTopic> KwTopics { get; }
