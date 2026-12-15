@@ -52,6 +52,19 @@ namespace SeemanchalOutreach.Api.Controllers
         public List<string>? Platforms { get; set; }
     }
 
+    public class MemoNewDto
+    {
+        public string? Title { get; set; }
+        public string? Lang { get; set; }
+        public MemoPlan? Plan { get; set; }
+    }
+
+    public class MemoPlanDto
+    {
+        public MemoPlan? Plan { get; set; }
+        public bool? Render { get; set; }
+    }
+
     public class VideoTitleDto
     {
         public string? Title { get; set; }
@@ -122,7 +135,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 sentences = VideoStudio.Sentences(v.TranscriptJson),
                 text = words.Count == 0 ? null : string.Join(' ', words.Select(w => w.Text)),
                 plan,
-                finishedSeconds = plan == null ? (double?)null : Math.Round(VideoStudio.Length(plan), 2),
+                memo = VideoStudio.Memo(v),
+                finishedSeconds = plan != null ? Math.Round(VideoStudio.Length(plan), 2) : VideoStudio.Memo(v) is { } mp ? Math.Round(MemoStudio.Length(mp), 2) : (double?)null,
                 captions = plan == null ? null : VideoStudio.Captions(plan, words).Select(c => new { from = Math.Round(c.From, 2), to = Math.Round(c.To, 2), c.Text }),
                 versions = versions.OrderByDescending(x => x.N).ThenBy(x => x.Shape).Select(x => new
                 {
@@ -182,6 +196,58 @@ namespace SeemanchalOutreach.Api.Controllers
             _db.BrandVideos.Add(v);
             await _db.SaveChangesAsync(ct);
             return Ok(new { id = v.Id, chunkBytes = VideoStudio.ChunkBytes, chunks = (int)((v.SourceBytes + VideoStudio.ChunkBytes - 1) / VideoStudio.ChunkBytes) });
+        }
+
+        // ───────────────────────────── Memo videos ─────────────────────────────
+
+        /// <summary>A starting set of four scenes for a topic, to edit before making the video.</summary>
+        [HttpGet("memo/sample")]
+        public IActionResult MemoSample([FromQuery] string? topic) => Ok(MemoStudio.Sample(Trim(topic, 80) ?? "पानी"));
+
+        /// <summary>A new weekly Memo video: no clip to upload, the scenes are drawn. Starts from the sample when no scenes are sent.</summary>
+        [HttpPost("memo")]
+        public async Task<IActionResult> CreateMemo([FromBody] MemoNewDto dto, CancellationToken ct)
+        {
+            var title = Trim(dto.Title, 120);
+            if (title == null) return No("Give the Memo video a short title (the week's topic).");
+            var lang = VideoStudio.Langs.Contains(dto.Lang) ? dto.Lang! : "hi";
+            var plan = dto.Plan ?? MemoStudio.Sample(title);
+            if (string.IsNullOrWhiteSpace(plan.Topic)) plan.Topic = title;
+            var problems = MemoStudio.Tidy(plan);
+            if (problems.Count > 0) return BadRequest(new { message = string.Join(" ", problems), problems });
+            var v = new BrandVideo
+            {
+                Title = title, Lang = lang, Kind = "memo", SourceName = "", Status = "ready", PlanVersion = 1,
+                PlanJson = JsonSerializer.Serialize(plan, VideoStudio.Json), CreatedBy = Me, CreatedByName = await MyNameAsync(ct),
+            };
+            _db.BrandVideos.Add(v);
+            await _db.SaveChangesAsync(ct);
+            return Ok(Summary(v));
+        }
+
+        /// <summary>Saves a Memo video's scenes; with render true it makes the new version straight after.</summary>
+        [HttpPut("{id:guid}/memo")]
+        public async Task<IActionResult> SaveMemo(Guid id, [FromBody] MemoPlanDto dto, CancellationToken ct)
+        {
+            var v = await _db.BrandVideos.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (v == null) return NotFound(new { message = "Not found." });
+            if (v.Kind != "memo") return No("This is a filmed clip: save its edit with PUT plan.");
+            if (v.Status is "waiting" or "approved" or "scheduled" or "posted") return No("This video is with the doctor or already approved. Take it back first.");
+            if (v.Status == "rendering") return No("A version is being made right now. Wait for it to finish.");
+            if (dto.Plan == null) return No("Send the scenes.");
+            var problems = MemoStudio.Tidy(dto.Plan);
+            if (problems.Count > 0) return BadRequest(new { message = string.Join(" ", problems), problems });
+            var words = dto.Plan.Scenes.SelectMany(s => new[] { s.Label, s.Title, s.Bubble }.Concat(s.Lines).Concat(s.Say)).Where(x => x != null);
+            var flags = BrandRules.NmcFlags(string.Join(" ", words));
+            if (dto.Plan.Music?.Key is { Length: > 0 } mk && !Music().Any(m => m.Key == mk)) dto.Plan.Music = null;
+            v.PlanJson = JsonSerializer.Serialize(dto.Plan, VideoStudio.Json);
+            v.PlanVersion++;
+            if (dto.Render == true) { v.Status = "rendering"; v.Attempts = 0; v.WorkStartedAt = null; }
+            else if (v.Status is "failed") v.Status = "ready";
+            v.Error = null; v.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+            if (dto.Render == true) VideoWorker.Poke();
+            return Ok(new { planVersion = v.PlanVersion, status = v.Status, seconds = Math.Round(MemoStudio.Length(dto.Plan), 2), flags = flags.Select(f => new { f.Text, f.Why }) });
         }
 
         private static string PartPath(Guid id) => Path.Combine(VideoStudio.WorkDir(), $"up-{id:N}.part");
@@ -286,6 +352,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (v.Status is "uploading" or "uploaded" or "transcribing") return No("Wait until the clip has been written out.");
             if (v.Status is "waiting" or "approved" or "scheduled" or "posted") return No("This video is with the doctor or already approved. Take it back first.");
             if (v.Status == "rendering") return No("A version is being made right now. Wait for it to finish.");
+            if (v.Kind == "memo") return No("This is a Memo video: save its scenes with PUT memo.");
             if (dto.Plan == null) return No("Send the plan.");
             var problems = VideoStudio.Tidy(dto.Plan, v.Seconds);
             if (problems.Count > 0) return BadRequest(new { message = string.Join(" ", problems), problems });
@@ -476,7 +543,32 @@ namespace SeemanchalOutreach.Api.Controllers
             _app.Get(VideoAssets.MusicKey) is { Length: > 0 } j ? JsonSerializer.Deserialize<List<MusicItem>>(j, VideoStudio.Json) ?? new() : new();
 
         [HttpGet("assets")]
-        public IActionResult Assets() => Ok(new { logo = _app.Get(VideoAssets.LogoKey) is { Length: > 0 }, music = Music() });
+        public IActionResult Assets() => Ok(new { logo = _app.Get(VideoAssets.LogoKey) is { Length: > 0 }, memo = _app.Get(VideoAssets.MemoKey) is { Length: > 0 }, music = Music() });
+
+        [HttpGet("assets/memo")]
+        public async Task<IActionResult> MemoFile(CancellationToken ct)
+        {
+            if (_app.Get(VideoAssets.MemoKey) is not { Length: > 0 } key) return NotFound(new { message = "No Memo picture yet." });
+            var f = await _files.OpenAsync(key, ct);
+            return f == null ? NotFound(new { message = "No Memo picture yet." }) : File(f.Value.Content, "image/png");
+        }
+
+        /// <summary>Memo, the mascot, for the weekly videos: a PNG with a clear background, standing, facing the camera.</summary>
+        [HttpPost("assets/memo")]
+        [RequestSizeLimit(12_000_000)]
+        public async Task<IActionResult> SetMemo([FromForm] IFormFile file, CancellationToken ct)
+        {
+            if (file == null || file.Length == 0) return No("Choose Memo's picture.");
+            if (file.Length > 10_000_000) return No("The picture can be up to 10 MB.");
+            await using var s = file.OpenReadStream();
+            var head = new byte[8];
+            await s.ReadAsync(head, ct);
+            if (!(head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G')) return No("Upload Memo as a PNG with a clear background (not a JPG or a WhatsApp photo).");
+            s.Position = 0;
+            var key = await _files.SaveAsync("brand-videos/assets", "memo.png", s, "image/png", ct);
+            await _app.SetAsync(new Dictionary<string, string?> { [VideoAssets.MemoKey] = key }, Array.Empty<string>(), Me, ct);
+            return Ok(new { memo = true });
+        }
 
         [HttpGet("assets/logo")]
         public async Task<IActionResult> LogoFile(CancellationToken ct)

@@ -162,7 +162,11 @@ namespace SeemanchalOutreach.Api.Services
             string.IsNullOrEmpty(v.FeedbackJson) ? new() : JsonSerializer.Deserialize<List<VideoFeedback>>(v.FeedbackJson, Json) ?? new();
 
         public static VideoPlan? Plan(BrandVideo v) =>
-            string.IsNullOrEmpty(v.PlanJson) ? null : JsonSerializer.Deserialize<VideoPlan>(v.PlanJson, Json);
+            v.Kind == "memo" || string.IsNullOrEmpty(v.PlanJson) ? null : JsonSerializer.Deserialize<VideoPlan>(v.PlanJson, Json);
+
+        /// <summary>The scenes of a Memo video (Kind "memo"); null for a filmed clip.</summary>
+        public static MemoPlan? Memo(BrandVideo v) =>
+            v.Kind != "memo" || string.IsNullOrEmpty(v.PlanJson) ? null : JsonSerializer.Deserialize<MemoPlan>(v.PlanJson, Json);
 
         /// <summary>The spoken words with their times, from Whisper's answer; sentences when it gave no words.</summary>
         public static List<SpokenWord> Words(string? transcriptJson)
@@ -658,6 +662,7 @@ namespace SeemanchalOutreach.Api.Services
 
         private async Task RenderAsync(IServiceProvider sp, IMarketingDbContext db, BrandVideo v, CancellationToken ct)
         {
+            if (v.Kind == "memo") { await RenderMemoAsync(sp, db, v, ct); return; }
             var files = sp.GetRequiredService<IFileStore>();
             var app = sp.GetRequiredService<IAppSettings>();
             var plan = VideoStudio.Plan(v) ?? throw new InvalidOperationException("There is no edit plan to render.");
@@ -722,6 +727,62 @@ namespace SeemanchalOutreach.Api.Services
             _logger.LogInformation("Video {Id}: version {N} rendered ({Shapes})", v.Id, n, string.Join(",", plan.Shapes));
         }
 
+        /// <summary>Copies a stored asset to the work folder once (by its key) and returns the local path.</summary>
+        private static async Task<string?> AssetFileAsync(IFileStore files, string key, string prefix, CancellationToken ct)
+        {
+            var path = Path.Combine(VideoStudio.WorkDir(), prefix + "-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(key)))[..12] + Path.GetExtension(key));
+            if (File.Exists(path)) return path;
+            var f = await files.OpenAsync(key, ct);
+            if (f == null) return null;
+            await using (var s = f.Value.Content) await using (var o = File.Create(path)) await s.CopyToAsync(o, ct);
+            return path;
+        }
+
+        /// <summary>A Memo video: draws the scenes, Memo bouncing on top, music underneath. One tall shape.</summary>
+        private async Task RenderMemoAsync(IServiceProvider sp, IMarketingDbContext db, BrandVideo v, CancellationToken ct)
+        {
+            var files = sp.GetRequiredService<IFileStore>();
+            var app = sp.GetRequiredService<IAppSettings>();
+            var plan = VideoStudio.Memo(v) ?? throw new InvalidOperationException("There are no scenes to make.");
+            var problems = MemoStudio.Tidy(plan);
+            if (problems.Count > 0) throw new InvalidOperationException(string.Join(" ", problems));
+            if (app.Get(VideoAssets.MemoKey) is not { Length: > 0 } memoKey)
+            {
+                v.Status = "ready"; v.Error = "Upload Memo's picture first (Brand Studio → Videos → Logo and music → Memo)."; v.WorkStartedAt = null; v.Attempts = 0;
+                v.UpdatedAt = DateTime.UtcNow; await db.SaveChangesAsync(ct); return;
+            }
+            var memo = await AssetFileAsync(files, memoKey, "memo", ct) ?? throw new InvalidOperationException("Memo's picture is no longer stored. Upload it again.");
+            string? music = plan.Music?.Key is { Length: > 0 } mk ? await AssetFileAsync(files, mk, "music", ct) : null;
+            var dir = VideoStudio.WorkDir();
+            var versions = VideoStudio.Versions(v);
+            var n = versions.Count == 0 ? 1 : versions.Max(x => x.N) + 1;
+            var (under, over) = MemoStudio.Ass(plan, v.Lang);
+            var underPath = Path.Combine(dir, $"memo-{v.Id:N}-u.ass"); var overPath = Path.Combine(dir, $"memo-{v.Id:N}-o.ass");
+            await File.WriteAllTextAsync(underPath, under, new UTF8Encoding(false), ct);
+            await File.WriteAllTextAsync(overPath, over, new UTF8Encoding(false), ct);
+            var outPath = Path.Combine(dir, $"out-{v.Id:N}-{n}-9x16.mp4");
+            var (code, err) = await VideoStudio.RunAsync("ffmpeg", MemoStudio.RenderArgs(plan, memo, underPath, overPath, null, music, outPath), TimeSpan.FromMinutes(20), ct);
+            if (code != 0 || !File.Exists(outPath)) throw new InvalidOperationException("The render didn't finish: " + (err.Length > 300 ? err[..300] : err).Trim());
+            var poster = Path.Combine(dir, $"out-{v.Id:N}-{n}-9x16.jpg");
+            await VideoStudio.RunAsync("ffmpeg", new[] { "-y", "-hide_banner", "-loglevel", "error", "-ss", "1.8", "-i", outPath, "-frames:v", "1", "-q:v", "4", poster }, TimeSpan.FromMinutes(2), ct);
+            string key;
+            await using (var o = File.OpenRead(outPath)) key = await files.SaveAsync("brand-videos/renders", $"memo-{Slug(v.Title)}-v{n}.mp4", o, "video/mp4", ct);
+            string? posterKey = null;
+            if (File.Exists(poster)) { await using var pf = File.OpenRead(poster); posterKey = await files.SaveAsync("brand-videos/renders", $"memo-{Slug(v.Title)}-v{n}.jpg", pf, "image/jpeg", ct); }
+            var bytes = new FileInfo(outPath).Length;
+            File.Move(outPath, Path.Combine(dir, VideoFiles.CacheName(key)), true);
+            try { File.Delete(underPath); File.Delete(overPath); if (File.Exists(poster)) File.Delete(poster); } catch (IOException) { }
+            var len = Math.Round(MemoStudio.Length(plan), 2);
+            versions.Add(new VideoVersion { N = n, PlanVersion = v.PlanVersion, Shape = "9x16", Key = key, PosterKey = posterKey, Seconds = len, Bytes = bytes, Width = MemoStudio.W, Height = MemoStudio.H });
+            v.VersionsJson = JsonSerializer.Serialize(versions, VideoStudio.Json);
+            v.Seconds = len; v.Width = MemoStudio.W; v.Height = MemoStudio.H;
+            var fb = VideoStudio.Feedback(v);
+            if (fb.Any(f => !f.Done)) { foreach (var f in fb) f.Done = true; v.FeedbackJson = JsonSerializer.Serialize(fb, VideoStudio.Json); }
+            v.Status = "review"; v.Error = null; v.WorkStartedAt = null; v.Attempts = 0; v.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            _logger.LogInformation("Memo video {Id}: version {N} made ({Seconds:0.0}s)", v.Id, n, len);
+        }
+
         public static string Slug(string title)
         {
             var s = new string((title ?? "video").ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
@@ -736,6 +797,8 @@ namespace SeemanchalOutreach.Api.Services
     {
         public const string LogoKey = "video.logoKey";
         public const string MusicKey = "video.music";
+        /// <summary>Memo, the hospital's mascot, as a PNG with a clear background.</summary>
+        public const string MemoKey = "video.memoKey";
     }
 
     /// <summary>Local copies of rendered files, so the player can seek and the posting worker can upload.</summary>
