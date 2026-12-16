@@ -41,5 +41,22 @@ namespace SeemanchalOutreach.Tests
         [InlineData("+919609926820")]
         [InlineData("A")]
         public void Not_names(string text) => Assert.Null(WaBookingBot.CleanName(text));
+    
+
+        [Theory]
+        [InlineData("Rahul Kumar, 45, male, kal", "Rahul Kumar", 45, "M", "2026-12-16")]
+        [InlineData("salma khatoon 38 mahila 18 dec pathri", "Salma Khatoon", 38, "F", "2026-12-18")]
+        [InlineData("mera naam Tabrez Alam hai, umar 52 saal, purush, shukravar ko aana hai", "Tabrez Alam", 52, "M", "2026-12-18")]
+        [InlineData("सलमा खातून 40 महिला कल", "सलमा खातून", 40, "F", "2026-12-16")]
+        [InlineData("45 male", null, 45, "M", null)]
+        [InlineData("kal", null, null, null, "2026-12-16")]
+        public void One_message_gives_all_details(string text, string? name, int? age, string? sex, string? day)
+        {
+            var d = WaBookingBot.ReadDetails(text, Today);
+            Assert.Equal((name, age, sex, day), (d.Name, d.Age, d.Sex, d.Day?.ToString("yyyy-MM-dd")));
+        }
+
+        [Fact]
+        public void Team_can_fix_the_day() => Assert.True(WaBookingBot.ReadDetails("Rizwan, 60, male, team bataye", Today).AnyDay);
     }
 }

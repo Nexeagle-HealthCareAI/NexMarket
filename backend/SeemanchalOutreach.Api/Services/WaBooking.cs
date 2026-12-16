@@ -9,8 +9,9 @@ namespace SeemanchalOutreach.Api.Services
 {
     /// <summary>
     /// Booking an OPD appointment inside WhatsApp. The instant reply to a new message carries an "Appointment lein"
-    /// button; a tap starts a short chat: name, male or female, age, day (the doctor's next OPD days from 1HMS), the
-    /// problem and the town. Only the name is needed; everything else can be skipped, and the number is their WhatsApp.
+    /// button; a tap starts a two-step chat. Step 1 asks, in one message, for what 1HMS needs (name, age, male or female,
+    /// day) and the person types it all in one reply; only what is missing is asked again. Step 2 shows it to confirm.
+    /// The number is their WhatsApp; a day closed in 1HMS is asked again with the open days.
     /// At the end it books the appointment in 1HMS (HmsService), moves the lead to Appointment, tells the desk and
     /// confirms in the same chat. A day left to the team is not booked: the desk calls to fix it.
     /// </summary>
@@ -77,6 +78,8 @@ namespace SeemanchalOutreach.Api.Services
         private Task Ask(string phone, object interactive, string preview, Guid? leadId, CancellationToken ct) => _outbox.SendInteractiveAsync(phone, interactive, preview, Source, null, leadId, ct);
 
         // ───────────────────────────── The chat ─────────────────────────────
+        // Two steps. 1: one message asks for everything needed (name, age, male or female, day) and the person types it
+        // in one reply; whatever is missing is asked for again, only that. 2: a summary to confirm, then the booking.
 
         private static readonly HashSet<string> CancelWords = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -94,13 +97,12 @@ namespace SeemanchalOutreach.Api.Services
             var t = (text ?? "").Trim();
             var leadId = lead?.Id;
 
-            if (replyId == "bk_start" || replyId == "bk_edit")
+            if (replyId == "bk_start")
             {
                 if (flow == null) { flow = new WaBookingFlow { Phone = phone }; _db.WaBookingFlows.Add(flow); }
-                flow.LeadId = leadId; flow.Step = "name"; flow.Age = null; flow.Sex = null; flow.Day = null; flow.Problem = null; flow.Town = null;
+                flow.LeadId = leadId; flow.Step = "details"; flow.Name = null; flow.Age = null; flow.Sex = null; flow.Day = null; flow.Problem = null; flow.Town = null;
                 flow.HmsBookingId = null; flow.DoneAt = null; flow.StartedAt = now; flow.UpdatedAt = now;
-                if (replyId == "bk_start") flow.Name = null;
-                await AskNameAsync(flow, flow.Name ?? profileName ?? (lead != null && !lead.Name.StartsWith('+') ? lead.Name : null), replyId == "bk_edit", ct);
+                await Say(phone, AskAllText, leadId, ct);
                 return true;
             }
             if (flow == null || flow.Step is "done" or "cancelled" || flow.UpdatedAt < now - Idle) return false;
@@ -114,171 +116,98 @@ namespace SeemanchalOutreach.Api.Services
                 await Say(phone, "Theek hai, abhi booking rok di hai. Jab chahein yahan likh dijiye, team madad karegi.", leadId, ct);
                 return true;
             }
-            var skip = replyId == "bk_skip";
-            if (replyId != null && !Expected(flow.Step, replyId)) { await AskAgainAsync(flow, profileName, ct); return true; } // a button from an earlier question
-
-            switch (flow.Step)
+            if (replyId == "bk_edit")
             {
-                case "name":
+                flow.Step = flow.Day == null && flow.Step == "confirm_anyday" ? "details_anyday" : "details";
+                await Say(phone, "Jo badalna hai wahi likh dijiye, jaise: *parso* ya *umar 52* ya *naam Salma Khatoon*.", leadId, ct);
+                return true;
+            }
+            var confirming = flow.Step is "confirm" or "confirm_anyday";
+            if (confirming && (replyId == "bk_ok" || (replyId == null && Yes.IsMatch(t)))) return await BookAsync(flow, lead, ct);
+            if (replyId != null) { await NextAsync(flow, ct); return true; } // a button from an earlier question
+
+            // Anything typed (in step 1, or a correction in step 2) is read for all the details at once; later answers replace earlier ones.
+            var d = ReadDetails(t, DateOnly.FromDateTime(IstClock.NowIst));
+            // A question or a long message with none of the details isn't an answer: the desk (or the usual replies) take it.
+            if (d.Name == null && d.Age == null && d.Sex == null && d.Day == null && !d.AnyDay && (t.Contains('?') || t.Length > 80)) return false;
+            var anyDay = flow.Step.EndsWith("_anyday", StringComparison.Ordinal) || d.AnyDay;
+            if (d.Name != null) flow.Name = d.Name;
+            if (d.Age != null) flow.Age = d.Age;
+            if (d.Sex != null) flow.Sex = d.Sex;
+            if (d.Problem != null) flow.Problem = d.Problem;
+            if (d.Day != null) { flow.Day = d.Day; anyDay = false; }
+            else if (d.AnyDay) flow.Day = null;
+            flow.Step = anyDay ? "details_anyday" : "details";
+
+            // A day the doctor has no OPD (by 1HMS) is asked again, with the open days.
+            if (flow.Day is DateOnly picked)
+            {
+                var open = await OpenDaysAsync(ct);
+                if (open.Count > 0 && !open.Contains(picked) && picked <= open.Max())
                 {
-                    var name = replyId == "bk_name_wa" ? CleanName(flow.Name ?? profileName ?? lead?.Name) : CleanName(t);
-                    if (name == null) { await AskNameAsync(flow, profileName, true, ct); return true; }
-                    flow.Name = name;
-                    flow.Step = "sex";
-                    await Ask(phone, Buttons($"Shukriya. {FirstName(name)} ji male hain ya female?\nUmar bhi likh sakte hain, jaise: 45 male", ("bk_sex_M", "Male"), ("bk_sex_F", "Female"), ("bk_skip", "Chhod dein")),
-                        $"{FirstName(name)} ji male hain ya female? Umar bhi likh sakte hain.\n[ Male ] [ Female ] [ Chhod dein ]", leadId, ct);
+                    flow.Day = null;
+                    await Say(phone, $"{picked.ToString("ddd d MMM", CultureInfo.InvariantCulture)} ko Dr Noori ka OPD nahi hai. Inme se koi din likh dijiye: {DayList(open)}", leadId, ct);
                     return true;
-                }
-                case "sex":
-                {
-                    if (replyId == "bk_sex_M") flow.Sex = "M";
-                    else if (replyId == "bk_sex_F") flow.Sex = "F";
-                    else if (!skip)
-                    {
-                        var (age, sex) = ParseAgeSex(t);
-                        flow.Age = age ?? flow.Age; flow.Sex = sex ?? flow.Sex;
-                    }
-                    if (flow.Age == null && !skip && flow.Sex != null && replyId != null)
-                    {
-                        flow.Step = "age";
-                        await Ask(phone, Buttons("Umar kitni hai? Sirf number likhiye, jaise 45.", ("bk_skip", "Chhod dein")), "Umar kitni hai?\n[ Chhod dein ]", leadId, ct);
-                        return true;
-                    }
-                    await AskDayAsync(flow, ct);
-                    return true;
-                }
-                case "age":
-                {
-                    if (!skip)
-                    {
-                        var (age, sex) = ParseAgeSex(t);
-                        if (age == null) { await Ask(phone, Buttons("Umar number mein likhiye, jaise 45. Na batana ho to Chhod dein dabaiye.", ("bk_skip", "Chhod dein")), "Umar number mein likhiye.\n[ Chhod dein ]", leadId, ct); return true; }
-                        flow.Age = age; flow.Sex ??= sex;
-                    }
-                    await AskDayAsync(flow, ct);
-                    return true;
-                }
-                case "day":
-                {
-                    if (replyId == "bk_day_any") flow.Day = null;
-                    else if (replyId != null && replyId.StartsWith("bk_day_") && DateOnly.TryParseExact(replyId[7..], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) flow.Day = d;
-                    else
-                    {
-                        var d2 = ParseDay(t);
-                        if (d2 == null) { await AskDayAsync(flow, ct, again: true); return true; }
-                        flow.Day = d2;
-                    }
-                    flow.Step = "problem";
-                    await Ask(phone, List("Kis takleef ke liye dikhana hai?", "Takleef chunein", "Takleef", Problems), "Kis takleef ke liye dikhana hai? Apne shabdon mein bhi likh sakte hain.\n[ Takleef chunein ]", leadId, ct);
-                    return true;
-                }
-                case "problem":
-                {
-                    flow.Problem = replyId switch
-                    {
-                        "bk_pr_stone" => "Kidney / pathri", "bk_pr_urine" => "Peshab ki takleef", "bk_pr_prostate" => "Prostate", "bk_pr_other" => "Doosri takleef",
-                        "bk_skip" => null, _ => t.Length is > 0 and <= 160 ? t : t.Length > 160 ? t[..160] : null,
-                    };
-                    flow.Step = "town";
-                    await Ask(phone, Buttons("Aap kis jagah se hain? Gaon ya shahar ka naam likhiye.", ("bk_skip", "Chhod dein")), "Aap kis jagah se hain?\n[ Chhod dein ]", leadId, ct);
-                    return true;
-                }
-                case "town":
-                {
-                    if (!skip)
-                    {
-                        if (t.Length is < 2 or > 60 || t.Contains('?')) { await Ask(phone, Buttons("Sirf gaon ya shahar ka naam likhiye, jaise Purnia.", ("bk_skip", "Chhod dein")), "Gaon ya shahar ka naam likhiye.\n[ Chhod dein ]", leadId, ct); return true; }
-                        flow.Town = t;
-                    }
-                    flow.Step = "confirm";
-                    await AskConfirmAsync(flow, ct);
-                    return true;
-                }
-                case "confirm":
-                {
-                    if (replyId != "bk_ok")
-                    {
-                        if (Regex.IsMatch(t, @"^(haan|han|ha|yes|ok|okay|theek|thik|हाँ|हां|ठीक)\b", RegexOptions.IgnoreCase)) return await BookAsync(flow, lead, ct);
-                        await AskConfirmAsync(flow, ct);
-                        return true;
-                    }
-                    return await BookAsync(flow, lead, ct);
                 }
             }
-            return false;
+            await NextAsync(flow, ct);
+            return true;
         }
 
-        /// <summary>Which buttons answer each question (anything else is an old button, and the question is asked again).</summary>
-        private static bool Expected(string step, string id) => step switch
-        {
-            "name" => id == "bk_name_wa",
-            "sex" => id is "bk_sex_M" or "bk_sex_F" or "bk_skip",
-            "age" => id == "bk_skip",
-            "day" => id.StartsWith("bk_day_", StringComparison.Ordinal),
-            "problem" => id.StartsWith("bk_pr_", StringComparison.Ordinal) || id == "bk_skip",
-            "town" => id == "bk_skip",
-            "confirm" => id == "bk_ok",
-            _ => false,
-        };
+        private static readonly Regex Yes = new(@"^(haan|han|ha|haa|yes|ok|okay|theek|thik|sahi|book|हाँ|हां|ठीक|सही)\b", RegexOptions.IgnoreCase);
 
-        private Task AskAgainAsync(WaBookingFlow flow, string? profileName, CancellationToken ct) => flow.Step switch
-        {
-            "name" => AskNameAsync(flow, flow.Name ?? profileName, true, ct),
-            "day" => AskDayAsync(flow, ct, again: true),
-            "confirm" => AskConfirmAsync(flow, ct),
-            "sex" => Ask(flow.Phone, Buttons("Male hain ya female? Umar bhi likh sakte hain, jaise: 45 male", ("bk_sex_M", "Male"), ("bk_sex_F", "Female"), ("bk_skip", "Chhod dein")), "Male hain ya female?\n[ Male ] [ Female ] [ Chhod dein ]", flow.LeadId, ct),
-            "age" => Ask(flow.Phone, Buttons("Umar kitni hai? Sirf number likhiye, jaise 45.", ("bk_skip", "Chhod dein")), "Umar kitni hai?\n[ Chhod dein ]", flow.LeadId, ct),
-            "problem" => Ask(flow.Phone, List("Kis takleef ke liye dikhana hai?", "Takleef chunein", "Takleef", Problems), "Kis takleef ke liye dikhana hai?\n[ Takleef chunein ]", flow.LeadId, ct),
-            _ => Ask(flow.Phone, Buttons("Aap kis jagah se hain? Gaon ya shahar ka naam likhiye.", ("bk_skip", "Chhod dein")), "Aap kis jagah se hain?\n[ Chhod dein ]", flow.LeadId, ct),
-        };
+        private const string AskAllText =
+            "Appointment ke liye ek hi message mein ye likh dijiye:\n\n1. Patient ka naam\n2. Umar\n3. Male ya female\n4. Kis din aana hai (aaj, kal, parso ya date)\n\n" +
+            "Jaise: *Rahul Kumar, 45, male, kal*\n\nDin team se tay karwana ho to din ki jagah *team bataye* likhiye. OPD roz 10 se 4 baje.";
 
-        private static readonly (string, string, string?)[] Problems =
+        /// <summary>What is still missing, in the words the question uses.</summary>
+        private static List<string> Missing(WaBookingFlow f)
         {
-            ("bk_pr_stone", "Kidney / pathri", null), ("bk_pr_urine", "Peshab ki takleef", "Jalan, baar-baar, ruk-ruk kar"), ("bk_pr_prostate", "Prostate", null),
-            ("bk_pr_other", "Doosri takleef", null), ("bk_skip", "Chhod dein", null),
-        };
-
-        private Task AskNameAsync(WaBookingFlow flow, string? suggested, bool again, CancellationToken ct)
-        {
-            var intro = again ? "Patient ka naam likhiye." : "Theek hai, appointment ke liye bas kuch baatein. Sirf naam zaroori hai, baaki chhod bhi sakte hain.\n\nPatient ka naam kya hai?";
-            var name = CleanName(suggested);
-            if (name != null)
-                return Ask(flow.Phone, Buttons(intro + "\n\nAapka hi appointment hai to neeche dabaiye, warna naam likhiye.", ("bk_name_wa", name)), intro + $"\n[ {name} ]", flow.LeadId, ct);
-            return Say(flow.Phone, intro, flow.LeadId, ct);
+            var m = new List<string>();
+            if (f.Name == null) m.Add("patient ka naam");
+            if (f.Age == null) m.Add("umar");
+            if (f.Sex == null) m.Add("male ya female");
+            if (f.Day == null && f.Step != "details_anyday" && f.Step != "confirm_anyday") m.Add("kis din aana hai (aaj, kal, parso ya date)");
+            return m;
         }
 
-        /// <summary>The next OPD days (up to 7), from the doctor's schedule in 1HMS when it answers in time.</summary>
-        private async Task AskDayAsync(WaBookingFlow flow, CancellationToken ct, bool again = false)
+        /// <summary>Asks for only what is missing, or moves to the confirmation when nothing is.</summary>
+        private Task NextAsync(WaBookingFlow flow, CancellationToken ct)
         {
-            flow.Step = "day";
+            if (flow.Step is "confirm" or "confirm_anyday") return AskConfirmAsync(flow, ct);
+            var missing = Missing(flow);
+            if (missing.Count == 0)
+            {
+                flow.Step = flow.Day == null ? "confirm_anyday" : "confirm";
+                return AskConfirmAsync(flow, ct);
+            }
+            var got = flow.Name != null || flow.Age != null || flow.Sex != null || flow.Day != null;
+            var list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.Take(missing.Count - 1)) + " aur " + missing[^1];
+            var text = got ? $"Shukriya{(flow.Name != null ? $" {FirstName(flow.Name)} ji" : "")}. Bas {list} bhi likh dijiye." : AskAllText;
+            return Say(flow.Phone, text, flow.LeadId, ct);
+        }
+
+        /// <summary>The doctor's OPD days in the next 12, from 1HMS when it answers within 5 seconds (empty when it doesn't).</summary>
+        private async Task<List<DateOnly>> OpenDaysAsync(CancellationToken ct)
+        {
             var nowIst = IstClock.NowIst;
             var today = DateOnly.FromDateTime(nowIst);
             var first = nowIst.Hour < 14 ? today : today.AddDays(1);
             var days = Enumerable.Range(0, 12).Select(i => first.AddDays(i)).ToList();
-            var hours = new Dictionary<DateOnly, string?>();
             var cfg = _hms.Cfg;
-            if (cfg.Ready)
-            {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromSeconds(5));
-                var checks = days.ToDictionary(d => d, d => _hms.AvailabilityAsync(cfg.DoctorId!, d, cts.Token));
-                try { await Task.WhenAll(checks.Values); } catch { /* a slow or failed check just keeps that day */ }
-                foreach (var (d, task) in checks)
-                {
-                    if (!task.IsCompletedSuccessfully) continue;
-                    var (ok, _, shifts, err) = task.Result;
-                    if (err == null && ok == false) hours[d] = "no";
-                    else if (shifts.Count > 0)
-                        hours[d] = string.Join(", ", shifts.Select(s => s.GetType().GetProperty("start")?.GetValue(s) + "–" + s.GetType().GetProperty("end")?.GetValue(s)));
-                }
-            }
-            var open = days.Where(d => !(hours.TryGetValue(d, out var h) && h == "no")).Take(7).ToList();
-            var rows = open.Select(d => ($"bk_day_{d:yyyy-MM-dd}",
-                (d == today ? "Aaj · " : d == today.AddDays(1) ? "Kal · " : "") + d.ToString("ddd d MMM", CultureInfo.InvariantCulture),
-                (string?)(hours.TryGetValue(d, out var h) && h != null ? "OPD " + h : "OPD 10 am – 4 pm"))).ToList();
-            rows.Add(("bk_day_any", "Team din tay kare", "Team call karke batayegi"));
-            var body = again ? "Din list se chuniye, ya likhiye jaise: kal, parso, 18 Dec." : "Kis din aana theek rahega? Dr Md Taquedis Noori ke OPD ke din:";
-            await Ask(flow.Phone, List(body, "Din chunein", "OPD ke din", rows), body + "\n" + string.Join("\n", rows.Select(r => "• " + r.Item2)), flow.LeadId, ct);
+            if (!cfg.Ready) return new();
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(5));
+            var checks = days.ToDictionary(d => d, d => _hms.AvailabilityAsync(cfg.DoctorId!, d, cts.Token));
+            try { await Task.WhenAll(checks.Values); } catch { /* a slow or failed check just keeps that day */ }
+            if (checks.Values.All(c => !c.IsCompletedSuccessfully)) return new();
+            return checks.Where(c => !(c.Value.IsCompletedSuccessfully && c.Value.Result.Error == null && c.Value.Result.Available == false)).Select(c => c.Key).OrderBy(d => d).ToList();
+        }
+
+        private static string DayList(List<DateOnly> days)
+        {
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            return string.Join(", ", days.Take(6).Select(d => (d == today ? "aaj " : d == today.AddDays(1) ? "kal " : "") + d.ToString("ddd d MMM", CultureInfo.InvariantCulture)));
         }
 
         private Task AskConfirmAsync(WaBookingFlow flow, CancellationToken ct)
@@ -288,7 +217,6 @@ namespace SeemanchalOutreach.Api.Services
             if (who.Length > 0) lines.Add($"🧑 {who}");
             lines.Add(flow.Day != null ? $"📅 Din: {flow.Day.Value.ToString("dddd, d MMM", CultureInfo.InvariantCulture)}, OPD 10 am – 4 pm" : "📅 Din: team call karke tay karegi");
             if (flow.Problem != null) lines.Add($"🩺 Takleef: {flow.Problem}");
-            if (flow.Town != null) lines.Add($"📍 Jagah: {flow.Town}");
             lines.Add("");
             lines.Add("Dr Md Taquedis Noori (MCh Urologist)");
             lines.Add("Glisan Akbari Super Speciality Hospital, Line Bazar, Purnia");
@@ -366,6 +294,73 @@ namespace SeemanchalOutreach.Api.Services
         }
 
         // ───────────────────────────── Reading answers ─────────────────────────────
+
+        public sealed record Details(string? Name, int? Age, string? Sex, DateOnly? Day, bool AnyDay, string? Problem);
+
+        private static readonly Regex DayWords = new(
+            @"\b(aaj|aj|today|parso|parson|day after tomorrow|kal|tomorrow)\b|(?<![\u0900-\u097F])(आज|परसों|कल)(?![\u0900-\u097F])" +
+            @"|\b\d{1,2}\s*(?:[/\-.]\s*\d{1,2}|\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|\s*(?:tarikh|tareekh|tarik|date|तारीख))\b" +
+            @"|\b(somvar|somwar|monday|mangalvar|mangalwar|mangal|tuesday|budhvar|budhwar|budh|wednesday|guruvar|guruwar|brihaspativar|thursday|shukravar|shukrawar|jumma|juma|friday|shanivar|shaniwar|saturday|ravivar|raviwar|itwar|etwar|sunday)\b",
+            RegexOptions.IgnoreCase);
+        private static readonly Regex AnyDayWords = new(@"\b(team\s*(bataye|batayegi|bata\s*de|tay\s*kare)|koi\s*bhi\s*din|kabhi\s*bhi|any\s*day)\b|टीम बताए|कोई भी दिन", RegexOptions.IgnoreCase);
+        private static readonly Regex SexWords = new(@"\b(female|male|mahila|aurat|ladki|stri|purush|aadmi|admi|ladka|mard|f|m)\b|(?<![\u0900-\u097F])(महिला|औरत|लड़की|स्त्री|पुरुष|आदमी|लड़का|मर्द)(?![\u0900-\u097F])", RegexOptions.IgnoreCase);
+        private static readonly Regex AgeWords = new(@"\b(?:umar|umr|age|aayu)?\s*[:\-]?\s*(\d{1,3})\s*(?:saal|sal|years?|yrs?|y|वर्ष|साल)?\b", RegexOptions.IgnoreCase);
+        private static readonly Regex ProblemWords = new(@"\b(pathri|pathar|patthar|stone|kidney|peshab|pesab|urine|jalan|prostate|khoon|dard|infection)\b[^,\n]*|पथरी|पेशाब|प्रोस्टेट|जलन", RegexOptions.IgnoreCase);
+        private static readonly Regex Filler = new(
+            @"\b(mera|meri|mere|naam|name|patient|ka|ki|ke|ko|hai|he|h|hain|aana|aaunga|aayenge|ayenge|aaenge|din|date|appointment|ji|jee|se|me|mein|liye|for|on|aur|and|umar|umr|age|saal|sal|years?|yrs?|is|my|the|of|at|chahiye|dikhana|dikhane|book|karna|karein|kar|do|de|dijiye)\b|मेरा|नाम|का|की|के|को|है|और|साल|उम्र|दिन",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// All the details from one typed message, such as "Rahul Kumar, 45, male, kal" or "salma khatoon 38 mahila 18 dec pathri".
+        /// The day is read first (so "18 dec" isn't taken for an age), then male or female, the age, the problem, and what is left is the name.
+        /// </summary>
+        public static Details ReadDetails(string text, DateOnly today)
+        {
+            var t = " " + (text ?? "").Replace('\n', ',') + " ";
+            DateOnly? day = null;
+            var anyDay = AnyDayWords.IsMatch(t);
+            t = AnyDayWords.Replace(t, " ");
+            var dm = DayWords.Match(t);
+            if (dm.Success)
+            {
+                var raw = Regex.Replace(dm.Value, @"\s*(tarikh|tareekh|tarik|date|तारीख)", "", RegexOptions.IgnoreCase).Trim();
+                day = ParseDay(raw, today) ?? WeekDay(raw, today);
+                if (day != null) t = t.Remove(dm.Index, dm.Length).Insert(dm.Index, " ");
+            }
+            string? sex = null;
+            var sm = SexWords.Match(t);
+            if (sm.Success) { sex = ParseAgeSex(sm.Value).Sex; t = t.Remove(sm.Index, sm.Length).Insert(sm.Index, " "); }
+            int? age = null;
+            foreach (Match m in AgeWords.Matches(t))
+                if (int.TryParse(m.Groups[1].Value, out var a) && a is >= 1 and <= 110) { age = a; t = t.Remove(m.Index, m.Length).Insert(m.Index, " "); break; }
+            string? problem = null;
+            var pm = ProblemWords.Match(t);
+            if (pm.Success) { problem = pm.Value.Trim(' ', ',', '.'); if (problem.Length > 160) problem = problem[..160]; t = t.Remove(pm.Index, pm.Length).Insert(pm.Index, " "); }
+            var rest = Filler.Replace(t, " ");
+            rest = Regex.Replace(rest, @"[,;:.!\-/()]+", " ");
+            rest = Regex.Replace(rest, @"\s+", " ").Trim();
+            // "rahul kumar" → "Rahul Kumar"; a name typed with capitals or in Hindi stays as typed.
+            if (Regex.IsMatch(rest, "[a-z]") && rest == rest.ToLowerInvariant()) rest = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(rest);
+            var name = rest.Length > 0 ? CleanName(rest) : null;
+            return new Details(name, age, sex, day, anyDay && day == null, problem);
+        }
+
+        /// <summary>"somvar", "friday", "jumma": the next such day (today counts if it is that day).</summary>
+        public static DateOnly? WeekDay(string s, DateOnly today)
+        {
+            var t = s.Trim().ToLowerInvariant();
+            DayOfWeek? want =
+                Regex.IsMatch(t, "^(somvar|somwar|monday)") ? DayOfWeek.Monday :
+                Regex.IsMatch(t, "^(mangal|tuesday)") ? DayOfWeek.Tuesday :
+                Regex.IsMatch(t, "^(budh|wednesday)") ? DayOfWeek.Wednesday :
+                Regex.IsMatch(t, "^(guru|brihaspati|thursday)") ? DayOfWeek.Thursday :
+                Regex.IsMatch(t, "^(shukra|jumm?a|friday)") ? DayOfWeek.Friday :
+                Regex.IsMatch(t, "^(shani|saturday)") ? DayOfWeek.Saturday :
+                Regex.IsMatch(t, "^(ravi|itwar|etwar|sunday)") ? DayOfWeek.Sunday : null;
+            if (want == null) return null;
+            for (var i = 0; i < 7; i++) if (today.AddDays(i).DayOfWeek == want) return today.AddDays(i);
+            return null;
+        }
 
         private static string FirstName(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
 
