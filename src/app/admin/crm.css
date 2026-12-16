@@ -6371,3 +6371,17 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .td-act { min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 .td-act:hover { background: var(--accent); color: #fff; }
 .td-clear { display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 20px 16px; color: var(--ok-ink); }
+
+/* SEO → AI answers: Google AI figures and Bing citations; SEO → Rules check */
+.seo-figs em { font-style: normal; font-size: 12px; }
+.seo-up { color: var(--ok, #1f7a4d); }
+.seo-down { color: var(--bad, #b3261e); }
+.seo-ai-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding-top: 6px; }
+.seo-ai-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; min-width: 0; }
+.seo-ai-bars span { display: block; width: 100%; max-width: 36px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.seo-ai-bars small { font-size: 11px; color: var(--text-2); }
+.seo-ai-pages td:first-child { word-break: break-all; }
+.seo-ai-pages td:not(:first-child), .seo-ai-pages th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.seo-rule-hit { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; display: grid; gap: 4px; }
+.seo-rule-hit q { font-size: 14px; quotes: '“' '”'; }
+.seo-rule-hit span { font-size: 13px; color: var(--text-2); }

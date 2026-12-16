@@ -705,7 +705,48 @@ namespace SeemanchalOutreach.Api.Services
                         points.Add(new Point(day, dim, null, "position_x_impr", GoogleApi.Num(row, "position") * impr));
                     }
             }
+            await GscAiAsync(cfg, url, from, to, points, ct);
             return (points, null);
+        }
+
+        /// <summary>Google keeps AI Overview and AI Mode figures from this day on.</summary>
+        public static readonly DateOnly GscAiFrom = new(2026, 5, 18);
+
+        /// <summary>
+        /// Clicks and impressions in Google's AI features (AI Overviews and AI Mode together; Google doesn't split them),
+        /// per day and per page, saved as ai_clicks and ai_impressions. Google gives no search terms or position here.
+        /// The first time, everything back to 18 May 2026 is read. A failure keeps the rest of Search Console.
+        /// </summary>
+        private async Task GscAiAsync(GoogleConfig cfg, string url, DateOnly from, DateOnly to, List<Point> points, CancellationToken ct)
+        {
+            var have = await _db.ChannelMetrics.AnyAsync(m => m.Source == "gsc" && m.Metric == "ai_impressions", ct);
+            var start = have ? from : GscAiFrom;
+            if (start < GscAiFrom) start = GscAiFrom;
+            if (start > to) return;
+            foreach (var (dims, prefix) in new[] { (new[] { "date" }, (string?)null), (new[] { "date", "page" }, "page:") })
+            {
+                for (int startRow = 0; startRow < 50000; startRow += 25000)
+                {
+                    var r = await _api.PostAsync(cfg, url, new { startDate = D(start), endDate = D(to), type = "web", scope = "generativeAi", dimensions = dims, rowLimit = 25000, startRow }, ct);
+                    if (!r.Ok || r.Doc == null) { _log.LogWarning("Search Console AI figures: {Error}", r.Error); return; }
+                    int n = 0;
+                    using (r.Doc)
+                        foreach (var row in Rows(r.Doc.RootElement))
+                        {
+                            n++;
+                            if (Key(row, 0) is not string k || !DateOnly.TryParse(k, CultureInfo.InvariantCulture, out var day)) continue;
+                            var dim = "";
+                            if (prefix != null)
+                            {
+                                if (Key(row, 1) is not string v) continue;
+                                dim = prefix + (Attribution.PathOf(v) ?? v);
+                            }
+                            points.Add(new Point(day, dim, null, "ai_clicks", GoogleApi.Num(row, "clicks")));
+                            points.Add(new Point(day, dim, null, "ai_impressions", GoogleApi.Num(row, "impressions")));
+                        }
+                    if (n < 25000) break;
+                }
+            }
         }
 
         // ─── Google Analytics 4 ───

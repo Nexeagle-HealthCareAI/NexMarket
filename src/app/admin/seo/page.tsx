@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, TrendingUp } from 'lucide-react';
+import { Bot, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
@@ -15,6 +15,7 @@ import { SeoListingExtras, type ListingExtrasData } from '@/components/crm/seo/L
 import { SeoAuthorityTab, type AuthorityData } from '@/components/crm/seo/Authority';
 import { SeoLinksCard, SeoMapCard } from '@/components/crm/seo/Maps';
 import { SeoAiTab, type AiData } from '@/components/crm/seo/AiAnswers';
+import { SeoComplianceTab, type ComplianceData } from '@/components/crm/seo/Compliance';
 import { SeoReportView, monthText, type ReportData } from '@/components/crm/seo/Report';
 import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/shared';
 
@@ -25,6 +26,7 @@ const TABS = [
   { key: 'listing', label: 'Google listing', icon: MapPin },
   { key: 'authority', label: 'Authority', icon: Link2 },
   { key: 'ai', label: 'AI answers', icon: Bot },
+  { key: 'rules', label: 'Rules check', icon: ShieldCheck },
   { key: 'report', label: 'Reports', icon: FileText },
 ] as const;
 type TabKey = typeof TABS[number]['key'];
@@ -73,6 +75,13 @@ function AiTab({ toast, editable, reloadKey }: { toast: (m: string) => void; edi
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
   return <SeoAiTab data={data} editable={editable} onChanged={() => void reload()} toast={toast} />;
+}
+
+function RulesTab({ reloadKey }: { reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<ComplianceData>('/api/v1/seo/compliance'), [reloadKey]);
+  if (loading && !data) return <Skeleton h={420} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
+  return <SeoComplianceTab data={data} />;
 }
 
 /** The last 12 months, newest first (India time). */
@@ -142,6 +151,7 @@ function Seo() {
       {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} editable={editable} canPublish={canEdit(access, 'website_publish')} reloadKey={reloadKey} />}
       {tab === 'authority' && <AuthorityTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
       {tab === 'ai' && <AiTab toast={showToast} editable={editable} reloadKey={reloadKey} />}
+      {tab === 'rules' && <RulesTab reloadKey={reloadKey} />}
       {tab === 'report' && <ReportTab toast={showToast} reloadKey={reloadKey} />}
       {toast}
     </main>

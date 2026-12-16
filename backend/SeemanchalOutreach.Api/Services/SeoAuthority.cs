@@ -49,6 +49,28 @@ namespace SeemanchalOutreach.Api.Services
         public string Text { get; set; } = "";
         /// <summary>hi | hinglish | en | bn</summary>
         public string Lang { get; set; } = "en";
+        /// <summary>search: asked of AI search tools (ChatGPT, Google AI Mode, Copilot…). maps: asked on the Google listing's
+        /// "Ask about this place" (Ask Maps), which took the place of the listing's questions and answers.</summary>
+        public string Where { get; set; } = "search";
+    }
+
+    /// <summary>One month of Bing's AI Performance report (Bing Webmaster Tools), typed in or saved by Claude from the download:
+    /// Bing gives these figures only on its own pages, not through its API.</summary>
+    public sealed class BingAiMonth
+    {
+        /// <summary>yyyy-MM</summary>
+        public string Month { get; set; } = "";
+        /// <summary>Times Copilot or Bing's AI answers cited a page of the website.</summary>
+        public int Citations { get; set; }
+        /// <summary>How many different pages were cited.</summary>
+        public int CitedPages { get; set; }
+        /// <summary>The searches Copilot answered with the website (grounding queries), most cited first.</summary>
+        public List<string> Queries { get; set; } = new();
+        /// <summary>The pages cited most, as addresses or paths.</summary>
+        public List<string> Pages { get; set; } = new();
+        public string? Note { get; set; }
+        public DateTime SavedAt { get; set; } = DateTime.UtcNow;
+        public string? SavedBy { get; set; }
     }
 
     /// <summary>One answer to a set question, from one AI tool, in one month.</summary>
@@ -79,7 +101,7 @@ namespace SeemanchalOutreach.Api.Services
     /// </summary>
     public class SeoAuthority
     {
-        public const string DirKey = "seo.directories", MentionKey = "seo.mentions", QuestionKey = "seo.aiQuestions", AnswerKey = "seo.aiAnswers", ScoreKey = "seo.scores";
+        public const string DirKey = "seo.directories", MentionKey = "seo.mentions", QuestionKey = "seo.aiQuestions", AnswerKey = "seo.aiAnswers", ScoreKey = "seo.scores", BingKey = "seo.bingAi";
         public static readonly (string Site, string Home)[] Directories =
         {
             ("Justdial", "https://www.justdial.com"), ("Practo", "https://www.practo.com"), ("Sulekha", "https://www.sulekha.com"),
@@ -101,6 +123,21 @@ namespace SeemanchalOutreach.Api.Services
             new() { Id = "q9", Text = "Who is Dr Md Taquedis Noori?", Lang = "en" },
             new() { Id = "q10", Text = "Urologist near Malda or Raiganj", Lang = "en" },
         };
+
+        /// <summary>Asked on the listing's "Ask about this place" (Ask Maps) once a month: the facts patients ask before coming.</summary>
+        public static readonly List<AiQuestion> DefaultMapsQuestions = new()
+        {
+            new() { Id = "m1", Text = "Which doctor treats kidney stones here?", Lang = "en", Where = "maps" },
+            new() { Id = "m2", Text = "What are the OPD timings?", Lang = "en", Where = "maps" },
+            new() { Id = "m3", Text = "Does Dr Md Taquedis Noori sit here every day?", Lang = "en", Where = "maps" },
+            new() { Id = "m4", Text = "क्या यहाँ प्रोस्टेट का इलाज होता है?", Lang = "hi", Where = "maps" },
+            new() { Id = "m5", Text = "How do I book an appointment?", Lang = "en", Where = "maps" },
+            new() { Id = "m6", Text = "Is there parking and an emergency service?", Lang = "en", Where = "maps" },
+        };
+
+        /// <summary>The AI tools an answer can come from, shown as choices.</summary>
+        public static readonly string[] Engines =
+            { "Claude (web search)", "Google AI Overview", "Google AI Mode", "Ask Maps (Google listing)", "Bing Copilot", "ChatGPT", "Gemini", "Perplexity" };
 
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
         private readonly IAppSettings _app;
@@ -157,7 +194,15 @@ namespace SeemanchalOutreach.Api.Services
         private static string Norm(string url) => url.Trim().TrimEnd('/').Replace("https://", "").Replace("http://", "").Replace("www.", "").ToLowerInvariant();
 
         // ── AI answers ──
-        public List<AiQuestion> Questions() { var q = Load(QuestionKey, () => new List<AiQuestion>()); return q.Count > 0 ? q : DefaultQuestions; }
+        /// <summary>The set questions. Saved lists from before Ask Maps get the default listing questions added once.</summary>
+        public List<AiQuestion> Questions()
+        {
+            var q = Load(QuestionKey, () => new List<AiQuestion>());
+            if (q.Count == 0) q = DefaultQuestions.ToList();
+            foreach (var x in q) if (x.Where is not ("search" or "maps")) x.Where = "search";
+            if (q.All(x => x.Where != "maps")) q.AddRange(DefaultMapsQuestions.Where(m => q.All(x => x.Id != m.Id)));
+            return q;
+        }
         public Task SaveQuestionsAsync(List<AiQuestion> q, string by, CancellationToken ct) => Save(QuestionKey, q, by, ct);
         public List<AiAnswer> Answers() => Load(AnswerKey, () => new List<AiAnswer>());
         /// <summary>Saves an answer; one per question, tool and month (a later save replaces it).</summary>
@@ -170,6 +215,17 @@ namespace SeemanchalOutreach.Api.Services
             // Keep 24 months.
             var cutoff = MonthOf(DateTime.UtcNow.AddMonths(-24));
             await Save(AnswerKey, list.Where(x => string.CompareOrdinal(x.Month, cutoff) >= 0).ToList(), by, ct);
+        }
+
+        // ── Bing Copilot citations, one entry per month ──
+        public List<BingAiMonth> Bing() => Load(BingKey, () => new List<BingAiMonth>()).OrderByDescending(b => b.Month).ToList();
+        public async Task SaveBingAsync(BingAiMonth b, string by, CancellationToken ct)
+        {
+            var list = Load(BingKey, () => new List<BingAiMonth>());
+            list.RemoveAll(x => x.Month == b.Month);
+            b.SavedAt = DateTime.UtcNow; b.SavedBy = by;
+            list.Add(b);
+            await Save(BingKey, list.OrderByDescending(x => x.Month).Take(36).ToList(), by, ct);
         }
 
         // ── Score history (one per day, for the monthly report) ──

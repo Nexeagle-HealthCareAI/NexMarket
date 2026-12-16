@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SeemanchalOutreach.Application.Interfaces;
 using SeemanchalOutreach.Api.Security;
 using SeemanchalOutreach.Api.Services;
 
@@ -14,6 +16,7 @@ namespace SeemanchalOutreach.Api.Controllers
 {
     public class SeoMentionDto { public string? Url { get; set; } public string? Title { get; set; } public string? Kind { get; set; } public bool Links { get; set; } public bool NamesDoctor { get; set; } public string? Note { get; set; } }
     public class SeoQuestionsDto { public List<AiQuestion>? Questions { get; set; } }
+    public class BingAiDto { public string? Month { get; set; } public int Citations { get; set; } public int CitedPages { get; set; } public List<string>? Queries { get; set; } public List<string>? Pages { get; set; } public string? Note { get; set; } }
 
     /// <summary>SEO → Authority, AI answers and Reports for Dr Noori (phase 4a). Claude saves the monthly checks here; the team can correct them.</summary>
     [ApiController]
@@ -78,11 +81,63 @@ namespace SeemanchalOutreach.Api.Controllers
 
         /// <summary>The set questions and the answers of the last 6 months, newest first.</summary>
         [HttpGet("ai")]
-        public IActionResult Ai()
+        public async Task<IActionResult> Ai([FromServices] IMarketingDbContext db, CancellationToken ct)
         {
             var cutoff = SeoAuthority.MonthOf(DateTime.UtcNow.AddMonths(-5));
             var answers = _auth.Answers().Where(a => string.CompareOrdinal(a.Month, cutoff) >= 0).OrderByDescending(a => a.Month).ThenBy(a => a.QuestionId).ToList();
-            return Ok(new { questions = _auth.Questions(), months = answers.Select(a => a.Month).Distinct(), answers, thisMonth = SeoAuthority.MonthOf(DateTime.UtcNow) });
+            return Ok(new
+            {
+                questions = _auth.Questions(), months = answers.Select(a => a.Month).Distinct(), answers, thisMonth = SeoAuthority.MonthOf(DateTime.UtcNow),
+                engines = SeoAuthority.Engines, google = await GoogleAiAsync(db, ct), bing = _auth.Bing().Take(12),
+            });
+        }
+
+        /// <summary>
+        /// Google's AI Overviews and AI Mode together, from Search Console: the last 28 days against the 28 before, the share of
+        /// all Google impressions, month by month since Google started keeping them, and the pages shown most.
+        /// </summary>
+        private static async Task<object?> GoogleAiAsync(IMarketingDbContext db, CancellationToken ct)
+        {
+            var since = GoogleSyncService.GscAiFrom;
+            var rows = await db.ChannelMetrics.AsNoTracking()
+                .Where(m => m.Source == "gsc" && m.Date >= since && (m.Metric == "ai_clicks" || m.Metric == "ai_impressions" || (m.Dimension == "" && m.Metric == "impressions")))
+                .Select(m => new { m.Date, m.Dimension, m.Metric, m.Value }).ToListAsync(ct);
+            if (!rows.Any(r => r.Metric == "ai_impressions")) return null;
+            var last = rows.Where(r => r.Metric == "ai_impressions").Max(r => r.Date);
+            var from28 = last.AddDays(-27);
+            var prev28 = from28.AddDays(-28);
+            decimal Sum(string metric, DateOnly a, DateOnly b, bool total = true) =>
+                rows.Where(r => r.Metric == metric && r.Date >= a && r.Date <= b && (r.Dimension == "") == total).Sum(r => r.Value);
+            var aiImpr = Sum("ai_impressions", from28, last);
+            var allImpr = Sum("impressions", from28, last);
+            return new
+            {
+                from = from28, to = last,
+                clicks = Sum("ai_clicks", from28, last), impressions = aiImpr,
+                prevClicks = Sum("ai_clicks", prev28, from28.AddDays(-1)), prevImpressions = Sum("ai_impressions", prev28, from28.AddDays(-1)),
+                share = allImpr > 0 ? Math.Round(100 * aiImpr / allImpr, 1) : (decimal?)null,
+                months = rows.Where(r => r.Dimension == "" && r.Metric != "impressions").GroupBy(r => r.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+                    .OrderBy(g => g.Key).Select(g => new { month = g.Key, clicks = g.Where(x => x.Metric == "ai_clicks").Sum(x => x.Value), impressions = g.Where(x => x.Metric == "ai_impressions").Sum(x => x.Value) }),
+                pages = rows.Where(r => r.Dimension.StartsWith("page:") && r.Date >= from28).GroupBy(r => r.Dimension[5..])
+                    .Select(g => new { page = g.Key, clicks = g.Where(x => x.Metric == "ai_clicks").Sum(x => x.Value), impressions = g.Where(x => x.Metric == "ai_impressions").Sum(x => x.Value) })
+                    .OrderByDescending(p => p.impressions).Take(10),
+            };
+        }
+
+        /// <summary>One month of Bing's AI Performance report (Copilot citations); saving the same month again replaces it.</summary>
+        [HttpPut("ai/bing")]
+        [PageAccess(Pages.Website)]
+        public async Task<IActionResult> SaveBing([FromBody] BingAiDto dto, CancellationToken ct)
+        {
+            var month = string.IsNullOrWhiteSpace(dto.Month) ? SeoAuthority.MonthOf(DateTime.UtcNow) : dto.Month.Trim();
+            if (!Month.IsMatch(month)) return BadRequest(new { message = "Month must be yyyy-MM." });
+            if (dto.Citations < 0 || dto.CitedPages < 0) return BadRequest(new { message = "Figures can't be below zero." });
+            static List<string> Clean(List<string>? l, int n) => (l ?? new()).Select(x => Clip(x, 200)).Where(x => x != null).Select(x => x!).Distinct().Take(n).ToList();
+            await _auth.SaveBingAsync(new BingAiMonth
+            {
+                Month = month, Citations = dto.Citations, CitedPages = dto.CitedPages, Queries = Clean(dto.Queries, 20), Pages = Clean(dto.Pages, 20), Note = Clip(dto.Note, 600),
+            }, Me, ct);
+            return Ok(new { ok = true });
         }
 
         [HttpPut("ai/questions")]
@@ -93,6 +148,7 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 Id = string.IsNullOrWhiteSpace(q.Id) ? "q" + Guid.NewGuid().ToString("N")[..6] : q.Id.Trim(), Text = Clip(q.Text, 200)!,
                 Lang = q.Lang is "hi" or "hinglish" or "en" or "bn" or "ur" ? q.Lang : "en",
+                Where = q.Where == "maps" ? "maps" : "search",
             }).ToList();
             if (list.Count == 0) return BadRequest(new { message = "Add at least one question." });
             if (list.Select(q => q.Id).Distinct().Count() != list.Count) return BadRequest(new { message = "Two questions share an id." });
@@ -118,6 +174,11 @@ namespace SeemanchalOutreach.Api.Controllers
             await _auth.SaveAnswerAsync(a, Me, ct);
             return Ok(new { ok = true });
         }
+
+        /// <summary>Rules check: sentences on the website, in posts and in WhatsApp templates (the review request above all) that
+        /// break the NMC advertising rules, the hospital's own rules, Google's review rules or Google's ad rules.</summary>
+        [HttpGet("compliance")]
+        public async Task<IActionResult> Compliance([FromServices] ComplianceCheck check, CancellationToken ct) => Ok(await check.RunAsync(ct));
 
         /// <summary>The monthly SEO report (yyyy-MM; this month by default, partial until it ends).</summary>
         [HttpGet("report")]
