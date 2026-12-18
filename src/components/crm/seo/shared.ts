@@ -3,7 +3,7 @@ export type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'bad' | 'info';
 export interface ScorePart { key: string; label: string; score: number; max: number; measured: boolean; note: string }
 export interface Todo { key: string; area: string; title: string; why: string; who: string; priority: number; path?: string | null; itemId?: string | null; card?: string | null }
 export interface Alert { kind: string; text: string; tone: Tone }
-export interface TrendWeek { week: string; searchClicks: number; searchShown: number; calls: number; directions: number }
+export interface TrendWeek { week: string; searchClicks: number; searchShown: number; calls: number; directions: number; organicVisits?: number | null }
 export interface TodayData {
   site?: string | null; score: number; parts: ScorePart[]; todos: Todo[]; alerts: Alert[]; trend: TrendWeek[];
   crawledAt?: string | null; indexedAt?: string | null; counts: Record<string, number>;

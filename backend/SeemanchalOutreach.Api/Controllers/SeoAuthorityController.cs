@@ -53,7 +53,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public async Task<IActionResult> SaveDirectory([FromBody] DirectoryCheck dto, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(dto.Site) || dto.Site.Length > 60) return BadRequest(new { message = "Which directory?" });
-            if (!SeoAuthority.Statuses.Contains(dto.Status)) return BadRequest(new { message = "Status must be correct, wrong, missing or unchecked." });
+            if (!SeoAuthority.Statuses.Contains(dto.Status)) return BadRequest(new { message = "Status must be correct, wrong, missing, unchecked or unavailable." });
             if (dto.Url != null && dto.Url.Length > 0 && !Http(dto.Url)) return BadRequest(new { message = "The address must start with https://." });
             if (dto.Status == "wrong" && string.IsNullOrWhiteSpace(dto.Note)) return BadRequest(new { message = "Say what is wrong on the entry." });
             var c = new DirectoryCheck

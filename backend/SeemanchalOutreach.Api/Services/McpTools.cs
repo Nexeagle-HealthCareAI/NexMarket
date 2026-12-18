@@ -334,7 +334,7 @@ namespace SeemanchalOutreach.Api.Services
                 "GET", "/api/v1/seo/authority", S(None), true),
             new("seo_directory_save", "Save a directory check", "Records what Dr Noori's entry on one directory shows. Status correct only when name, address, phone and hours match the reference word for word; wrong needs a note saying what differs; missing when no entry was found.",
                 "PUT", "/api/v1/seo/authority/directory", S(new[] { "site", "status" },
-                    ("site", P("string", "Directory name exactly as listed by seo_authority.")), ("status", P("string", "correct | wrong | missing | unchecked")),
+                    ("site", P("string", "Directory name exactly as listed by seo_authority.")), ("status", P("string", "correct | wrong | missing | unchecked | unavailable (site does not take listings from India yet)")),
                     ("url", P("string", "Address of the entry, https://…")), ("name", P("string", "Name shown")), ("address", P("string", "Address shown")),
                     ("phone", P("string", "Phone shown")), ("hours", P("string", "Hours shown")), ("specialty", P("string", "Specialty shown")),
                     ("note", P("string", "What is wrong or missing, in plain words."))), false),

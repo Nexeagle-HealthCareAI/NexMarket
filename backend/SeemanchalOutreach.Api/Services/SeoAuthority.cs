@@ -13,7 +13,7 @@ namespace SeemanchalOutreach.Api.Services
     public sealed class DirectoryCheck
     {
         public string Site { get; set; } = "";
-        /// <summary>correct | wrong | missing | unchecked</summary>
+        /// <summary>correct | wrong | missing | unchecked | unavailable (the site does not take listings from India yet)</summary>
         public string Status { get; set; } = "unchecked";
         public string? Url { get; set; }
         public string? Name { get; set; }
@@ -106,8 +106,14 @@ namespace SeemanchalOutreach.Api.Services
         {
             ("Justdial", "https://www.justdial.com"), ("Practo", "https://www.practo.com"), ("Sulekha", "https://www.sulekha.com"),
             ("Lybrate", "https://www.lybrate.com"), ("Credihealth", "https://www.credihealth.com"), ("Bajaj Finserv Health", "https://www.bajajfinservhealth.in"),
+            // Official record that ties Dr Noori's name to his registration; its link goes into the website's Physician sameAs once it exists.
+            ("ABDM Healthcare Professionals Registry", "https://hpr.abdm.gov.in"),
+            // Business profiles in ChatGPT (beta from 10 Nov 2026): local listings can be claimed only in the US so far. Check monthly.
+            ("ChatGPT business profile", "https://chatgpt.com/business-hub"),
         };
-        public static readonly string[] Statuses = { "correct", "wrong", "missing", "unchecked" };
+        public static readonly string[] Statuses = { "correct", "wrong", "missing", "unchecked", "unavailable" };
+        /// <summary>Sites that can't be claimed from India yet: shown as unavailable and left out of the score until the monthly check finds them open.</summary>
+        public static readonly string[] NotYetOpen = { "ChatGPT business profile" };
         public static readonly string[] Kinds = { "news", "directory", "social", "partner", "college", "association", "other" };
 
         public static readonly List<AiQuestion> DefaultQuestions = new()
@@ -158,7 +164,8 @@ namespace SeemanchalOutreach.Api.Services
         public List<DirectoryCheck> Dirs()
         {
             var saved = Load(DirKey, () => new List<DirectoryCheck>());
-            var all = Directories.Select(d => saved.FirstOrDefault(s => s.Site == d.Site) ?? new DirectoryCheck { Site = d.Site }).ToList();
+            var all = Directories.Select(d => saved.FirstOrDefault(s => s.Site == d.Site)
+                ?? new DirectoryCheck { Site = d.Site, Status = NotYetOpen.Contains(d.Site) ? "unavailable" : "unchecked" }).ToList();
             all.AddRange(saved.Where(s => Directories.All(d => d.Site != s.Site)));
             return all;
         }
@@ -241,7 +248,7 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>Authority out of 10: directories correct (6) and pages that link to the website in the last 3 months (4).</summary>
         public (double Score, bool Measured, string Note) Score()
         {
-            var dirs = Dirs();
+            var dirs = Dirs().Where(d => d.Status != "unavailable").ToList();
             var checkedDirs = dirs.Where(d => d.Status != "unchecked").ToList();
             if (checkedDirs.Count == 0) return (0, false, "Not checked yet. The monthly check fills it in.");
             var correct = dirs.Count(d => d.Status == "correct");

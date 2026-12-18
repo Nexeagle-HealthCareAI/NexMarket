@@ -633,16 +633,26 @@ namespace SeemanchalOutreach.Api.Services
             var tm = await _db.ChannelMetrics.AsNoTracking().Where(m => m.Dimension == "" && m.Date >= weeksFrom && m.Date <= to
                 && ((m.Source == "gsc" && (m.Metric == "clicks" || m.Metric == "impressions")) || (m.Source == "gbp" && (m.Metric == "calls" || m.Metric == "directions"))))
                 .Select(m => new { m.Date, m.Source, m.Metric, m.Value }).ToListAsync(ct);
+            // Analytics visits that came from Google search, to check Search Console's clicks against (since 31 Oct 2026 some bot
+            // visits can be counted as clicks). Organic Search in GA4 also holds Bing and others, so it is the generous side.
+            var organic = await _db.ChannelMetrics.AsNoTracking().Where(m => m.Source == "ga4" && m.Dimension == "channel:Organic Search"
+                && m.Metric == "sessions" && m.Date >= weeksFrom && m.Date <= to).Select(m => new { m.Date, m.Value }).ToListAsync(ct);
+            var hasOrganic = organic.Count > 0;
             var trend = Enumerable.Range(0, 12).Select(i => weeksFrom.AddDays(7 * i)).Select(w =>
             {
                 var e = w.AddDays(6);
                 double S(string src, string met) => tm.Where(m => m.Date >= w && m.Date <= e && m.Source == src && m.Metric == met).Sum(m => (double)m.Value);
-                return new { week = w.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), searchClicks = S("gsc", "clicks"), searchShown = S("gsc", "impressions"), calls = S("gbp", "calls"), directions = S("gbp", "directions") };
+                double? org = hasOrganic ? organic.Where(m => m.Date >= w && m.Date <= e).Sum(m => (double)m.Value) : null;
+                return new { week = w.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), searchClicks = S("gsc", "clicks"), searchShown = S("gsc", "impressions"), calls = S("gbp", "calls"), directions = S("gbp", "directions"), organicVisits = org };
             }).ToList();
             if (trend.Count >= 3)
             {
                 var a = trend[^2]; var b = trend[^3];   // the last full week against the one before (the latest is partial)
                 if (b.searchClicks >= 5 && a.searchClicks <= b.searchClicks * 0.6) alerts.Add(new("search", $"Visits from Google search fell to {a.searchClicks:0} in the week of {a.week} from {b.searchClicks:0}.", "bad"));
+                // Search Console clicks well above the visits Analytics saw from search, two full weeks running: some clicks may be bots.
+                static bool Over(double clicks, double? org) => org is double o && clicks >= 5 && clicks > o * 1.3;
+                if (Over(a.searchClicks, a.organicVisits) && Over(b.searchClicks, b.organicVisits))
+                    alerts.Add(new("bots", $"Search Console counted {a.searchClicks:0} clicks in the week of {a.week} but Analytics saw only {a.organicVisits:0} visits from search ({b.searchClicks:0} against {b.organicVisits:0} the week before). Some clicks may be bots; read search figures with care.", "warn"));
             }
 
             // Pages that left Google since the last check

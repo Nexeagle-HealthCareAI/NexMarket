@@ -58,7 +58,7 @@ export function SeoToday({ data, onChanged, toast }: { data: TodayData; onChange
       {data.alerts.length > 0 && (
         <section className="crm-card ws-card" aria-label="Alerts">
           <h2 className="ws-h2"><AlertTriangle size={17} aria-hidden /> What changed</h2>
-          <ul className="seo-alerts">{data.alerts.map((a, i) => <li key={i}><Pill tone={a.tone}>{a.kind === 'rank' ? 'Rank' : a.kind === 'review' ? 'Review' : a.kind === 'hide' ? 'Hidden page' : 'Drop'}</Pill> {a.text}</li>)}</ul>
+          <ul className="seo-alerts">{data.alerts.map((a, i) => <li key={i}><Pill tone={a.tone}>{a.kind === 'rank' ? 'Rank' : a.kind === 'review' ? 'Review' : a.kind === 'hide' ? 'Hidden page' : a.kind === 'bots' ? 'Check figures' : 'Drop'}</Pill> {a.text}</li>)}</ul>
         </section>
       )}
 
@@ -66,11 +66,14 @@ export function SeoToday({ data, onChanged, toast }: { data: TodayData; onChange
         <h2 className="ws-h2">Last 12 weeks</h2>
         <div className="seo-trends">
           <Bars data={data.trend} pick={(w) => w.searchClicks} label="Visits from Google search" />
+          {data.trend.some((w) => w.organicVisits != null) && (
+            <Bars data={data.trend} pick={(w) => w.organicVisits ?? 0} label="Visits from search in Analytics" />
+          )}
           <Bars data={data.trend} pick={(w) => w.searchShown} label="Times shown in Google" />
           <Bars data={data.trend} pick={(w) => w.calls} label="Calls from the Google listing" />
           <Bars data={data.trend} pick={(w) => w.directions} label="Direction requests" />
         </div>
-        <p className="crm-sub" style={{ margin: 0 }}>The big number is the last full week; the faded bar is the week still being counted (Google shows figures 2 to 5 days late).</p>
+        <p className="crm-sub" style={{ margin: 0 }}>The big number is the last full week; the faded bar is the week still being counted (Google shows figures 2 to 5 days late). Search Console clicks should be close to the visits Analytics saw from search; if clicks run well above them for two weeks, some may be bots.</p>
       </section>
 
       <section className="crm-card ws-card" aria-label="To do">

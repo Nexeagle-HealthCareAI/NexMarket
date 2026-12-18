@@ -18,10 +18,11 @@ export interface AuthorityData {
 
 const STATUS: Record<string, ['ok' | 'warn' | 'bad' | 'neutral', string]> = {
   correct: ['ok', 'Correct'], wrong: ['warn', 'Wrong details'], missing: ['bad', 'Missing'], unchecked: ['neutral', 'Not checked'],
+  unavailable: ['neutral', 'Not open in India yet'],
 };
 const KINDS = ['news', 'directory', 'social', 'partner', 'college', 'association', 'other'];
 
-/** Authority: Dr Noori's entries on the six directories, and pages elsewhere that name him or link to the website. */
+/** Authority: Dr Noori's entries on the directories (and the official HPR record), and pages elsewhere that name him or link to the website. */
 export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: AuthorityData; editable: boolean; onChanged: () => void; toast: (m: string) => void }) {
   const [edit, setEdit] = useState<DirRow | null>(null);
   const [adding, setAdding] = useState(false);
