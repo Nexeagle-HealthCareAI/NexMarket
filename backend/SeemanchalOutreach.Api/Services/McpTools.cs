@@ -202,6 +202,8 @@ namespace SeemanchalOutreach.Api.Services
                     ("q", P("string", "Search name, number or message.")), Page, ("pageSize", P("integer", "Up to 100."))), true),
             new("whatsapp_conversation", "Open a WhatsApp conversation", "All messages with one number, and whether a free reply is still possible (24-hour window).",
                 "GET", "/api/v1/whatsapp/conversations/{phone}", S(new[] { "phone" }, ("phone", P("string", "The number as listed, e.g. 919876543210."))), true),
+            new("whatsapp_claude_desk", "Claude replies on WhatsApp", "Whether Claude answers WhatsApp chats by itself (off, draft or on), its limits, replies sent today and its last 50 runs: who, what it did (replied, drafted, handed to the team, no reply, skipped and why) and what it sent.",
+                "GET", "/api/v1/whatsapp/claude-desk", S(None), true),
             new("whatsapp_suggest_reply", "Suggest a WhatsApp reply", "NexMarket's own suggested reply for a conversation, as a starting point.",
                 "POST", "/api/v1/whatsapp/conversations/{phone}/suggest", S(new[] { "phone" }, ("phone", P("string", "The number."))), true),
             new("whatsapp_send_text", "Send a WhatsApp reply", "Sends a text from the hospital's number. Only within 24 hours of the person's last message; otherwise use a template. Show the text to the user first.",

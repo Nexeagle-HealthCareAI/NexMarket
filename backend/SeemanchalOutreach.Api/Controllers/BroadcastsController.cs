@@ -528,6 +528,8 @@ namespace SeemanchalOutreach.Api.Controllers
             if (type == "audio" && m.TryGetProperty("audio", out var au) && au.TryGetProperty("id", out var auId) && auId.GetString() is { Length: > 0 } mediaId
                 && m.TryGetProperty("id", out var wamid) && wamid.GetString() is { Length: > 0 } wid)
                 _voice.Add(new VoiceNotes.Note(wid, mediaId, res.Lead?.Id));
+            // Claude on the desk looks at the chat once the booking bot and the desk have had their head start.
+            if (!fromDoctor && !isStop) ClaudeDeskSignal.Poke();
             var who = res.Lead?.Name ?? res.Conversation?.Name ?? contacts.FirstOrDefault()?.Name ?? from;
             await _live.PublishAsync(new LiveEvent
             {

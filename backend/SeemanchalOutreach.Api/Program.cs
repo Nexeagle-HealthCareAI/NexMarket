@@ -75,6 +75,10 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsAccount>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.GoogleAdsService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.HmsService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.WaBookingBot>();
+// Claude on the WhatsApp desk: answers chats shortly after they come in (off until an admin turns it on).
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.ClaudeDesk>();
+builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.ClaudeDeskWorker>();
+builder.Services.AddHttpClient("anthropic", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordPlannerService>();

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Clock, MessageSquareReply, Plus, Shuffle, ShieldBan, Trash2, Users } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Skeleton } from '@/components/crm/ui';
+import { WaClaudeDesk } from '@/components/crm/wa/WaClaudeDesk';
 
 interface Rule { id: string; words: string[]; reply: string; on: boolean }
 interface Automation {
@@ -49,6 +50,8 @@ export function WaAutomation({ canManage, toast }: { canManage: boolean; toast: 
   return (
     <div className="wau-wrap">
       {ro && <div className="ld-banner"><span>You can see these rules. A marketing manager or admin can change them.</span></div>}
+
+      <WaClaudeDesk toast={toast} />
 
       <section className="crm-card wa-step">
         <Head icon={<MessageSquareReply size={18} />} title="Instant replies" sub="Answered the moment someone writes: free, inside WhatsApp's 24-hour window." />

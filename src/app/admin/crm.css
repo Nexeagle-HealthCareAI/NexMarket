@@ -1334,6 +1334,7 @@ button.ld-head-btn { border: 0; cursor: pointer; font: inherit; font-size: 13px;
 .wau-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
 .wau-quote { white-space: pre-wrap; background: var(--accent); color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 13.5px; line-height: 1.45; }
 .wau-quote em { color: rgba(255,255,255,.85); }
+.wau-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; }
 .wau-hours { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .wau-switch { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13.5px; cursor: pointer; }
 .wau-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
