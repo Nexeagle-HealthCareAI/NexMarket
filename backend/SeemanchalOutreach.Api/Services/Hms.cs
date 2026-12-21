@@ -186,6 +186,20 @@ namespace SeemanchalOutreach.Api.Services
                 if (aErr == null && avail == false) return new(null, $"The doctor isn't sitting on {date:ddd d MMM}{(string.IsNullOrWhiteSpace(why) ? "" : $" ({why})")}. Book anyway?", true);
             }
 
+            // They missed a booked day in the last two weeks and weren't marked as arrived: the new day moves that same 1HMS
+            // appointment (the desk keeps one record per patient) instead of adding another.
+            if (!x.Force && (x.DoctorId == null || x.DoctorId == cfg.DoctorId) && (lead == null || lead.Status == "appointment"))
+            {
+                var missed = await _db.HmsBookings.Where(b => b.Phone == "91" + mobile && b.Status == "requested" && b.AppointmentId != null
+                    && b.Date < today && b.Date >= today.AddDays(-14)).OrderByDescending(b => b.Date).FirstOrDefaultAsync(ct);
+                if (missed != null && !Seen(missed.HmsStatus))
+                {
+                    var err = await RescheduleAsync(missed, date, time?.ToString(@"hh\:mm", CultureInfo.InvariantCulture), by, ct);
+                    if (err == null) return new(missed, null);
+                    _log.LogInformation("Couldn't move missed 1HMS booking {Id}, booking a new one: {Error}", missed.Id, err);
+                }
+            }
+
             var lang = x.Language?.Trim().ToLowerInvariant() switch { "hi" or "hindi" => "hi", "hinglish" => "hinglish", "en" or "english" => "en", _ => "hinglish" };
             var booking = new HmsBooking
             {
@@ -278,6 +292,10 @@ namespace SeemanchalOutreach.Api.Services
             await _db.SaveChangesAsync(ct);
             return null;
         }
+
+        /// <summary>1HMS says the patient came (checked in, seen, completed, billed).</summary>
+        public static bool Seen(string? hmsStatus) =>
+            hmsStatus != null && Regex.IsMatch(hmsStatus, "CHECK|ARRIV|SEEN|COMPLET|CONSULT|VISIT|BILL|DONE", RegexOptions.IgnoreCase) && !Regex.IsMatch(hmsStatus, "NO_?SHOW|MISS|CANCEL", RegexOptions.IgnoreCase);
 
         /// <summary>Reads the booking's current state in 1HMS (request, confirmed, checked in, seen…).</summary>
         public async Task<(string? Status, string? Error)> RefreshAsync(HmsBooking b, CancellationToken ct)

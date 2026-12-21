@@ -337,6 +337,22 @@ namespace SeemanchalOutreach.Api.Controllers
                 }, "visit_reminder"),
                 (new WaTemplateDto
                 {
+                    // A visit away from the hospital (Dr Noori's Friday OPD in Kishanganj): the place is a value, not the hospital's name.
+                    Name = "nx_visit_place", Category = "UTILITY",
+                    Body = "नमस्ते {{1}}, आपका अपॉइंटमेंट {{2}} को {{3}} बजे {{4}} के साथ तय है।\nजगह: {{5}}\nकृपया पुरानी रिपोर्ट और पर्चे साथ लाएं।",
+                    Examples = new() { "रीना", "शुक्रवार, 25 दिसंबर", "2 से 6", "डॉ. अहमद", "सरकार मेडिकल, मारवाड़ी कॉलेज रोड, किशनगंज" },
+                }, "visit_reminder_place"),
+                (new WaTemplateDto
+                {
+                    // The morning after a booked day when the desk didn't mark them as arrived. The button starts the booking chat,
+                    // and a new day moves the same 1HMS booking.
+                    Name = "nx_missed_visit", Category = "UTILITY",
+                    Body = "नमस्ते {{1}}, {{2}} को {{3}} के साथ आपका अपॉइंटमेंट था, पर आप नहीं आ पाए। कोई बात नहीं, नया दिन तय करने के लिए नीचे बटन दबाएँ या इसी नंबर पर दिन लिखकर भेजें। - " + h,
+                    Buttons = new() { new WaTemplateButton { Type = "QUICK_REPLY", Text = "📅 नया दिन चुनें" } },
+                    Examples = new() { "रीना", "शनिवार, 20 दिसंबर", "डॉ. अहमद" },
+                }, "missed_visit"),
+                (new WaTemplateDto
+                {
                     Name = "nx_referral_update", Category = "UTILITY",
                     Body = "नमस्ते {{1}}, आपके द्वारा भेजे गए मरीज़ {{2}} की स्थिति: {{3}}। भरोसे के लिए धन्यवाद, " + h + "।",
                     Examples = new() { "सुनीता जी", "राम कुमार", "भर्ती हो गए हैं" },

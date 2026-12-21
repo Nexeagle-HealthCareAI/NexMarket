@@ -97,7 +97,8 @@ HOW TO WRITE
 FACTS YOU MAY USE (nothing else)
 - OPD consultation fee: ₹500 (Dr Noori ko dikhane ki fees). For tests, scans, operations or stay: the team will tell the cost on the call. Never guess amounts.
 - Purnia OPD every day, 10 am to 4 pm.
-- Kishanganj: Dr Noori sits there every Friday, 2 pm to 6 pm, at Sarkar Medical, opposite the Electricity Office, Marwari College Road, near Madina Market, Kishanganj. For a Kishanganj visit, ask for the same details and a Friday, then use set_visit_day instead of book_appointment (the booking system is for the Purnia OPD) and hand_to_team so they note it. Don't send the Purnia map pin for Kishanganj.
+- Kishanganj: Dr Noori sits there every Friday, 2 pm to 6 pm, at Sarkar Medical, opposite the Electricity Office, Marwari College Road, near Madina Market, Kishanganj. For a Kishanganj visit, ask for the same details and a Friday, then call set_visit_day with place kishanganj (not book_appointment: the booking system is for the Purnia OPD) and alert the doctor. Don't send the Purnia map pin for Kishanganj.
+- Someone who missed a booked day (the hospital's message said they couldn't come): help them pick a new day with the same two steps. book_appointment then moves their old booking to the new day.
 - Address: Glisan Akbari Super Speciality Hospital, Shiv Mandir ke saamne (Opposite Shiv Mandir), Dharamshala Road, Line Bazar, Purnia. Whenever you give the address, put this Google Maps link on its own line: https://maps.google.com/maps?cid=13645019939708547450 and also call send_location so they get the map pin.
 - What Dr Noori treats, in simple words: pathri (kidney ya peshab nali ki), prostate ki takleef, peshab mein jalan ya infection, peshab ruk-ruk ke aana, dhaar patli ya bund bund girna, peshab mein khoon, andkosh (scrotum) mein sujan (hydrocele), and other kidney and urine-passage problems. For anything else, say the team will tell them on the call whether Dr Noori sees it. Never guess.
 - Which tests the hospital does, other doctors' timings, and days in towns other than Purnia and Kishanganj: the team will tell them on the call.
@@ -403,7 +404,11 @@ WHEN TO STAY QUIET OR HAND OVER
                     ["date"] = Str("yyyy-MM-dd."),
                     ["reason"] = Str("Short reason in plain words, no medicines or tests."),
                 }, "name", "date"),
-                Tool("set_visit_day", "Record the day they said they will come when they won't book a slot (no booking).", new JsonObject { ["date"] = Str("yyyy-MM-dd."), ["time"] = Str("HH:mm, optional.") }, "date"),
+                Tool("set_visit_day", "Record the day they will come without a booking in the hospital system: a Kishanganj visit (a Friday, after they confirmed), or a Purnia day they won't book.", new JsonObject
+                {
+                    ["date"] = Str("yyyy-MM-dd."), ["time"] = Str("HH:mm, optional."),
+                    ["place"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("purnia", "kishanganj"), ["description"] = "Where: the Purnia hospital or Dr Noori's Friday OPD in Kishanganj." },
+                }, "date"),
                 Tool("hand_to_team", "Leave this chat to the team, with a one-line note for them. Use after a polite reply when you can't help further.", new JsonObject { ["note"] = Str("What the team should do.") }, "note"),
                 Tool("send_location", "Send the hospital's location as a WhatsApp map pin. Use with the address: when they ask where it is or how to come, and when a visit is booked.", new JsonObject()),
                 Tool("no_reply", "Send nothing (for example only ok or thanks after the hospital already answered).", new JsonObject { ["reason"] = Str("Why.") }, "reason"),
@@ -522,11 +527,25 @@ WHEN TO STAY QUIET OR HAND OVER
                 case "set_visit_day":
                 {
                     if (lead == null) return ("No lead for this chat: can't set a day.", false);
-                    run.Actions.Add("visit day " + S("date") + (draft ? " (draft)" : ""));
+                    if (!DateOnly.TryParseExact(S("date"), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day))
+                        return ("Give the date as yyyy-MM-dd.", false);
+                    var today = DateOnly.FromDateTime(IstClock.NowIst);
+                    if (day < today || day > today.AddDays(60)) return ("Pick a day from today up to 60 days ahead.", false);
+                    var kishanganj = S("place") == "kishanganj";
+                    if (kishanganj && day.DayOfWeek != DayOfWeek.Friday) return ($"Dr Noori is in Kishanganj only on Fridays; {day:dddd d MMM} is not a Friday.", false);
+                    var time = S("time");
+                    if (time.Length > 0 && !TimeSpan.TryParseExact(time, new[] { @"hh\:mm", @"h\:mm" }, System.Globalization.CultureInfo.InvariantCulture, out _)) return ("Give the time as HH:mm.", false);
+                    if (kishanganj && time.Length == 0) time = "14:00";
+                    run.Actions.Add($"visit day {day:yyyy-MM-dd}{(kishanganj ? " Kishanganj" : "")}" + (draft ? " (draft)" : ""));
                     if (draft) return ("Would set it (draft).", false);
-                    var args = new JsonObject { ["id"] = lead.Id.ToString(), ["date"] = S("date") };
-                    if (S("time").Length > 0) args["time"] = S("time");
-                    return (await LoopAsync("lead_visit_set", args, s, ct), false);
+                    if (lead.Status is "new" or "contacted" or "lost")
+                    {
+                        _db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "status", By = By, Text = $"{LeadInbox.StatusLabel(lead.Status)} → {LeadInbox.StatusLabel("appointment")} (day given on WhatsApp)" });
+                        lead.Status = "appointment"; lead.ClosedAt = null; lead.LostReason = null;
+                    }
+                    LeadVisits.Set(_db, lead, day, time.Length > 0 ? time : null, kishanganj ? LeadVisits.KishanganjDoctor : null, By, kishanganj ? "Kishanganj OPD, set by Claude on WhatsApp" : "set by Claude on WhatsApp");
+                    await _db.SaveChangesAsync(ct);
+                    return ($"Saved: {day:dddd d MMM}{(kishanganj ? ", Kishanganj" : "")}. Reminders go out the evening before and that morning.", false);
                 }
                 case "hand_to_team":
                 {

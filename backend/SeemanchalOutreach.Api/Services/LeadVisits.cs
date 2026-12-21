@@ -22,6 +22,12 @@ namespace SeemanchalOutreach.Api.Services
     {
         public const string SettingOn = "visit.reminders";      // "off" turns the WhatsApp reminders off
         public const string SettingHours = "visit.opdHours";    // e.g. "सुबह 10 से शाम 4", used when no time is given
+        public const string SettingMissed = "visit.missedMessage"; // "off" stops the missed-visit message
+
+        /// <summary>Dr Noori's Friday OPD away from the hospital. A visit there is kept in NexMarket (not 1HMS) with this place.</summary>
+        public const string KishanganjDoctor = "डॉ. मो. तक़दीस नूरी (किशनगंज)";
+        public const string KishanganjPlace = "सरकार मेडिकल, बिजली ऑफ़िस के सामने, मारवाड़ी कॉलेज रोड, मदीना मार्केट के पास, किशनगंज";
+        public static bool IsKishanganj(string? doctor) => doctor != null && (doctor.Contains("किशनगंज") || doctor.Contains("Kishanganj", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Sets (or clears, with day null) the visit day. Returns true when something changed.</summary>
         public static bool Set(IMarketingDbContext db, Lead lead, DateOnly? day, string? time, string? doctor, string by, string how)
@@ -102,9 +108,20 @@ namespace SeemanchalOutreach.Api.Services
                 if (kind == "eve") l.RemindedEveAt = now; else l.RemindedMorningAt = now;
                 if (stopped.Contains(l.Phone)) continue;
                 var doctor = l.VisitDoctor ?? hms.DoctorName ?? "डॉक्टर";
-                var values = new[] { FirstName(l.Name), DayText(l.VisitOn!.Value, today), TimeText(l.VisitTime, hours), doctor };
-                var preview = $"Visit reminder ({(kind == "eve" ? "evening before" : "that morning")}): {values[1]}, {values[2]}, {doctor}";
-                var msg = await outbox.SendUseAsync(l.Phone, "visit_reminder", "hi", values, preview, "reminder", null, l.Id, null, ct);
+                WaMessage msg;
+                if (IsKishanganj(l.VisitDoctor))
+                {
+                    // The usual reminder names the hospital in Purnia: a Kishanganj visit gets the one with the place in it.
+                    var kv = new[] { FirstName(l.Name), DayText(l.VisitOn!.Value, today), string.IsNullOrWhiteSpace(l.VisitTime) ? "2 से 6" : l.VisitTime!, "डॉ. मो. तक़दीस नूरी", KishanganjPlace };
+                    msg = await outbox.SendUseAsync(l.Phone, "visit_reminder_place", "hi", kv,
+                        $"Visit reminder ({(kind == "eve" ? "evening before" : "that morning")}), Kishanganj: {kv[1]}, {kv[2]}", "reminder", null, l.Id, null, ct);
+                }
+                else
+                {
+                    var values = new[] { FirstName(l.Name), DayText(l.VisitOn!.Value, today), TimeText(l.VisitTime, hours), doctor };
+                    var preview = $"Visit reminder ({(kind == "eve" ? "evening before" : "that morning")}): {values[1]}, {values[2]}, {doctor}";
+                    msg = await outbox.SendUseAsync(l.Phone, "visit_reminder", "hi", values, preview, "reminder", null, l.Id, null, ct);
+                }
                 db.LeadActivities.Add(new LeadActivity
                 {
                     LeadId = l.Id, Kind = "note", By = null, CreatedAt = now,
@@ -116,6 +133,65 @@ namespace SeemanchalOutreach.Api.Services
                 await db.SaveChangesAsync(ct);
             }
             await db.SaveChangesAsync(ct);
+            return sent;
+        }
+
+        /// <summary>Whether a missed-visit message is due now for this lead: 10 am to 1 pm, one to three days after the day.</summary>
+        public static bool MissedDue(Lead l, DateTime nowUtc, bool alreadySent)
+        {
+            if (alreadySent || l.VisitOn == null || l.Status != "appointment" || l.OptOut) return false;
+            var ist = nowUtc + IstClock.Offset;
+            var today = DateOnly.FromDateTime(ist);
+            if (ist.Hour < 10 || ist.Hour >= 13) return false;
+            return l.VisitOn < today && l.VisitOn >= today.AddDays(-3);
+        }
+
+        /// <summary>
+        /// The morning after a booked day: people the desk didn't mark as arrived (and 1HMS doesn't show as seen) get one
+        /// WhatsApp message saying they missed it, with a button to pick a new day. Once per visit day.
+        /// </summary>
+        public static async Task<int> MissedSweepAsync(IMarketingDbContext db, WhatsAppOutbox outbox, IAppSettings settings, HmsService hms, CancellationToken ct)
+        {
+            if (string.Equals(settings.Get(SettingMissed), "off", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (outbox.Config.Template("missed_visit") == null) return 0;
+            var now = DateTime.UtcNow;
+            var ist = now + IstClock.Offset;
+            if (ist.Hour < 10 || ist.Hour >= 13) return 0;
+            var today = DateOnly.FromDateTime(ist);
+            var from = today.AddDays(-3);
+            var leads = await db.Leads.Where(l => l.Status == "appointment" && !l.OptOut && l.VisitOn != null && l.VisitOn < today && l.VisitOn >= from).Take(200).ToListAsync(ct);
+            if (leads.Count == 0) return 0;
+            var ids = leads.Select(l => l.Id).ToList();
+            var sentFor = await db.LeadActivities.AsNoTracking().Where(a => ids.Contains(a.LeadId) && a.Kind == "missed").Select(a => new { a.LeadId, a.Text }).ToListAsync(ct);
+            var stopped = await BroadcastPeople.StoppedAsync(db, ct);
+            var hmsCfg = HmsConfig.Load(settings);
+            var sent = 0;
+            foreach (var l in leads)
+            {
+                var day = l.VisitOn!.Value;
+                var marker = "Missed-visit message for " + Label(day, null);
+                if (!MissedDue(l, now, sentFor.Any(a => a.LeadId == l.Id && a.Text.StartsWith(marker)))) continue;
+                // 1HMS may know they came even if nobody marked it here.
+                var booking = await db.HmsBookings.Where(b => b.LeadId == l.Id && b.Date == day && b.Status == "requested").FirstOrDefaultAsync(ct);
+                if (booking != null)
+                {
+                    await hms.RefreshAsync(booking, ct);
+                    if (HmsService.Seen(booking.HmsStatus)) continue;
+                }
+                var doctor = IsKishanganj(l.VisitDoctor) ? "डॉ. मो. तक़दीस नूरी (किशनगंज)" : l.VisitDoctor ?? hmsCfg.DoctorName ?? "डॉक्टर";
+                var dayText = $"{day.Day} {HindiMonths[day.Month - 1]}";
+                db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "missed", CreatedAt = now, Text = marker + (stopped.Contains(l.Phone) ? ": not sent (they stopped WhatsApp messages)" : "") });
+                if (stopped.Contains(l.Phone)) { await db.SaveChangesAsync(ct); continue; }
+                var values = new[] { FirstName(l.Name), dayText, doctor };
+                var msg = await outbox.SendUseAsync(l.Phone, "missed_visit", "hi", values, $"Missed visit ({Label(day, null)}): offered a new day", "reminder", null, l.Id, null, ct);
+                db.LeadActivities.Add(new LeadActivity
+                {
+                    LeadId = l.Id, Kind = "note", CreatedAt = now.AddMilliseconds(1),
+                    Text = msg.Status is "failed" or "blocked" ? $"Missed-visit WhatsApp not sent: {msg.Error}" : $"Didn't come on {Label(day, null)}: WhatsApp sent offering a new day",
+                });
+                if (msg.Status is not ("failed" or "blocked")) sent++;
+                await db.SaveChangesAsync(ct);
+            }
             return sent;
         }
     }
@@ -136,6 +212,14 @@ namespace SeemanchalOutreach.Api.Services
                 try
                 {
                     var mins = IstClock.NowIst.Hour * 60 + IstClock.NowIst.Minute;
+                    if (mins >= 10 * 60 && mins < 13 * 60)
+                        await _orgs.ForEachAsync(async _ =>
+                        {
+                            using var scope = _scopes.CreateScope();
+                            var sp = scope.ServiceProvider;
+                            var n = await LeadVisits.MissedSweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), sp.GetRequiredService<HmsService>(), stoppingToken);
+                            if (n > 0) _logger.LogInformation("Sent {Count} missed-visit messages", n);
+                        });
                     if ((mins >= 7 * 60 + 30 && mins < 11 * 60) || (mins >= 18 * 60 && mins < 21 * 60))
                         await _orgs.ForEachAsync(async _ =>
                         {

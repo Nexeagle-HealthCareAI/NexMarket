@@ -44,6 +44,8 @@ namespace SeemanchalOutreach.Application.Interfaces
             ("camp_booked", "Health camp: token for a person an agent booked", new[] { "Person's first name", "Camp", "Date and time", "Place", "Token" }),
             ("review_request", "Google review request after a visit", new[] { "Person's first name", "Doctor", "Review link" }),
             ("visit_reminder", "Visit reminder (the evening before and that morning)", new[] { "Person's first name", "Day", "Time", "Doctor" }),
+            ("visit_reminder_place", "Visit reminder for a visit away from the hospital (Kishanganj)", new[] { "Person's first name", "Day", "Time", "Doctor", "Place" }),
+            ("missed_visit", "Missed visit: offer a new day (the morning after)", new[] { "Person's first name", "Day", "Doctor" }),
         };
 
         /// <summary>Setting key → server configuration key it falls back to.</summary>
@@ -117,7 +119,9 @@ namespace SeemanchalOutreach.Application.Interfaces
                 // Before this page existed, a broadcast kind with no template configured was sent as a template of the same name.
                 // Visit reminders use the appointment confirmation pack template unless another is chosen.
                 if (t == null && kind == "visit_reminder") t = "nx_appointment_confirm";
-                if (t == null && kind is not ("lead_followup" or "form_welcome" or "review_request" or "visit_reminder")) t = kind;
+                if (t == null && kind == "visit_reminder_place") t = "nx_visit_place";
+                if (t == null && kind == "missed_visit") t = "nx_missed_visit";
+                if (t == null && kind is not ("lead_followup" or "form_welcome" or "review_request" or "visit_reminder" or "visit_reminder_place" or "missed_visit")) t = kind;
                 if (t != null) c.Templates[kind] = t;
             }
             return c;
