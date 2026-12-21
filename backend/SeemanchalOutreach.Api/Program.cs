@@ -78,6 +78,9 @@ builder.Services.AddScoped<SeemanchalOutreach.Api.Services.WaBookingBot>();
 // Claude on the WhatsApp desk: answers chats shortly after they come in (off until an admin turns it on).
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.ClaudeDesk>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.ClaudeDeskWorker>();
+// Call backs: people the team promised to phone, on the Today page until done; late ones are flagged to the desk.
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.CallbackService>();
+builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.CallbackWorker>();
 builder.Services.AddHttpClient("anthropic", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();

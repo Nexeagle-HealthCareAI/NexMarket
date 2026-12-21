@@ -15,17 +15,23 @@ import { DocPicker } from './DocPicker';
 import { MediaViewer, type ViewItem } from './MediaViewer';
 import { LeadJourney } from '@/components/crm/leads/LeadJourney';
 import { useReports, WaReports } from './WaReports';
+import { byWhen, ChatNotes, labelText, labelTone, type LabelOption, type OpenCallBack } from './WaCallbacks';
 import './wa-leads.css';
 
 interface Conv {
   phone: string; name: string; status: string; unread: number; optOut: boolean; lastMessage?: string | null; lastDirection?: string | null;
   lastMessageAt: string; windowOpen: boolean; assignedTo?: string | null; assignedName?: string | null;
   leadId?: string | null; leadStatus?: string | null; leadSource?: string | null; partnerClientId?: string | null; partnerName?: string | null;
+  labels?: string[]; notes?: string | null; callBackBy?: string | null; callBackLate?: boolean;
 }
 interface ListRes { items: Conv[]; total: number; counts: Record<string, number> }
 interface Msg { id: string; at: string; direction: string; type: string; text: string; status: string; error?: string | null; source: string; template?: string | null; byName?: string | null; broadcast?: string | null; media?: { mime?: string | null; file?: string | null } | null }
 interface Detail {
-  conversation: { phone: string; name: string; status: string; unread: number; optOut: boolean; assignedTo?: string | null; assignedName?: string | null; lastInboundAt?: string | null; createdAt: string };
+  conversation: {
+    phone: string; name: string; status: string; unread: number; optOut: boolean; assignedTo?: string | null; assignedName?: string | null; lastInboundAt?: string | null; createdAt: string;
+    labels?: string[]; notes?: string | null; notesAt?: string | null; notesBy?: string | null;
+  };
+  callBack?: OpenCallBack | null; labelOptions?: LabelOption[];
   windowOpen: boolean; windowClosesAt?: string | null;
   lead?: { id: string; name: string; status: string; ownerId?: string | null; source: string; department?: string | null } | null;
   partner?: { clientId: string; name: string; role: string } | null;
@@ -34,7 +40,7 @@ interface Detail {
 interface Person { agentId: string; name: string; open: number }
 
 const FILTERS = [
-  { key: 'open', label: 'Open' }, { key: 'unread', label: 'Unread' }, { key: 'mine', label: 'Mine' }, { key: 'unassigned', label: 'Nobody’s' },
+  { key: 'needs_reply', label: 'Needs reply' }, { key: 'open', label: 'Open' }, { key: 'unread', label: 'Unread' }, { key: 'mine', label: 'Mine' }, { key: 'unassigned', label: 'Nobody’s' },
   { key: 'partners', label: 'Partners' }, { key: 'broadcasts', label: 'Broadcasts' }, { key: 'done', label: 'Done' }, { key: 'all', label: 'All' },
 ] as const;
 /** The Broadcasts folder: people who only got a broadcast stay here, out of Open, until they write back. */
@@ -49,11 +55,12 @@ const LEAD_FILTERS = [
 const LEAD_LABEL: Record<string, string> = { new: 'New lead', contacted: 'Contacted', appointment: 'Appointment', arrived: 'Arrived', admitted: 'Admitted', lost: 'Not interested' };
 const mins = (n: number) => (n < 60 ? `${Math.max(1, Math.round(n))} min` : `${Math.floor(n / 60)} h ${Math.round(n % 60)} min`);
 
-export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = 'inbox' }: {
+export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = 'inbox', initialFilter }: {
   status: WaStatus | null; selected: string | null; onSelect: (phone: string | null) => void; onChanged: () => void; toast: (m: string) => void; mode?: 'inbox' | 'leads';
+  initialFilter?: string | null;
 }) {
   const leadsMode = mode === 'leads';
-  const [filter, setFilter] = useState<string>(leadsMode ? 'lead_reply' : 'open');
+  const [filter, setFilter] = useState<string>(leadsMode ? 'lead_reply' : initialFilter && FILTERS.some((f) => f.key === initialFilter) ? initialFilter : 'open');
   const [q, setQ] = useState('');
   const [qd, setQd] = useState('');
   const [page, setPage] = useState(1);
@@ -100,6 +107,9 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
               );
             })}
           </div>
+          {!leadsMode && filter === 'needs_reply' && (
+            <p className="wa-bc-note">Chats waiting for an answer, longest first: they wrote last, a free reply is still possible, nobody on the desk wrote in the last 20 minutes and the booking bot isn’t asking them something. A lone “ok” or “thanks” isn’t listed.</p>
+          )}
           {!leadsMode && (filter === 'broadcasts' || filter.startsWith('bc_')) && (
             <>
               <p className="wa-bc-note">People who only got a broadcast wait here, out of Open. When someone replies, the chat moves to Open too.</p>
@@ -127,6 +137,8 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
                         {c.unread > 0 && <span className="ch-badge" aria-label={`${c.unread} unread`}>{c.unread}</span>}
                       </span>
                       <span className="ld-row-tags">
+                        {c.callBackBy && <span className={`wa-cb-chip is-row${c.callBackLate ? ' is-late' : ''}`}><PhoneCall size={11} aria-hidden /> Call {byWhen(c.callBackBy)}</span>}
+                        {c.labels?.slice(0, 3).map((l) => <Pill key={l} tone={labelTone(l)}>{labelText(l)}</Pill>)}
                         {c.leadStatus && <Pill tone="accent">{LEAD_LABEL[c.leadStatus] ?? c.leadStatus}</Pill>}
                         {leadsMode && c.leadSource && <Pill tone="neutral">{c.leadSource}</Pill>}
                         {c.partnerName && <Pill tone="info">Partner</Pill>}
@@ -291,6 +303,9 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
           </div>
         </div>
       </div>
+
+      <ChatNotes phone={c.phone} name={d.lead?.name ?? c.name} labels={c.labels ?? []} notes={c.notes} options={d.labelOptions ?? []} callBack={d.callBack}
+        onChanged={() => { void load(); onChanged(); }} toast={toast} />
 
       <div className="ch-body ld-body" role="log" aria-live="polite" ref={bodyRef}>
         <div className="ch-secure"><Lock size={12} aria-hidden /> Messages with the {place()}&apos;s WhatsApp number. Everyone on the desk can see this conversation.</div>

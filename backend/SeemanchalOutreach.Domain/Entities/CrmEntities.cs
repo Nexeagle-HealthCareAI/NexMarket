@@ -674,6 +674,38 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime LastMessageAt { get; set; } = DateTime.UtcNow;
         public DateTime? LastInboundAt { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        /// <summary>Short labels the desk and Claude put on the chat, comma separated, e.g. "intro-sent,waiting-day".</summary>
+        public string? Labels { get; set; }
+        /// <summary>What anyone handling the chat should know, kept short (staff and Claude both read and write it).</summary>
+        public string? Notes { get; set; }
+        public DateTime? NotesAt { get; set; }
+        public string? NotesBy { get; set; }
+    }
+
+    /// <summary>
+    /// Someone the team has to phone back: made when a patient is told "the team will call", by the desk or by Claude.
+    /// Stays on the Today page until someone marks it done; late ones are flagged to the desk.
+    /// </summary>
+    public class Callback
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Phone { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public Guid? LeadId { get; set; }
+        /// <summary>Why to call, in one or two lines.</summary>
+        public string Reason { get; set; } = string.Empty;
+        public DateTime DueAt { get; set; }
+        /// <summary>open | done | cancelled</summary>
+        public string Status { get; set; } = "open";
+        public string? AssignedTo { get; set; }
+        /// <summary>What happened on the call (done) or why it was dropped (cancelled).</summary>
+        public string? Outcome { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime? DoneAt { get; set; }
+        public string? DoneBy { get; set; }
+        /// <summary>When the desk was told this call is late (once).</summary>
+        public DateTime? LateAlertAt { get; set; }
     }
 
     /// <summary>

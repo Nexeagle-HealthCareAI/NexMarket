@@ -122,7 +122,11 @@ THE DOCTOR
 
 WHEN TO STAY QUIET OR HAND OVER
 - Only ""ok"", ""👍"" or ""thanks"" after the hospital already gave the details or asked its question: no_reply.
-- Anything you can't answer from the facts above, angry people, complaints, jobs, sponsorship, or a stuck conversation: answer politely that the team will call, then hand_to_team with a one-line note.
+- Anything you can't answer from the facts above, angry people, complaints, jobs, sponsorship, or a stuck conversation: answer politely that the team will call, then hand_to_team with a one-line note. Whenever you tell someone the team will call, hand_to_team makes the call back the team works from, so call it every time.
+
+THE CHAT'S LABELS AND NOTES
+- The team and you keep short labels and notes on each chat; they are given above the chat. Follow them: ""discreet"" means never write the condition or result; ""shop"" or ""referrer"" means it isn't a patient; a note may say what was already agreed.
+- Keep them up to date with note_chat: add ""intro-sent"" after your first message to a person, ""waiting-day"" when you asked for their details or day, ""booked"" after a booking (and remove ""waiting-day""), ""kishanganj"", ""complaint"", ""red-flag"" or ""not-urology"" when they fit. Add a note line only for something the next person must know (what they want, a day they mentioned, who the patient is).
 - Photos or documents: you can't see them. Thank them, say the team and the doctor will look at it, and alert the doctor if it may be a report.";
     }
 
@@ -203,10 +207,11 @@ WHEN TO STAY QUIET OR HAND OVER
         /// "booking", "night") are looked at again later; the others mean the chat is done for now.
         /// </summary>
         public static string? WhySkip(WaConversation c, IReadOnlyList<WaMessage> msgs, string? doctorPhone, bool bookingActive,
-            ClaudeDeskSettings s, int repliesToday, DateTime nowUtc)
+            ClaudeDeskSettings s, int repliesToday, DateTime nowUtc, bool ignoreTeamOnly = false)
         {
             if (c.OptOut) return "opted out";
             if (doctorPhone != null && c.Phone == doctorPhone) return "doctor's chat";
+            if (!ignoreTeamOnly && ChatLabels.Has(c.Labels, ChatLabels.TeamOnly)) return "team only";
             if (c.PartnerClientId != null && c.LeadId == null) return "partner";
             if (c.LastInboundAt == null || c.LastInboundAt < nowUtc.AddHours(-24)) return "24-hour window closed";
             var ordered = msgs.OrderBy(m => m.CreatedAt).ToList();
@@ -255,12 +260,13 @@ WHEN TO STAY QUIET OR HAND OVER
         private readonly McpLoopback _loop;
         private readonly WaBookingBot _booking;
         private readonly IFileStore _files;
+        private readonly CallbackService _callbacks;
         private readonly ILogger<ClaudeDesk> _log;
 
         public ClaudeDesk(IMarketingDbContext db, WhatsAppOutbox outbox, IAppSettings settings, IConfiguration config, IHttpClientFactory http,
-            McpLoopback loop, WaBookingBot booking, IFileStore files, ILogger<ClaudeDesk> log)
+            McpLoopback loop, WaBookingBot booking, IFileStore files, CallbackService callbacks, ILogger<ClaudeDesk> log)
         {
-            _db = db; _outbox = outbox; _settings = settings; _config = config; _http = http; _loop = loop; _booking = booking; _files = files; _log = log;
+            _db = db; _outbox = outbox; _settings = settings; _config = config; _http = http; _loop = loop; _booking = booking; _files = files; _callbacks = callbacks; _log = log;
         }
 
         public ClaudeDeskSettings Settings => ClaudeDeskSettings.Load(_settings);
@@ -315,6 +321,11 @@ WHEN TO STAY QUIET OR HAND OVER
                 if (lead.VisitOn != null) context.AppendLine($"Visit already set for {lead.VisitOn:yyyy-MM-dd}{(lead.VisitTime != null ? " " + lead.VisitTime : "")}.");
             }
             if (c.PartnerClientId != null) context.AppendLine("This number belongs to a partner (a pharmacy, clinic or health worker who refers patients).");
+            var labels = ChatLabels.Parse(c.Labels);
+            context.AppendLine("Labels on this chat: " + (labels.Count == 0 ? "none" : string.Join(", ", labels)));
+            if (!string.IsNullOrWhiteSpace(c.Notes)) { context.AppendLine("Notes on this chat (from the team and earlier runs):"); context.AppendLine(c.Notes.Trim()); }
+            var openCall = await _db.Callbacks.AsNoTracking().Where(x => x.Phone == c.Phone && x.Status == "open").Select(x => new { x.DueAt, x.Reason }).FirstOrDefaultAsync(ct);
+            if (openCall != null) context.AppendLine($"The team already has to call them back by {(openCall.DueAt + IstClock.Offset):d MMM, h:mm tt} ({openCall.Reason}). If they ask when, say the team will call soon; don't promise a time.");
             if (docs.Count > 0)
             {
                 context.AppendLine("Pictures and documents you may send with send_document:");
@@ -324,7 +335,7 @@ WHEN TO STAY QUIET OR HAND OVER
             context.AppendLine("The chat so far (oldest first):");
             context.Append(Transcript(msgs));
             context.AppendLine();
-            context.AppendLine("Decide what to do now and do it with the tools: one send_reply (optionally alert_doctor, book_appointment, set_visit_day or send_document as well), or no_reply, or hand_to_team.");
+            context.AppendLine("Decide what to do now and do it with the tools: one send_reply (optionally alert_doctor, book_appointment, set_visit_day, send_document or note_chat as well), or no_reply, or hand_to_team.");
 
             var tools = Tools(docs.Count > 0);
             var messages = new JsonArray { new JsonObject { ["role"] = "user", ["content"] = context.ToString() } };
@@ -409,7 +420,17 @@ WHEN TO STAY QUIET OR HAND OVER
                     ["date"] = Str("yyyy-MM-dd."), ["time"] = Str("HH:mm, optional."),
                     ["place"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("purnia", "kishanganj"), ["description"] = "Where: the Purnia hospital or Dr Noori's Friday OPD in Kishanganj." },
                 }, "date"),
-                Tool("hand_to_team", "Leave this chat to the team, with a one-line note for them. Use after a polite reply when you can't help further.", new JsonObject { ["note"] = Str("What the team should do.") }, "note"),
+                Tool("hand_to_team", "Leave this chat to the team, with a one-line note for them. Use after a polite reply when you can't help further, and every time you told them the team will call: it puts them on the team's call-back list.", new JsonObject
+                {
+                    ["note"] = Str("What the team should do, one line."),
+                    ["call"] = new JsonObject { ["type"] = "boolean", ["description"] = "true (the default) when you told them the team will call; false when the team should only read the chat." },
+                }, "note"),
+                Tool("note_chat", "Update this chat's labels and notes for the team and later runs.", new JsonObject
+                {
+                    ["add"] = new JsonObject { ["type"] = "array", ["items"] = Str("A label, e.g. intro-sent, waiting-day, booked, kishanganj, complaint, red-flag, not-urology, discreet.") },
+                    ["remove"] = new JsonObject { ["type"] = "array", ["items"] = Str("A label to take off.") },
+                    ["note"] = Str("One short line for the next person, optional."),
+                }),
                 Tool("send_location", "Send the hospital's location as a WhatsApp map pin. Use with the address: when they ask where it is or how to come, and when a visit is booked.", new JsonObject()),
                 Tool("no_reply", "Send nothing (for example only ok or thanks after the hospital already answered).", new JsonObject { ["reason"] = Str("Why.") }, "reason"),
             };
@@ -553,13 +574,39 @@ WHEN TO STAY QUIET OR HAND OVER
                     run.Actions.Add("to team: " + note);
                     if (run.Outcome is not ("replied" or "drafted")) run.Outcome = "handed";
                     run.Detail ??= note;
+                    var call = input["call"] is not JsonValue cv || !cv.TryGetValue<bool>(out var callB) || callB;
                     if (!dryRun)
                     {
                         if (lead != null) await NoteAsync(lead.Id, "Claude: needs the team: " + note, ct);
                         c.Unread = Math.Max(1, c.Unread);
                         await _db.SaveChangesAsync(ct);
                     }
+                    // A reply that only waits in draft promised nothing yet, so the call back comes when it is sent.
+                    if (call && !draft && note.Length > 0)
+                    {
+                        var cb = await _callbacks.CreateAsync(c.Phone, lead?.Name ?? c.Name, note, null, null, By, ct);
+                        run.Actions.Add($"call back by {(cb.Callback.DueAt + IstClock.Offset):h:mm tt}" + (cb.Merged ? " (added to the open one)" : ""));
+                        return ($"The team will see it; call back listed for {(cb.Callback.DueAt + IstClock.Offset):d MMM, h:mm tt}.", true);
+                    }
                     return ("The team will see it.", true);
+                }
+                case "note_chat":
+                {
+                    static List<string> Arr(JsonNode? n) => n is JsonArray a ? a.Select(x => x?.ToString() ?? "").Where(x => x.Length > 0).ToList() : new();
+                    var add = Arr(input["add"]); var remove = Arr(input["remove"]); var line = S("note");
+                    run.Actions.Add("notes: " + string.Join(" ", add.Select(a => "+" + a).Concat(remove.Select(r => "-" + r))) + (line.Length > 0 ? " · " + line : ""));
+                    if (dryRun) return ("Would update the labels and notes (try run).", false);
+                    // The team-only label is the team's to set: Claude never takes itself out or puts itself back.
+                    add.RemoveAll(a => ChatLabels.Clean(a) == ChatLabels.TeamOnly);
+                    remove.RemoveAll(r => ChatLabels.Clean(r) == ChatLabels.TeamOnly);
+                    c.Labels = ChatLabels.Apply(c.Labels, null, add, remove);
+                    if (line.Length > 0)
+                    {
+                        c.Notes = ChatLabels.AppendNote(c.Notes, line.Length > 300 ? line[..300] : line, "Claude", DateTime.UtcNow);
+                        c.NotesAt = DateTime.UtcNow; c.NotesBy = By;
+                    }
+                    await _db.SaveChangesAsync(ct);
+                    return ("Saved.", false);
                 }
                 case "send_location":
                 {

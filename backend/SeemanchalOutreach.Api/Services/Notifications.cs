@@ -37,6 +37,7 @@ namespace SeemanchalOutreach.Api.Services
             ("referral", "Patients referred", "updates"),
             ("note", "Notes on my partners", "updates"),
             ("lead", "New leads and WhatsApp messages from patients", "chat"),
+            ("callback", "People to call back (new and late)", "alerts"),
             ("payment", "Payments to my partners and my incentives", "updates"),
             ("call", "Calls to me (ringing and missed)", "calls"),
             ("huddle", "Field team huddles", "chat"),

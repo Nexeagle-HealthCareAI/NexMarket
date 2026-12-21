@@ -125,6 +125,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<WaMessage> WaMessages => Set<WaMessage>();
         public DbSet<AppSetting> AppSettings => Set<AppSetting>();
         public DbSet<WaConversation> WaConversations => Set<WaConversation>();
+        public DbSet<Callback> Callbacks => Set<Callback>();
         public DbSet<HealthCamp> HealthCamps => Set<HealthCamp>();
         public DbSet<CampPatient> CampPatients => Set<CampPatient>();
         public DbSet<SocialConversation> SocialConversations => Set<SocialConversation>();
@@ -775,6 +776,13 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasIndex(e => e.Phone).IsUnique();
                 entity.HasIndex(e => e.LastMessageAt);
                 entity.HasIndex(e => e.AssignedTo);
+            });
+            modelBuilder.Entity<Callback>(entity =>
+            {
+                entity.ToTable("callbacks");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.Status, e.DueAt });
+                entity.HasIndex(e => e.Phone);
             });
             modelBuilder.Entity<NotificationSetting>(entity =>
             {

@@ -7046,6 +7046,65 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.ToTable("trajectory_points", "marketing");
                 });
 
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Callback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AssignedTo")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DoneBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LateAlertAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Phone");
+
+                    b.HasIndex("Status", "DueAt");
+
+                    b.ToTable("callbacks", "marketing");
+                });
+
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.WaConversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7093,6 +7152,18 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Unread")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Labels")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("NotesAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NotesBy")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 

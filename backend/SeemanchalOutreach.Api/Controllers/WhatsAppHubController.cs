@@ -42,6 +42,14 @@ namespace SeemanchalOutreach.Api.Controllers
         public string? Status { get; set; }
         public bool? OptOut { get; set; }
         public string? Name { get; set; }
+        /// <summary>Replaces all labels (null = leave them).</summary>
+        public List<string>? Labels { get; set; }
+        public List<string>? AddLabels { get; set; }
+        public List<string>? RemoveLabels { get; set; }
+        /// <summary>Replaces the whole note ("" clears it).</summary>
+        public string? Notes { get; set; }
+        /// <summary>Adds one dated line to the note, under the person's name.</summary>
+        public string? AddNote { get; set; }
     }
 
     public class WaPauseDto { public bool Paused { get; set; } }
@@ -120,12 +128,17 @@ namespace SeemanchalOutreach.Api.Controllers
 
         // ─── Inbox ───
         [HttpGet("conversations")]
-        public async Task<IActionResult> Conversations([FromQuery] string? filter, [FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default)
+        public async Task<IActionResult> Conversations([FromQuery] string? filter, [FromQuery] string? q, [FromQuery] string? label, [FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default)
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 100);
             var me = User.AgentIdOf();
             var all = _db.WaConversations.AsNoTracking().AsQueryable();
+            if (ChatLabels.Clean(label) is { } lb)
+            {
+                // Stored comma separated: match the whole label, wherever it sits.
+                all = all.Where(c => c.Labels != null && ("," + c.Labels + ",").Contains("," + lb + ","));
+            }
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var s = q.Trim().ToLower();
@@ -148,8 +161,11 @@ namespace SeemanchalOutreach.Api.Controllers
             var leadReply = withLead.Where(c => c.Status == "open" && c.LastDirection == "in");
             var leadFollow = LeadIn("new", "contacted").Where(c => c.LastDirection == "out" && c.LastMessageAt < dayAgo);
             var leadMine = withLead.Where(c => c.AssignedTo == me || leadsQ.Any(l => l.Id == c.LeadId && l.OwnerId == me));
+            var needPhones = await NeedsReply.PhonesAsync(_db, PatientReports.LoadAlert(_settings).Phone, ct);
+            var needs = all.Where(c => needPhones.Contains(c.Phone));
             var counts = new
             {
+                needs_reply = await needs.CountAsync(ct),
                 open = await working.CountAsync(c => c.Status == "open", ct),
                 unread = await all.CountAsync(c => c.Unread > 0, ct),
                 mine = await working.CountAsync(c => c.AssignedTo == me && c.Status == "open", ct),
@@ -169,6 +185,7 @@ namespace SeemanchalOutreach.Api.Controllers
             };
             var list = filter switch
             {
+                "needs_reply" => needs,
                 "unread" => all.Where(c => c.Unread > 0),
                 "mine" => working.Where(c => c.AssignedTo == me && c.Status == "open"),
                 "unassigned" => working.Where(c => c.AssignedTo == null && c.Status == "open"),
@@ -189,7 +206,12 @@ namespace SeemanchalOutreach.Api.Controllers
                 _ => working.Where(c => c.Status == "open"),
             };
             var total = await list.CountAsync(ct);
-            var rows = await list.OrderByDescending(c => c.Unread > 0).ThenByDescending(c => c.LastMessageAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+            // Needs a reply: whoever has waited longest comes first.
+            var ordered = filter == "needs_reply" ? list.OrderBy(c => c.LastInboundAt) : list.OrderByDescending(c => c.Unread > 0).ThenByDescending(c => c.LastMessageAt);
+            var rows = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+            var rowPhones = rows.Select(r => r.Phone).ToList();
+            var calls = (await _db.Callbacks.AsNoTracking().Where(x => x.Status == "open" && rowPhones.Contains(x.Phone)).Select(x => new { x.Phone, x.DueAt }).ToListAsync(ct))
+                .GroupBy(x => x.Phone).ToDictionary(g => g.Key, g => g.Min(x => x.DueAt));
             var names = await NamesAsync(rows.Select(r => r.AssignedTo), ct);
             var pids = rows.Where(r => r.PartnerClientId != null).Select(r => r.PartnerClientId!).Distinct().ToList();
             var partners = pids.Count == 0 ? new Dictionary<string, string>() : await _db.Contacts.AsNoTracking().Where(c => pids.Contains(c.ClientId)).ToDictionaryAsync(c => c.ClientId, c => c.Name, ct);
@@ -205,6 +227,9 @@ namespace SeemanchalOutreach.Api.Controllers
                     leadId = c.LeadId, leadStatus = c.LeadId != null && leadRows.TryGetValue(c.LeadId.Value, out var lr) ? lr.Status : null,
                     leadSource = c.LeadId != null && leadRows.TryGetValue(c.LeadId.Value, out var lr2) ? LeadInbox.SourceLabel(lr2.Source) : null,
                     partnerClientId = c.PartnerClientId, partnerName = c.PartnerClientId != null ? partners.GetValueOrDefault(c.PartnerClientId) : null,
+                    labels = ChatLabels.Parse(c.Labels), notes = c.Notes, lastInboundAt = c.LastInboundAt,
+                    callBackBy = calls.TryGetValue(c.Phone, out var due) ? due : (DateTime?)null,
+                    callBackLate = calls.TryGetValue(c.Phone, out var due2) && due2 < DateTime.UtcNow,
                 }),
                 total, page, pageSize, counts,
             });
@@ -228,13 +253,25 @@ namespace SeemanchalOutreach.Api.Controllers
             var partner = c.PartnerClientId != null ? await _db.Contacts.AsNoTracking().Where(x => x.ClientId == c.PartnerClientId).Select(x => new { clientId = x.ClientId, x.Name, x.Role, x.PanchayatId }).FirstOrDefaultAsync(ct) : null;
             var bids = msgs.Where(m => m.BroadcastId != null).Select(m => m.BroadcastId!.Value).Distinct().ToList();
             var broadcasts = bids.Count == 0 ? new Dictionary<Guid, string>() : await _db.Broadcasts.AsNoTracking().Where(b => bids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Title, ct);
+            var openCall = await _db.Callbacks.AsNoTracking().Where(x => x.Phone == c.Phone && x.Status == "open").OrderBy(x => x.DueAt).FirstOrDefaultAsync(ct);
+            var who = await NamesAsync(new[] { c.NotesBy, openCall?.CreatedBy }, ct);
+            var notesBy = c.NotesBy != null ? who.GetValueOrDefault(c.NotesBy) ?? c.NotesBy : null;
+            var createdByName = openCall != null ? who.GetValueOrDefault(openCall.CreatedBy) ?? openCall.CreatedBy : null;
             return Ok(new
             {
                 conversation = new
                 {
                     phone = c.Phone, name = c.Name, status = c.Status, unread = c.Unread, optOut = c.OptOut, assignedTo = c.AssignedTo,
                     assignedName = c.AssignedTo != null ? names.GetValueOrDefault(c.AssignedTo) : null, lastInboundAt = c.LastInboundAt, createdAt = c.CreatedAt,
+                    labels = ChatLabels.Parse(c.Labels), notes = c.Notes, notesAt = c.NotesAt,
+                    notesBy = c.NotesBy == null ? null : c.NotesBy.StartsWith("ai:") ? "Claude" : notesBy,
                 },
+                callBack = openCall == null ? null : new
+                {
+                    id = openCall.Id, dueAt = openCall.DueAt, reason = openCall.Reason, late = openCall.DueAt < DateTime.UtcNow,
+                    assignedTo = openCall.AssignedTo, createdBy = openCall.CreatedBy.StartsWith("ai:") ? "Claude" : createdByName,
+                },
+                labelOptions = ChatLabels.Suggested.Select(l => new { key = l.Key, label = l.Label, hint = l.Hint }),
                 windowOpen = WindowOpen(c),
                 windowClosesAt = c.LastInboundAt?.AddHours(24),
                 lead, partner,
@@ -604,8 +641,20 @@ namespace SeemanchalOutreach.Api.Controllers
                 if (c.LeadId != null) { var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == c.LeadId, ct); if (l != null) l.OptOut = c.OptOut; }
             }
             if (!string.IsNullOrWhiteSpace(dto.Name)) c.Name = dto.Name.Trim()[..Math.Min(120, dto.Name.Trim().Length)];
+            if (dto.Labels != null || dto.AddLabels != null || dto.RemoveLabels != null)
+                c.Labels = ChatLabels.Apply(c.Labels, dto.Labels, dto.AddLabels, dto.RemoveLabels);
+            var me = User.AgentIdOf();
+            if (dto.Notes != null) { c.Notes = ChatLabels.Trim(dto.Notes); c.NotesAt = DateTime.UtcNow; c.NotesBy = me; }
+            if (!string.IsNullOrWhiteSpace(dto.AddNote))
+            {
+                var who = await _db.Agents.AsNoTracking().Where(a => a.AgentId == me).Select(a => a.Name).FirstOrDefaultAsync(ct);
+                var first = (who ?? "Desk").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Desk";
+                var line = dto.AddNote.Trim();
+                c.Notes = ChatLabels.AppendNote(c.Notes, line.Length > 300 ? line[..300] : line, first, DateTime.UtcNow);
+                c.NotesAt = DateTime.UtcNow; c.NotesBy = me;
+            }
             await _db.SaveChangesAsync(ct);
-            return Ok(new { ok = true });
+            return Ok(new { ok = true, labels = ChatLabels.Parse(c.Labels), notes = c.Notes });
         }
 
         /// <summary>Turns a conversation into a lead in the Leads inbox (or returns the existing one).</summary>

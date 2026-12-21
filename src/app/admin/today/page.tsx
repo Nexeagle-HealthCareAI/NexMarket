@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { CalendarCheck, CheckCircle2, Clapperboard, Globe, MessageCircle, Star, UserPlus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Clapperboard, Globe, MessageCircle, PhoneCall, Star, UserPlus, type LucideIcon } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, Skeleton, useLoader } from '@/components/crm/ui';
 
@@ -13,7 +13,7 @@ interface TodayRes {
 }
 
 const ICONS: Record<string, LucideIcon> = {
-  wa: MessageCircle, visits: CalendarCheck, visits_tomorrow: CalendarCheck, new_leads: UserPlus, videos: Clapperboard, videos_approve: Clapperboard,
+  wa: MessageCircle, callbacks: PhoneCall, visits: CalendarCheck, visits_tomorrow: CalendarCheck, new_leads: UserPlus, videos: Clapperboard, videos_approve: Clapperboard,
   answers: CheckCircle2, pages_review: Globe, pages_publish: Globe, reviews: Star,
 };
 

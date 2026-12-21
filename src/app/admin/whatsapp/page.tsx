@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Bot, Inbox, ListChecks, Megaphone, Pause, Play, ScrollText, Settings2, Store, UserPlus, Wallet, Workflow } from 'lucide-react';
+import { AlertTriangle, Bot, Inbox, ListChecks, Megaphone, Pause, PhoneCall, Play, ScrollText, Settings2, Store, UserPlus, Wallet, Workflow } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canView, useAccess, place } from '@/lib/crm/access';
 import { friendlyError, PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
@@ -14,6 +14,7 @@ import { WaBroadcasts } from '@/components/crm/wa/WaBroadcasts';
 import { WaSetup } from '@/components/crm/wa/WaSetup';
 import { WaProfile } from '@/components/crm/wa/WaProfile';
 import { WaBilling } from '@/components/crm/wa/WaBilling';
+import { WaCallbacks } from '@/components/crm/wa/WaCallbacks';
 import AnalystPanel from '@/components/crm/AnalystPanel';
 import { showPhone, when, type WaStatus } from '@/components/crm/wa/shared';
 
@@ -21,6 +22,7 @@ import { showPhone, when, type WaStatus } from '@/components/crm/wa/shared';
 const TABS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, who: 'all' },
   { key: 'leads', label: 'Leads', icon: UserPlus, who: 'all' },
+  { key: 'callbacks', label: 'Call back', icon: PhoneCall, who: 'all' },
   { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone, who: 'whatsapp' },
   { key: 'messages', label: 'All messages', icon: ScrollText, who: 'all' },
   { key: 'templates', label: 'Templates', icon: ListChecks, who: 'all' },
@@ -135,7 +137,8 @@ function WhatsAppHub() {
         </nav>
       </div>
 
-      {tab === 'inbox' && <WaInbox status={status} selected={selected} onSelect={(c) => go({ c })} onChanged={loadStatus} toast={showToast} />}
+      {tab === 'inbox' && <WaInbox status={status} selected={selected} onSelect={(c) => go({ c })} onChanged={loadStatus} toast={showToast} initialFilter={params.get('f')} />}
+      {tab === 'callbacks' && <WaCallbacks onOpen={(c) => go({ tab: 'inbox', c })} toast={showToast} />}
       {tab === 'leads' && <WaInbox key="leads" mode="leads" status={status} selected={selected} onSelect={(c) => go({ c })} onChanged={loadStatus} toast={showToast} />}
       {tab === 'messages' && <WaLog onOpen={(c) => go({ tab: 'inbox', c })} toast={showToast} canManage />}
       {tab === 'templates' && <WaTemplates canManage={!!status?.canManage} toast={showToast} />}

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SeemanchalOutreach.Api.Security;
+using SeemanchalOutreach.Api.Services;
 using SeemanchalOutreach.Application.Interfaces;
 
 namespace SeemanchalOutreach.Api.Controllers
@@ -17,8 +18,9 @@ namespace SeemanchalOutreach.Api.Controllers
     {
         private readonly IMarketingDbContext _db;
         private readonly IPermissionService _perms;
+        private readonly IAppSettings _settings;
 
-        public TodayController(IMarketingDbContext db, IPermissionService perms) { _db = db; _perms = perms; }
+        public TodayController(IMarketingDbContext db, IPermissionService perms, IAppSettings settings) { _db = db; _perms = perms; _settings = settings; }
 
         public sealed record TodayItem(string Key, string Title, string Sub, string Where, string Href, string Act, string Tone, int Count);
 
@@ -51,20 +53,31 @@ namespace SeemanchalOutreach.Api.Controllers
 
             if (wa >= Pages.View)
             {
-                // People who wrote and got no answer for over half an hour, while a free reply is still possible.
-                var since = nowUtc.AddHours(-24); var quiet = nowUtc.AddMinutes(-30);
+                // People who wrote and got no answer for over half an hour, while a free reply is still possible (the
+                // same rules as the inbox's Needs reply: not a lone "ok", not while staff or the booking bot are on it).
+                var quiet = nowUtc.AddMinutes(-30);
+                var need = await NeedsReply.PhonesAsync(_db, PatientReports.LoadAlert(_settings).Phone, ct);
                 var waiting = await _db.WaConversations.AsNoTracking()
-                    .Where(c => c.Status == "open" && !c.OptOut && c.PartnerClientId == null && c.LastDirection == "in"
-                                && c.LastInboundAt != null && c.LastInboundAt > since && c.LastMessageAt < quiet)
-                    .OrderBy(c => c.LastMessageAt).Select(c => new { c.Name, c.LastMessage, c.LastMessageAt }).ToListAsync(ct);
-                // A lone "ok" or "thanks" doesn't need an answer.
-                waiting = waiting.Where(c => !IsAck(c.LastMessage)).ToList();
+                    .Where(c => need.Contains(c.Phone) && c.Status == "open" && c.PartnerClientId == null && c.LastInboundAt < quiet)
+                    .OrderBy(c => c.LastInboundAt).Select(c => new { c.Name, c.LastMessage, c.LastInboundAt }).ToListAsync(ct);
                 if (waiting.Count > 0)
                 {
                     var first = waiting[0];
-                    var hours = (int)Math.Floor((nowUtc - first.LastMessageAt).TotalHours);
+                    var hours = (int)Math.Floor((nowUtc - first.LastInboundAt!.Value).TotalHours);
                     items.Add(new("wa", waiting.Count == 1 ? $"{first.Name} is waiting for a reply on WhatsApp" : $"{waiting.Count} WhatsApp messages waiting for a reply",
-                        $"{first.Name}: “{Short(first.LastMessage, 70)}”{(hours >= 1 ? $" · {hours} h ago" : "")}", "WhatsApp", "/admin/whatsapp", "Reply", "bad", waiting.Count));
+                        $"{first.Name}: “{Short(first.LastMessage, 70)}”{(hours >= 1 ? $" · {hours} h ago" : "")}", "WhatsApp", "/admin/whatsapp?f=needs_reply", "Reply", "bad", waiting.Count));
+                }
+
+                // People the team promised to phone: due today or already late.
+                var endOfDay = IstClock.TodayStartUtc.AddDays(1);
+                var calls = await _db.Callbacks.AsNoTracking().Where(x => x.Status == "open" && x.DueAt < endOfDay)
+                    .OrderBy(x => x.DueAt).Select(x => new { x.Name, x.DueAt, x.Reason }).ToListAsync(ct);
+                if (calls.Count > 0)
+                {
+                    var late = calls.Count(x => x.DueAt < nowUtc);
+                    items.Add(new("callbacks", calls.Count == 1 ? $"Call {calls[0].Name} back" : $"{calls.Count} people to call back today",
+                        (late > 0 ? $"{late} late. " : "") + $"{calls[0].Name}: {Short(calls[0].Reason, 60)}", "WhatsApp", "/admin/whatsapp?tab=callbacks", "Call",
+                        late > 0 ? "bad" : "warn", calls.Count));
                 }
             }
 
@@ -154,12 +167,6 @@ namespace SeemanchalOutreach.Api.Controllers
             var order = new Dictionary<string, int> { ["bad"] = 0, ["warn"] = 1, ["info"] = 2 };
             items = items.OrderBy(i => order.GetValueOrDefault(i.Tone, 3)).ToList();
             return Ok(new { name, today = today.ToString("yyyy-MM-dd"), items, kpis });
-        }
-
-        private static bool IsAck(string? text)
-        {
-            var t = (text ?? "").Trim().Trim('.', '!', ' ').ToLowerInvariant();
-            return t is "ok" or "okay" or "okk" or "ji" or "thanks" or "thank you" or "thank u" or "shukriya" or "dhanyavad" or "👍" or "🙏" or "ठीक है" or "ओके" or "धन्यवाद";
         }
 
         private static string Short(string? s, int max)
