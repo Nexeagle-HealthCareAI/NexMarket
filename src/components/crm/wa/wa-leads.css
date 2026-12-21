@@ -141,3 +141,9 @@ button.wa-media-img { border: 0; padding: 0; cursor: zoom-in; }
   .wa-cb-acts { justify-content: flex-start; }
   .wa-notes { padding: 6px 12px; }
 }
+.wa-book-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.wa-book-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.wa-book-warn { margin: 0; font-size: 13px; color: var(--bad, #b91c1c); }
+.wa-book-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+.wa-book-steps li { display: flex; gap: 8px; align-items: baseline; }
+@media (max-width: 520px) { .wa-book-grid { grid-template-columns: minmax(0, 1fr); } }

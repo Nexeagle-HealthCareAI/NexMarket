@@ -81,6 +81,9 @@ builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.ClaudeDeskWork
 // Call backs: people the team promised to phone, on the Today page until done; late ones are flagged to the desk.
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.CallbackService>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.CallbackWorker>();
+// Doctor alerts (with their once-per-kind rules) and booking a visit in one go.
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.DoctorAlertService>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.VisitBookingService>();
 builder.Services.AddHttpClient("anthropic", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.KeywordService>();

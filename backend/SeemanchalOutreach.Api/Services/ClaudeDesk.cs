@@ -97,7 +97,7 @@ HOW TO WRITE
 FACTS YOU MAY USE (nothing else)
 - OPD consultation fee: ₹500 (Dr Noori ko dikhane ki fees). For tests, scans, operations or stay: the team will tell the cost on the call. Never guess amounts.
 - Purnia OPD every day, 10 am to 4 pm.
-- Kishanganj: Dr Noori sits there every Friday, 2 pm to 6 pm, at Sarkar Medical, opposite the Electricity Office, Marwari College Road, near Madina Market, Kishanganj. For a Kishanganj visit, ask for the same details and a Friday, then call set_visit_day with place kishanganj (not book_appointment: the booking system is for the Purnia OPD) and alert the doctor. Don't send the Purnia map pin for Kishanganj.
+- Kishanganj: Dr Noori sits there every Friday, 2 pm to 6 pm, at Sarkar Medical, opposite the Electricity Office, Marwari College Road, near Madina Market, Kishanganj. For a Kishanganj visit, ask for the same details and a Friday, then call book_appointment with place kishanganj. Don't send the Purnia map pin for Kishanganj.
 - Someone who missed a booked day (the hospital's message said they couldn't come): help them pick a new day with the same two steps. book_appointment then moves their old booking to the new day.
 - Address: Glisan Akbari Super Speciality Hospital, Shiv Mandir ke saamne (Opposite Shiv Mandir), Dharamshala Road, Line Bazar, Purnia. Whenever you give the address, put this Google Maps link on its own line: https://maps.google.com/maps?cid=13645019939708547450 and also call send_location so they get the map pin.
 - What Dr Noori treats, in simple words: pathri (kidney ya peshab nali ki), prostate ki takleef, peshab mein jalan ya infection, peshab ruk-ruk ke aana, dhaar patli ya bund bund girna, peshab mein khoon, andkosh (scrotum) mein sujan (hydrocele), and other kidney and urine-passage problems. For anything else, say the team will tell them on the call whether Dr Noori sees it. Never guess.
@@ -111,14 +111,14 @@ NEVER
 
 APPOINTMENTS IN TWO STEPS
 - Step 1: when someone wants to come, ask in ONE message for the patient's name, age, male or female, and which day (aaj, kal, parso or a date), with a short example. If they already gave some, ask only for what is missing.
-- Step 2: when all four are in, show them back in a short summary and ask ""Book kar dein?"". Only after they say yes, call book_appointment, then confirm in one line with the address and the Maps link.
+- Step 2: when all four are in, show them back in a short summary and ask ""Book kar dein?"". Only after they say yes, call book_appointment, then confirm in one line with the address and the Maps link (for Purnia also send_location). book_appointment also labels the chat and tells the doctor about the visit, so don't call alert_doctor for the booking.
 - If they say no, thank them in a line. Don't argue.
 
 RED FLAGS
 - Can't pass urine at all, heavy blood in urine, high fever with back or side pain, severe pain, injury, or fever, pus or severe pain after an operation: tell them kindly to come to the hospital emergency now, and alert the doctor (force).
 
 THE DOCTOR
-- Call alert_doctor once for a new patient with a real urology problem, reports, or who wants to come in; and for a booked visit, a red flag, or a complaint that nobody called. Write the problem in one short Hinglish line and up to 6 short Hinglish points. Never alert for timings or fee questions only, partners or staff.
+- Call alert_doctor once for a new patient with a real urology problem, reports, or who wants to come in (kind new); for a red flag (kind urgent); a complaint that nobody called (kind complaint); or a new question or newer report from a patient he was already told about (kind update). Write the problem in one short Hinglish line and up to 6 short Hinglish points. Never alert for timings or fee questions only, partners or staff. If it answers that the doctor was already told, leave it.
 
 WHEN TO STAY QUIET OR HAND OVER
 - Only ""ok"", ""👍"" or ""thanks"" after the hospital already gave the details or asked its question: no_reply.
@@ -261,12 +261,13 @@ THE CHAT'S LABELS AND NOTES
         private readonly WaBookingBot _booking;
         private readonly IFileStore _files;
         private readonly CallbackService _callbacks;
+        private readonly VisitBookingService _visits;
         private readonly ILogger<ClaudeDesk> _log;
 
         public ClaudeDesk(IMarketingDbContext db, WhatsAppOutbox outbox, IAppSettings settings, IConfiguration config, IHttpClientFactory http,
-            McpLoopback loop, WaBookingBot booking, IFileStore files, CallbackService callbacks, ILogger<ClaudeDesk> log)
+            McpLoopback loop, WaBookingBot booking, IFileStore files, CallbackService callbacks, VisitBookingService visits, ILogger<ClaudeDesk> log)
         {
-            _db = db; _outbox = outbox; _settings = settings; _config = config; _http = http; _loop = loop; _booking = booking; _files = files; _callbacks = callbacks; _log = log;
+            _db = db; _outbox = outbox; _settings = settings; _config = config; _http = http; _loop = loop; _booking = booking; _files = files; _callbacks = callbacks; _visits = visits; _log = log;
         }
 
         public ClaudeDeskSettings Settings => ClaudeDeskSettings.Load(_settings);
@@ -405,17 +406,19 @@ THE CHAT'S LABELS AND NOTES
                 {
                     ["problem"] = Str("The problem in a few simple Hinglish words, one line."),
                     ["points"] = new JsonObject { ["type"] = "array", ["items"] = Str("One short Hinglish point."), ["description"] = "Up to 6 points: what they asked, age, town, day they want to come, anything urgent." },
-                    ["force"] = new JsonObject { ["type"] = "boolean", ["description"] = "Only for a red flag, a complaint, or a booked visit when he was already told about this patient today." },
+                    ["kind"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("new", "urgent", "complaint", "update"), ["description"] = "new (default), urgent (red flag), complaint, or update (a patient he already knows)." },
                 }, "problem"),
-                Tool("book_appointment", "Book the OPD visit in the hospital system after the person confirmed the summary (step 2).", new JsonObject
+                Tool("book_appointment", "Book the visit after the person confirmed the summary (step 2): the Purnia OPD in the hospital system, or Dr Noori's Friday OPD in Kishanganj. It also labels the chat and tells the doctor. You still write the confirmation yourself with send_reply.", new JsonObject
                 {
                     ["name"] = Str("Patient's name as they wrote it."),
                     ["age"] = new JsonObject { ["type"] = "integer" },
                     ["sex"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("M", "F", "O") },
                     ["date"] = Str("yyyy-MM-dd."),
+                    ["time"] = Str("HH:mm, optional."),
+                    ["place"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("purnia", "kishanganj"), ["description"] = "purnia (default) or kishanganj (Fridays only)." },
                     ["reason"] = Str("Short reason in plain words, no medicines or tests."),
                 }, "name", "date"),
-                Tool("set_visit_day", "Record the day they will come without a booking in the hospital system: a Kishanganj visit (a Friday, after they confirmed), or a Purnia day they won't book.", new JsonObject
+                Tool("set_visit_day", "Only note a day they mentioned without asking for a booking (so reminders go). For a visit they confirmed, Purnia or Kishanganj, use book_appointment.", new JsonObject
                 {
                     ["date"] = Str("yyyy-MM-dd."), ["time"] = Str("HH:mm, optional."),
                     ["place"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("purnia", "kishanganj"), ["description"] = "Where: the Purnia hospital or Dr Noori's Friday OPD in Kishanganj." },
@@ -521,29 +524,35 @@ THE CHAT'S LABELS AND NOTES
                 }
                 case "alert_doctor":
                 {
-                    var args = new JsonObject { ["phone"] = c.Phone, ["problem"] = S("problem"), ["points"] = input["points"]?.DeepClone(), ["force"] = input["force"] is JsonValue fv && fv.TryGetValue<bool>(out var force) && force };
-                    run.Actions.Add("doctor alert" + (draft ? " (draft)" : "") + ": " + S("problem"));
+                    var kind = S("kind") is "urgent" or "complaint" or "update" ? S("kind") : "new";
+                    var args = new JsonObject { ["phone"] = c.Phone, ["problem"] = S("problem"), ["points"] = input["points"]?.DeepClone(), ["kind"] = kind };
+                    run.Actions.Add($"doctor alert ({kind})" + (draft ? " (draft)" : "") + ": " + S("problem"));
                     if (draft) return ("Would alert the doctor (draft).", false);
                     return (await LoopAsync("whatsapp_alert_doctor", args, s, ct), false);
                 }
                 case "book_appointment":
                 {
-                    run.Actions.Add($"booking {S("name")} {S("date")}" + (draft ? " (draft)" : ""));
-                    if (draft) return ("Would book it (draft).", false);
-                    var args = new JsonObject
+                    var kish = S("place") == "kishanganj";
+                    run.Actions.Add($"booking {S("name")} {S("date")}{(kish ? " Kishanganj" : "")}" + (draft ? " (draft)" : ""));
+                    if (!DateOnly.TryParseExact(S("date"), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var bday))
+                        return ("Give the date as yyyy-MM-dd.", false);
+                    var bin = new VisitBookingService.Input
                     {
-                        ["name"] = S("name"), ["date"] = S("date"), ["reason"] = S("reason"), ["language"] = "hinglish",
+                        Phone = c.Phone, LeadId = lead?.Id, Name = S("name"), Age = input["age"] is JsonValue av && av.TryGetValue<int>(out var age) ? age : null,
+                        Sex = S("sex") is "M" or "F" or "O" ? S("sex") : null, Date = bday, Time = S("time").Length > 0 ? S("time") : null,
+                        Place = kish ? "kishanganj" : "purnia", Reason = S("reason"), Confirm = false, AlertDoctor = true,
                     };
-                    if (lead != null) args["leadId"] = lead.Id.ToString(); else args["phone"] = c.Phone;
-                    if (input["age"] is JsonValue av && av.TryGetValue<int>(out var age)) args["age"] = age;
-                    if (S("sex") is "M" or "F" or "O") args["sex"] = S("sex");
-                    var r = await LoopAsync("hms_book_appointment", args, s, ct);
-                    if (r.StartsWith("Failed") && lead != null)
+                    var check = VisitBookingService.Check(bin, DateOnly.FromDateTime(IstClock.NowIst));
+                    if (check != null) return (check, false);
+                    if (draft) return ("Would book it (draft).", false);
+                    var br = await _visits.BookAsync(bin, By, "Claude", ct);
+                    var steps = string.Join(" ", br.Steps.Select(x => $"{x.Name}: {x.Status} ({x.Detail})"));
+                    return (br.Outcome switch
                     {
-                        var v = await LoopAsync("lead_visit_set", new JsonObject { ["id"] = lead.Id.ToString(), ["date"] = S("date") }, s, ct);
-                        return ("The hospital system couldn't book it (" + r + "). The visit day was saved instead: " + v, false);
-                    }
-                    return (r, false);
+                        "needs_confirm" => "Not booked: " + br.Message + " Ask them for another day.",
+                        "failed" => "Not booked: " + br.Message,
+                        _ => "Booked. " + steps,
+                    }, false);
                 }
                 case "set_visit_day":
                 {

@@ -182,102 +182,44 @@ namespace SeemanchalOutreach.Api.Controllers
             public string? Problem { get; set; }
             /// <summary>What the doctor should see at a glance: key report findings and anything urgent, one point per item.</summary>
             public List<string>? Points { get; set; }
-            /// <summary>Send again even though this patient was sent within the last 12 hours.</summary>
+            /// <summary>new (default) | booked | urgent | complaint | update: what the alert is about.</summary>
+            public string? Kind { get; set; }
+            /// <summary>Let one more of this kind through even though one went in the last 12 hours.</summary>
             public bool Force { get; set; }
         }
 
         /// <summary>
-        /// Tells the doctor about this patient on his own WhatsApp: name, number, a short summary and a link to the chat, then
-        /// the reports the patient sent in the last 7 days (straight away when the doctor's chat is open, otherwise as soon as
-        /// he replies).
+        /// Tells the doctor about this patient on his own WhatsApp (see <see cref="DoctorAlertService"/>): name, number, the
+        /// problem in points and a link to the chat, then the reports the patient sent in the last 7 days.
         /// </summary>
         [HttpPost("conversations/{phone}/alert-doctor")]
-        public async Task<IActionResult> AlertDoctor(string phone, [FromBody] DoctorAlertDto dto, [FromServices] WhatsAppOutbox outbox,
-            [FromServices] IHttpClientFactory http, [FromServices] IFileStore files, CancellationToken ct)
+        public async Task<IActionResult> AlertDoctor(string phone, [FromBody] DoctorAlertDto dto, [FromServices] DoctorAlertService alerts, CancellationToken ct)
+        {
+            var r = await alerts.SendAsync(new DoctorAlertService.Input { Phone = phone, Kind = dto.Kind, Problem = dto.Problem, Points = dto.Points, Summary = dto.Summary, Force = dto.Force },
+                User.AgentIdOf(), Request.Headers.Origin.ToString(), ct);
+            return r.Code switch
+            {
+                "not_found" => NotFound(new { message = r.Message }),
+                "already" => Conflict(new { message = r.Message, kind = r.Kind }),
+                "bad" or "failed" => BadRequest(new { message = r.Message }),
+                _ => Ok(new { ok = true, alert = r.Alert, kind = r.Kind, reportsSent = r.ReportsSent, reportsWaiting = r.ReportsWaiting, fileError = r.FileError, note = r.Note }),
+            };
+        }
+
+        /// <summary>The alerts the doctor got about this patient in the last two days, and whether another may go now.</summary>
+        [HttpGet("conversations/{phone}/alerts")]
+        public async Task<IActionResult> Alerts(string phone, [FromServices] DoctorAlertService alerts, CancellationToken ct)
         {
             var a = PatientReports.LoadAlert(_settings);
-            if (string.IsNullOrEmpty(a.Phone)) return BadRequest(new { message = "No doctor's number is set for alerts yet." });
+            if (string.IsNullOrEmpty(a.Phone)) return Ok(new { items = Array.Empty<object>(), canSend = new Dictionary<string, string?>() });
             var p = LeadInbox.NormalizePhone(phone) ?? phone;
-            var c = await _db.WaConversations.FirstOrDefaultAsync(x => x.Phone == p, ct);
-            if (c == null) return NotFound();
-            if (c.Phone == a.Phone) return BadRequest(new { message = "That is the doctor's own chat." });
-            static string OneLine(string? t) => System.Text.RegularExpressions.Regex.Replace((t ?? "").Trim(), @"\s+", " ");
-            var problem = OneLine(dto.Problem);
-            var points = (dto.Points ?? new List<string>()).Select(OneLine).Where(x => x.Length > 0).Take(6).ToList();
-            var summary = OneLine(dto.Summary);
-            if (problem.Length == 0 && summary.Length == 0) return BadRequest(new { message = "Write the patient's problem (and the main points from the reports)." });
-            if (problem.Length > 200 || points.Any(x => x.Length > 200) || summary.Length > 700) return BadRequest(new { message = "Keep the problem and each point under 200 characters." });
-            if (summary.Length == 0) summary = problem + (points.Count > 0 ? ". " + string.Join("; ", points) : "");
-            if (problem.Length == 0) problem = summary.Length > 200 ? summary[..200] : summary;
-
-            // Once per patient in 12 hours unless asked again: the doctor shouldn't get the same patient twice.
-            var since = DateTime.UtcNow.AddHours(-12);
-            if (!dto.Force && await _db.WaMessages.AnyAsync(m => m.Phone == a.Phone && m.Direction == "out" && m.Source == "alert" && m.Type != "image" && m.Type != "document" && m.CreatedAt >= since && m.Status == "sent" && ((m.ParamsJson != null && m.ParamsJson.Contains(p)) || m.Text.Contains("?c=" + p)), ct))
-                return Conflict(new { message = "The doctor already got an alert for this patient in the last 12 hours." });
-
-            var reports = (await _db.WaMessages.Where(m => m.Phone == p && m.Direction == "in" && (m.Type == "image" || m.Type == "document") && m.CreatedAt >= DateTime.UtcNow.AddDays(-7))
-                .OrderBy(m => m.CreatedAt).ToListAsync(ct)).Where(PatientReports.IsReport).Where(m => !PatientReports.Fields(m).ContainsKey("toDoctorAt")).Take(10).ToList();
-            var name = c.Name.StartsWith("+") ? "Name not given" : c.Name;
-            var reportsText = reports.Count == 0 ? "No reports sent" : reports.Count == 1 ? "1 report" : $"{reports.Count} reports";
-            var origin = Request.Headers.Origin.ToString();
-            var baseUrl = (origin.StartsWith("https://") ? origin : _config["App:WebUrl"] ?? "https://nexmarket.nexeagle.com").TrimEnd('/');
-            var link = $"{baseUrl}/admin/whatsapp?c={p}";
-            var key = points.Count == 0 ? "Report nahi bheja" : string.Join(" | ", points);
-            if (key.Length > 600) key = key[..600] + "…";
-            var reportsHi = reports.Count == 0 ? "Koi report nahi" : reports.Count == 1 ? "1 report" : $"{reports.Count} reports";
-
-            await outbox.ConversationAsync(a.Phone, "Doctor alerts", ct);
-            var docConv = await _db.WaConversations.AsNoTracking().FirstOrDefaultAsync(x => x.Phone == a.Phone, ct);
-            var docOpen = docConv?.LastInboundAt != null && docConv.LastInboundAt > DateTime.UtcNow.AddHours(-24);
-            WaMessage msg;
-            if (docOpen)
-            {
-                // The doctor wrote in the last 24 hours: a free message, laid out in points so he takes it in at a glance.
-                var lines = new List<string> { "🩺 *Naya patient*", "", $"👤 *{name}*", $"📞 {PatientReports.Show(p)}", "", $"❗ *Problem:* {problem}" };
-                if (points.Count > 0) { lines.Add(""); lines.Add("🔎 *Zaroori baatein:*"); lines.AddRange(points.Select(x => "• " + x)); }
-                lines.Add(""); lines.Add($"📄 *Report:* {reportsHi}{(reports.Count > 0 ? " (neeche aa rahe hain)" : "")}");
-                lines.Add($"💬 Chat: {link}");
-                msg = await outbox.SendTextAsync(a.Phone, string.Join("\n", lines), "alert", User.AgentIdOf(), null, ct);
-            }
-            else
-            {
-                // Outside the 24 hours only an approved template goes. The old template takes one paragraph; any other takes
-                // one value per line: name, number, problem, key points, reports, link.
-                var legacy = a.Template == "nx_patient_alert";
-                var values = legacy ? new List<string> { name, PatientReports.Show(p), summary, reportsText, link }
-                    : new List<string> { name, PatientReports.Show(p), problem, key, reportsHi, link };
-                var preview = legacy
-                    ? $"New patient on WhatsApp: {name}, {PatientReports.Show(p)}. {summary} Reports: {reportsText}. Reply OK to get the reports here, or open the chat: {link}"
-                    : $"🩺 Naya patient\n👤 {name}\n📞 {PatientReports.Show(p)}\n❗ Problem: {problem}\n🔎 Zaroori: {key}\n📄 Report: {reportsHi}\nReports yahin paane ke liye OK reply karein.\nChat: {link}";
-                msg = await outbox.SendTemplateAsync(a.Phone, a.Template, a.Language, values, preview, "alert", User.AgentIdOf(), null, null, ct);
-            }
-            await _db.SaveChangesAsync(ct);
-            if (msg.Status != "sent") return BadRequest(new { message = msg.Error ?? "WhatsApp didn't accept the alert." });
-
-            if (c.LeadId != null)
-                _db.LeadActivities.Add(new LeadActivity { LeadId = c.LeadId.Value, Kind = "note", Text = "Sent to the doctor on WhatsApp: " + LeadInbox.Shorten(summary, 300), By = User.AgentIdOf() });
-
-            // The reports: now if the doctor's chat is open, else when he replies.
-            var sent = 0; string? fileError = null; var waiting = 0;
-            if (reports.Count > 0)
-            {
-                if (docOpen)
-                    (sent, fileError) = await PatientReports.SendFilesAsync(_db, outbox, http, files, LeadInbox.Wa(_settings, _config), a.Phone, reports, $"{name} ({PatientReports.Show(p)})", User.AgentIdOf(), ct);
-                var left = reports.Where(m => !PatientReports.Fields(m).ContainsKey("toDoctorAt")).Select(m => m.Id).ToList();
-                if (left.Count > 0)
-                {
-                    var pending = PatientReports.LoadPending(_settings);
-                    pending.RemoveAll(x => x.Patient == p);
-                    pending.Add(new PatientReports.Pending { Patient = p, Ids = left, At = DateTime.UtcNow });
-                    await PatientReports.SavePendingAsync(_settings, pending, User.AgentIdOf(), ct);
-                    waiting = left.Count;
-                }
-            }
-            await _db.SaveChangesAsync(ct);
+            var sent = await alerts.SentAsync(a.Phone, p, ct);
+            var now = DateTime.UtcNow;
             return Ok(new
             {
-                ok = true, alert = msg.Id, reportsSent = sent, reportsWaiting = waiting, fileError,
-                note = waiting > 0 ? "The doctor's chat isn't open, so the reports go as soon as he replies to the alert." : null,
+                items = sent.OrderByDescending(s => s.At).Select(s => new { at = s.At, kind = s.Kind }),
+                // For each kind: null when one may go now, else why not.
+                canSend = AlertKinds.All.ToDictionary(k => k, k => AlertKinds.WhyNot(k, false, sent, now)),
             });
         }
     }

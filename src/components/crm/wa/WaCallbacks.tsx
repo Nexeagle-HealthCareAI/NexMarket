@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, MessageCircle, NotebookPen, PhoneCall, Plus, Tag, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, MessageCircle, NotebookPen, PhoneCall, Plus, Tag, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, Modal, Pill, Skeleton } from '@/components/crm/ui';
 import { showPhone, when } from './shared';
@@ -60,6 +60,72 @@ export function CallBackForm({ phone, name, onClose, onDone }: { phone: string; 
   );
 }
 
+interface BookStep { step: string; status: 'done' | 'skipped' | 'failed'; detail: string }
+interface BookRes { outcome: 'booked' | 'needs_confirm' | 'failed'; message?: string | null; steps: BookStep[] }
+const STEP_LABEL: Record<string, string> = { lead: 'Lead', booking: 'Booking', confirmation: 'WhatsApp confirmation', location: 'Map pin', labels: 'Labels', doctor: 'Doctor' };
+const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+/**
+ * Books the visit in one go: the lead, the booking (1HMS for Purnia, NexMarket for Kishanganj), the WhatsApp
+ * confirmation with the map pin, the chat's labels and the doctor's alert. Shows what each step did.
+ */
+export function BookVisitForm({ phone, name, onClose, onDone }: { phone: string; name: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const [f, setF] = useState({ name: name.startsWith('+') ? '' : name, age: '', sex: '', date: '', time: '', place: 'purnia', reason: '', confirm: true, alertDoctor: true });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [res, setRes] = useState<BookRes | null>(null);
+  const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  const friday = f.place !== 'kishanganj' || !f.date || new Date(`${f.date}T12:00:00+05:30`).getUTCDay() === 5;
+  const book = async (force = false) => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await crm.post<BookRes>('/api/v1/visits/book', {
+        phone, name: f.name.trim(), age: f.age ? Number(f.age) : undefined, sex: f.sex || undefined, date: f.date, time: f.time || undefined,
+        place: f.place, reason: f.reason.trim() || undefined, confirm: f.confirm, alertDoctor: f.alertDoctor, force,
+      });
+      setRes(r);
+      if (r.outcome === 'booked' && !r.steps.some((s) => s.status === 'failed')) onDone('Booked. ' + (r.steps.find((s) => s.step === 'confirmation')?.status === 'done' ? 'Confirmation sent.' : ''));
+    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`Book a visit for ${name}`} onClose={onClose}
+      actions={res ? <button type="button" className="crm-btn" onClick={() => onDone(res.outcome === 'booked' ? 'Booked.' : res.message ?? 'Not booked.')}>Close</button> : <>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className="crm-btn" disabled={busy || f.name.trim().length < 2 || !f.date || !friday} onClick={() => void book()}><CalendarPlus size={15} aria-hidden /> Book</button>
+      </>}>
+      {res ? (
+        <div className="wa-cb-form">
+          {res.message && <p className={res.outcome === 'booked' ? 'crm-sub' : 'wa-book-warn'}>{res.message}</p>}
+          <ul className="wa-book-steps">
+            {res.steps.map((s) => (
+              <li key={s.step} className={`is-${s.status}`}><Pill tone={s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : 'neutral'}>{STEP_LABEL[s.step] ?? s.step}</Pill> <span>{s.detail}</span></li>
+            ))}
+          </ul>
+          {res.outcome === 'needs_confirm' && <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => { setRes(null); void book(true); }}>Book anyway</button>}
+        </div>
+      ) : (
+        <div className="wa-cb-form">
+          <div className="wa-book-grid">
+            <label className="crm-field"><span>Patient&apos;s name</span><input className="crm-input" value={f.name} maxLength={80} autoFocus onChange={(e) => set('name', e.target.value)} /></label>
+            <label className="crm-field"><span>Age</span><input className="crm-input" inputMode="numeric" value={f.age} maxLength={3} onChange={(e) => set('age', e.target.value.replace(/\D/g, ''))} /></label>
+            <label className="crm-field"><span>Male or female</span>
+              <select className="crm-select" value={f.sex} onChange={(e) => set('sex', e.target.value)}><option value="">Not given</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></label>
+            <label className="crm-field"><span>Where</span>
+              <select className="crm-select" value={f.place} onChange={(e) => set('place', e.target.value)}><option value="purnia">Purnia OPD (1HMS)</option><option value="kishanganj">Kishanganj, Fridays 2–6 pm</option></select></label>
+            <label className="crm-field"><span>Day</span><input className="crm-input" type="date" value={f.date} min={istToday()} onChange={(e) => set('date', e.target.value)} /></label>
+            <label className="crm-field"><span>Time (optional)</span><input className="crm-input" type="time" value={f.time} onChange={(e) => set('time', e.target.value)} /></label>
+          </div>
+          {!friday && <p className="wa-book-warn">Dr Noori is in Kishanganj only on Fridays.</p>}
+          <label className="crm-field"><span>Problem, in plain words (for the doctor)</span><input className="crm-input" value={f.reason} maxLength={200} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. Pathri, dard 2 hafte se" /></label>
+          <label className="wa-book-check"><input type="checkbox" checked={f.confirm} onChange={(e) => set('confirm', e.target.checked)} /> Send the confirmation on WhatsApp (with the address and map pin for Purnia)</label>
+          <label className="wa-book-check"><input type="checkbox" checked={f.alertDoctor} onChange={(e) => set('alertDoctor', e.target.checked)} /> Tell Dr Noori about the visit</label>
+          {err && <ErrorBox message={err} />}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 /**
  * The chat's labels, notes and call back, under the chat's details. Staff and Claude both read and write them, so
  * whoever opens the chat next knows what was agreed.
@@ -73,6 +139,7 @@ export function ChatNotes({ phone, name, labels, notes, options, callBack, onCha
   const [line, setLine] = useState('');
   const [adding, setAdding] = useState(false);
   const [calling, setCalling] = useState(false);
+  const [booking, setBooking] = useState(false);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -112,6 +179,7 @@ export function ChatNotes({ phone, name, labels, notes, options, callBack, onCha
             }}><CheckCircle2 size={13} aria-hidden /> Done</button>
           </span>
         ) : <button type="button" className="nt-link" disabled={busy} onClick={() => setCalling(true)}><PhoneCall size={13} aria-hidden /> Call back</button>}
+        <button type="button" className="nt-link" disabled={busy} onClick={() => setBooking(true)}><CalendarPlus size={13} aria-hidden /> Book visit</button>
         <button type="button" className="nt-link" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           <NotebookPen size={13} aria-hidden /> Notes{lines.length ? ` (${lines.length})` : ''}
         </button>
@@ -127,6 +195,7 @@ export function ChatNotes({ phone, name, labels, notes, options, callBack, onCha
           </div>
         </div>
       )}
+      {booking && <BookVisitForm phone={phone} name={name} onClose={() => setBooking(false)} onDone={(m) => { setBooking(false); toast(m); onChanged(); }} />}
       {calling && <CallBackForm phone={phone} name={name} onClose={() => setCalling(false)} onDone={(m) => { setCalling(false); toast(m); onChanged(); }} />}
     </div>
   );
