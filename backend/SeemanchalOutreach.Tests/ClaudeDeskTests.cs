@@ -122,10 +122,20 @@ namespace SeemanchalOutreach.Tests
         }
 
         [Fact]
+        public void The_map_pin_is_the_hospital()
+        {
+            var s = new ClaudeDeskSettings();
+            Assert.InRange(s.Lat, 25.7, 25.9);
+            Assert.InRange(s.Lng, 87.4, 87.6);
+            Assert.Contains("13645019939708547450", s.MapsUrl);
+        }
+
+        [Fact]
         public void Tools_include_documents_only_when_some_are_allowed()
         {
             Assert.DoesNotContain("send_document", ClaudeDesk.Tools(false).ToJsonString());
             Assert.Contains("send_document", ClaudeDesk.Tools(true).ToJsonString());
+            Assert.Contains("send_location", ClaudeDesk.Tools(false).ToJsonString());
         }
     }
 }

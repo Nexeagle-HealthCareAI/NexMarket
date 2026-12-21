@@ -243,6 +243,48 @@ namespace SeemanchalOutreach.Api.Services
         }
 
         /// <summary>
+        /// A map pin (WhatsApp location message) in an open chat. When WhatsApp refuses it, the place and a Google Maps
+        /// link go as plain text instead, so the person still gets the way there.
+        /// </summary>
+        public async Task<WaMessage> SendLocationAsync(string phone, double lat, double lng, string name, string address, string? mapsUrl,
+            string source, string? by, Guid? leadId, CancellationToken ct)
+        {
+            var link = string.IsNullOrWhiteSpace(mapsUrl) ? $"https://maps.google.com/?q={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{lng.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : mapsUrl!;
+            var preview = $"📍 {name}\n{address}\n{link}";
+            var msg = new WaMessage { Phone = phone, LeadId = leadId, Direction = "out", Type = "location", Text = preview, SentBy = by, Source = source, CreatedAt = DateTime.UtcNow };
+            var blocked = await BlockedAsync(phone, false, ct);
+            if (blocked != null) { msg.Status = "blocked"; msg.Error = blocked; await RecordAsync(msg, ct); return msg; }
+            var to = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.NormalizeIndianPhone(phone);
+            if (to == null) { msg.Status = "failed"; msg.Error = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.BadNumber; await RecordAsync(msg, ct); return msg; }
+            var payload = new Dictionary<string, object?>
+            {
+                ["messaging_product"] = "whatsapp", ["recipient_type"] = "individual", ["to"] = to, ["type"] = "location",
+                ["location"] = new Dictionary<string, object?> { ["latitude"] = lat, ["longitude"] = lng, ["name"] = name, ["address"] = address },
+            };
+            var r = await _wa.GraphPostAsync($"{Config.PhoneNumberId}/messages", payload, ct);
+            if (r.Ok && r.Json != null)
+            {
+                msg.Status = "sent";
+                try
+                {
+                    using var d = JsonDocument.Parse(r.Json);
+                    if (d.RootElement.TryGetProperty("messages", out var ms) && ms.ValueKind == JsonValueKind.Array && ms.GetArrayLength() > 0 && ms[0].TryGetProperty("id", out var id))
+                        msg.WaMessageId = id.GetString();
+                }
+                catch (JsonException) { }
+                await RecordAsync(msg, ct);
+                return msg;
+            }
+            var plain = await _wa.SendTextAsync(phone, preview, ct);
+            msg.Type = "text";
+            msg.Status = plain.Ok ? "sent" : "failed";
+            msg.WaMessageId = plain.MessageId;
+            msg.Error = plain.Ok ? null : plain.Error ?? r.Error;
+            await RecordAsync(msg, ct);
+            return msg;
+        }
+
+        /// <summary>
         /// A document or photo sent in an open chat (within 24 hours of their last message). The file goes to WhatsApp as
         /// media, and a copy kept in NexMarket's private storage (<paramref name="fileKey"/>) lets the inbox open it later.
         /// </summary>

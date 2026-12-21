@@ -49,6 +49,12 @@ namespace SeemanchalOutreach.Api.Services
         public int StaffQuietMinutes { get; set; } = 20;
         /// <summary>Saved WhatsApp documents Claude may send, each with when to send it.</summary>
         public List<DeskDoc> Docs { get; set; } = new();
+        /// <summary>The map pin Claude sends with the address.</summary>
+        public double Lat { get; set; } = 25.7804063;
+        public double Lng { get; set; } = 87.4884978;
+        public string PlaceName { get; set; } = "Glisan Akbari Super Speciality Hospital (Dr Md Taquedis Noori)";
+        public string PlaceAddress { get; set; } = "Opposite Shiv Mandir, Dharamshala Road, Line Bazar, Purnia, Bihar 854301";
+        public string MapsUrl { get; set; } = "https://maps.google.com/maps?cid=13645019939708547450";
         /// <summary>Who turned it on: bookings and doctor alerts are made in their name.</summary>
         public string? ActAs { get; set; }
         public DateTime? ChangedAt { get; set; }
@@ -91,7 +97,7 @@ HOW TO WRITE
 FACTS YOU MAY USE (nothing else)
 - OPD consultation fee: ₹500 (Dr Noori ko dikhane ki fees). For tests, scans, operations or stay: the team will tell the cost on the call. Never guess amounts.
 - OPD every day, 10 am to 4 pm.
-- Address: Glisan Akbari Super Speciality Hospital, Shiv Mandir ke saamne (Opposite Shiv Mandir), Dharamshala Road, Line Bazar, Purnia. Whenever you give the address, put this Google Maps link on its own line: https://maps.google.com/maps?cid=13645019939708547450
+- Address: Glisan Akbari Super Speciality Hospital, Shiv Mandir ke saamne (Opposite Shiv Mandir), Dharamshala Road, Line Bazar, Purnia. Whenever you give the address, put this Google Maps link on its own line: https://maps.google.com/maps?cid=13645019939708547450 and also call send_location so they get the map pin.
 - What Dr Noori treats, in simple words: pathri (kidney ya peshab nali ki), prostate ki takleef, peshab mein jalan ya infection, peshab ruk-ruk ke aana, dhaar patli ya bund bund girna, peshab mein khoon, andkosh (scrotum) mein sujan (hydrocele), and other kidney and urine-passage problems. For anything else, say the team will tell them on the call whether Dr Noori sees it. Never guess.
 - Which tests the hospital does, other doctors' timings, and days in other towns (for example Kishanganj): the team will tell them on the call.
 
@@ -398,6 +404,7 @@ WHEN TO STAY QUIET OR HAND OVER
                 }, "name", "date"),
                 Tool("set_visit_day", "Record the day they said they will come when they won't book a slot (no booking).", new JsonObject { ["date"] = Str("yyyy-MM-dd."), ["time"] = Str("HH:mm, optional.") }, "date"),
                 Tool("hand_to_team", "Leave this chat to the team, with a one-line note for them. Use after a polite reply when you can't help further.", new JsonObject { ["note"] = Str("What the team should do.") }, "note"),
+                Tool("send_location", "Send the hospital's location as a WhatsApp map pin. Use with the address: when they ask where it is or how to come, and when a visit is booked.", new JsonObject()),
                 Tool("no_reply", "Send nothing (for example only ok or thanks after the hospital already answered).", new JsonObject { ["reason"] = Str("Why.") }, "reason"),
             };
             if (withDocs)
@@ -533,6 +540,15 @@ WHEN TO STAY QUIET OR HAND OVER
                         await _db.SaveChangesAsync(ct);
                     }
                     return ("The team will see it.", true);
+                }
+                case "send_location":
+                {
+                    if (run.Actions.Contains("location")) return ("Already sent.", false);
+                    run.Actions.Add("location" + (draft ? " (draft)" : ""));
+                    if (draft) return ("Would send the map pin (draft).", false);
+                    var msg = await _outbox.SendLocationAsync(c.Phone, s.Lat, s.Lng, s.PlaceName, s.PlaceAddress, s.MapsUrl, "ai", By, c.LeadId, ct);
+                    await _db.SaveChangesAsync(ct);
+                    return (msg.Status == "sent" ? "Map pin sent." : "Not sent: " + (msg.Error ?? msg.Status), false);
                 }
                 case "no_reply":
                     if (run.Outcome is not ("replied" or "drafted")) { run.Outcome = "no_reply"; run.Detail = S("reason"); }
