@@ -78,7 +78,7 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(new
             {
                 total = counts.Total, byGroup = counts.ByGroup, byType = types.Select(t => new { type = t.Key, count = t.Value }),
-                campNoConsent = counts.CampNoConsent, optedOut = counts.OptedOut, noPlace = counts.NoPlace, duplicates = counts.Duplicates,
+                campNoConsent = counts.CampNoConsent, uploadedNoConsent = counts.UploadedNoConsent, optedOut = counts.OptedOut, noPlace = counts.NoPlace, duplicates = counts.Duplicates,
                 excluded = counts.OptedOut, blocks,
             });
         }
@@ -248,7 +248,7 @@ namespace SeemanchalOutreach.Api.Controllers
             BroadcastAudience? a;
             try { a = JsonSerializer.Deserialize<BroadcastAudience>(json); } catch (JsonException) { a = null; }
             if (a == null) return "";
-            var who = string.Join(", ", BroadcastPeople.GroupsOf(a).Select(g => BroadcastPeople.Groups.First(x => x.Code == g).Label));
+            var who = string.Join(", ", BroadcastPeople.GroupsOf(a).Select(g => g == "uploaded" && a.Lists.Count > 0 ? string.Join(", ", a.Lists) : BroadcastPeople.Groups.First(x => x.Code == g).Label));
             var places = a.Districts.Concat(a.Blocks).ToList();
             if (a.Panchayats.Count > 0) places.Add(a.Panchayats.Count == 1 ? "1 panchayat" : $"{a.Panchayats.Count} panchayats");
             return places.Count == 0 ? who + " · everywhere" : who + " · " + string.Join(", ", places.Take(4)) + (places.Count > 4 ? $" +{places.Count - 4}" : "");

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SeemanchalOutreach.Api.Security;
 using SeemanchalOutreach.Api.Services;
 using SeemanchalOutreach.Application.Interfaces;
@@ -54,6 +55,52 @@ namespace SeemanchalOutreach.Api.Controllers
                 }).OrderBy(d => d.name).ToList(),
                 noPlace = all.Count(c => c.District == null && c.Block == null),
             });
+        }
+
+        public class UploadDto
+        {
+            /// <summary>The list's name, e.g. "Radiology patients".</summary>
+            public string? List { get; set; }
+            /// <summary>The CSV text: a first row of column names (Phone/Mobile/Contact needed; Name, Referred by, Last visit used).</summary>
+            public string? Text { get; set; }
+            /// <summary>Everyone in this file agreed to WhatsApp messages from the hospital.</summary>
+            public bool Consent { get; set; }
+            /// <summary>Only check the file and count, without saving.</summary>
+            public bool DryRun { get; set; }
+        }
+
+        /// <summary>The uploaded lists, with how many people each has.</summary>
+        [HttpGet("lists")]
+        public async Task<IActionResult> Lists(CancellationToken ct)
+        {
+            var rows = await _db.UploadedContacts.AsNoTracking().GroupBy(u => u.ListName)
+                .Select(g => new { name = g.Key, people = g.Count(), agreed = g.Count(u => u.Consent), updatedAt = g.Max(u => u.UpdatedAt) }).ToListAsync(ct);
+            return Ok(rows.OrderByDescending(r => r.updatedAt));
+        }
+
+        /// <summary>Upload a CSV of names and numbers into a list (new numbers added, known ones refreshed).</summary>
+        [HttpPost("upload")]
+        [RequestSizeLimit(8_000_000)]
+        public async Task<IActionResult> Upload([FromBody] UploadDto dto, CancellationToken ct)
+        {
+            var list = UploadedLists.CleanName(dto.List);
+            if (list == null) return BadRequest(new { message = "Give the list a name (2 to 80 characters), e.g. Radiology patients." });
+            var p = UploadedLists.Parse(dto.Text ?? "");
+            if (p.Problem != null) return BadRequest(new { message = p.Problem, bad = p.Bad });
+            if (dto.DryRun) return Ok(new { list, people = p.Rows.Count, bad = p.Bad, repeats = p.Repeats, sample = p.Rows.Take(5) });
+            var r = await UploadedLists.SaveAsync(_db, list, p.Rows, dto.Consent, User.AgentIdOf(), ct);
+            return Ok(new { list, added = r.Added, updated = r.Updated, bad = p.Bad, repeats = p.Repeats, total = r.Total });
+        }
+
+        /// <summary>Removes an uploaded list (only the list; leads and chats stay).</summary>
+        [HttpDelete("lists/{name}")]
+        public async Task<IActionResult> DeleteList(string name, CancellationToken ct)
+        {
+            var rows = await _db.UploadedContacts.Where(u => u.ListName == name).ToListAsync(ct);
+            if (rows.Count == 0) return NotFound();
+            _db.UploadedContacts.RemoveRange(rows);
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { removed = rows.Count });
         }
 
         /// <summary>The filtered list as a CSV (opens in Excel), for calling sheets.</summary>

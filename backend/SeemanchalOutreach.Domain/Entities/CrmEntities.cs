@@ -709,6 +709,27 @@ namespace SeemanchalOutreach.Domain.Entities
     }
 
     /// <summary>
+    /// A person from a list someone uploaded in All contacts (e.g. the radiology register): a name and a number, kept under
+    /// the list's name so a broadcast can go to "Radiology patients" alone. One row per number in each list.
+    /// </summary>
+    public class UploadedContact
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string ListName { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        /// <summary>10 digits.</summary>
+        public string Phone { get; set; } = string.Empty;
+        /// <summary>Who referred them, or any short note from the file.</summary>
+        public string? Note { get; set; }
+        public DateTime? LastVisitAt { get; set; }
+        /// <summary>The person agreed to WhatsApp messages from the hospital. Without it a broadcast leaves them out unless asked.</summary>
+        public bool Consent { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// A setting an admin changes from the CRM (WhatsApp connection, templates, messages…), so each hospital can set
     /// itself up without touching the server. Secrets (access token, app secret) are stored encrypted.
     /// A setting left empty here falls back to the server's configuration.

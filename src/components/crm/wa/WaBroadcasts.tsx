@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarDays, Check, CreditCard, FileText, Film, Gift, HeartHandshake, ImagePlus, LayoutTemplate, Megaphone, MessageCircle, Send, Stethoscope, Tent, UserPlus, Users,
+  CalendarDays, Check, CreditCard, FileSpreadsheet, FileText, Film, Gift, HeartHandshake, ImagePlus, LayoutTemplate, Megaphone, MessageCircle, Send, Stethoscope, Tent, UserPlus, Users,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, orgName, useAccess, hasOpd } from '@/lib/crm/access';
@@ -15,7 +15,7 @@ import { FEATURES } from '@/lib/crm/features';
 interface Doctor { id: string; name: string; department?: string | null; opdDays?: string | null; opdTimings?: string | null }
 interface AudienceInfo {
   total: number; byGroup: Record<string, number>; byType: { type: string; count: number }[];
-  campNoConsent: number; optedOut: number; noPlace: number; duplicates: number;
+  campNoConsent: number; uploadedNoConsent?: number; optedOut: number; noPlace: number; duplicates: number;
 }
 interface CampRow { id: string; title: string; date: string; venue?: string | null; block?: string | null; people: number }
 interface BroadcastRow {
@@ -30,6 +30,7 @@ const GROUPS = [
   { key: 'referred', name: 'Referred patients', sub: 'Patients partners sent to you', icon: UserPlus },
   ...(FEATURES.healthCards ? [{ key: 'cards', name: 'Health card holders', sub: 'Everyone with a card', icon: CreditCard }] : []),
   { key: 'enquiries', name: 'Enquiries', sub: 'Wrote on WhatsApp, forms, website', icon: MessageCircle },
+  { key: 'uploaded', name: 'Uploaded lists', sub: 'Lists uploaded in All contacts', icon: FileSpreadsheet },
 ] as const;
 
 const KINDS = [
@@ -103,6 +104,9 @@ export function WaBroadcasts() {
   const [campIds, setCampIds] = useState<string[]>([]);
   const [arrivedOnly, setArrivedOnly] = useState(false);
   const [noConsent, setNoConsent] = useState(false);
+  const [lists, setLists] = useState<string[]>([]);
+  const [listNoConsent, setListNoConsent] = useState(false);
+  const listsL = useLoader(() => crm.get<{ name: string; people: number; agreed: number }[]>('/api/v1/contact-book/lists'));
   const [audience, setAudience] = useState<AudienceInfo | null>(null);
   // Opened from All contacts with "Broadcast to these": start from the same lists and places.
   useEffect(() => {
@@ -140,8 +144,8 @@ export function WaBroadcasts() {
 
   const audienceBody = useMemo(() => ({
     groups, contactTypes: types, importantOnly, districts: places.districts, blocks: places.blocks, panchayats: places.panchayats,
-    campIds, campArrivedOnly: arrivedOnly, includeNoConsent: noConsent,
-  }), [groups, types, importantOnly, places, campIds, arrivedOnly, noConsent]);
+    campIds, campArrivedOnly: arrivedOnly, includeNoConsent: noConsent, lists, includeUploadedNoConsent: listNoConsent,
+  }), [groups, types, importantOnly, places, campIds, arrivedOnly, noConsent, lists, listNoConsent]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -374,6 +378,25 @@ export function WaBroadcasts() {
                     <label className="wb-check"><input type="checkbox" checked={noConsent} onChange={(e) => setNoConsent(e.target.checked)} />
                       Also people who didn&apos;t tick “send me messages”{audience?.campNoConsent ? ` (${audience.campNoConsent})` : ''}</label>
                   )}
+                </div>
+              )}
+
+              {groups.includes('uploaded') && (
+                <div className="wb-sub">
+                  <span className="wb-sub-h">Which lists</span>
+                  <div className="crm-chips">
+                    <button type="button" className="crm-chip is-soft" aria-pressed={lists.length === 0} onClick={() => setLists([])}>All lists</button>
+                    {(listsL.data ?? []).map((l) => (
+                      <button key={l.name} type="button" className="crm-chip is-soft" aria-pressed={lists.includes(l.name)} onClick={() => setLists((x) => toggle(x, l.name))}>
+                        {lists.includes(l.name) && <Check size={14} aria-hidden />}{l.name}<span className="wb-n">{l.people}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {(listNoConsent || !!audience?.uploadedNoConsent) && (
+                    <label className="wb-check"><input type="checkbox" checked={listNoConsent} onChange={(e) => setListNoConsent(e.target.checked)} />
+                      Also people on these lists who didn&apos;t agree to messages{audience?.uploadedNoConsent ? ` (${audience.uploadedNoConsent})` : ''}</label>
+                  )}
+                  {listNoConsent && <span className="crm-sub">WhatsApp can block or limit the number if many of them report the message.</span>}
                 </div>
               )}
 

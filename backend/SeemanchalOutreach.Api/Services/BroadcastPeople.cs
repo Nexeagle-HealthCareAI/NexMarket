@@ -22,6 +22,8 @@ namespace SeemanchalOutreach.Api.Services
         public Dictionary<string, int> ByType { get; set; } = new();
         /// <summary>Camp people with a number who didn't tick "send me messages" (left out unless asked for).</summary>
         public int CampNoConsent { get; set; }
+        /// <summary>People on uploaded lists not marked as agreeing to messages (left out unless asked for).</summary>
+        public int UploadedNoConsent { get; set; }
         /// <summary>People who said STOP, across every group.</summary>
         public int OptedOut { get; set; }
         /// <summary>Enquiries with no place known, left out because places are chosen.</summary>
@@ -40,6 +42,7 @@ namespace SeemanchalOutreach.Api.Services
         public static readonly (string Code, string Label)[] Groups =
         {
             ("partners", "Partners"), ("camp", "Health camp people"), ("referred", "Referred patients"), ("cards", "Health card holders"), ("enquiries", "Enquiries"),
+            ("uploaded", "Uploaded lists"),
         };
 
         private static bool AnyPlace(BroadcastAudience a) => a.Districts.Count > 0 || a.Blocks.Count > 0 || a.Panchayats.Count > 0;
@@ -111,6 +114,13 @@ namespace SeemanchalOutreach.Api.Services
                 foreach (var w in await db.WaConversations.AsNoTracking().Where(w => (keepStopped || !w.OptOut) && w.LastInboundAt != null).Select(w => new { w.Phone, w.Name }).ToListAsync(ct))
                     rows.Add(new BroadcastRow("w:" + w.Phone, w.Name.StartsWith("+") ? "" : w.Name, w.Phone, "enquiries", null, null, null));
             }
+            if (groups.Contains("uploaded"))
+            {
+                var q = db.UploadedContacts.AsNoTracking();
+                if (a.Lists.Count > 0) q = q.Where(u => a.Lists.Contains(u.ListName));
+                foreach (var u in await q.Select(u => new { u.Id, u.Name, u.Phone, u.ListName, u.Consent }).ToListAsync(ct))
+                    rows.Add(new BroadcastRow("u:" + u.Id, u.Name, u.Phone, "uploaded", null, null, null, null, u.Consent));
+            }
             return rows;
         }
 
@@ -138,6 +148,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (phone == null) continue;
                 if (stopped.Contains(phone)) { counts.OptedOut++; continue; }
                 if (r.Group == "camp" && !r.Consent && !a.IncludeNoConsent) { counts.CampNoConsent++; continue; }
+                if (r.Group == "uploaded" && !r.Consent && !a.IncludeUploadedNoConsent) { counts.UploadedNoConsent++; continue; }
                 counts.ByGroup[r.Group] = counts.ByGroup.GetValueOrDefault(r.Group) + 1;
                 if (r.Type != null) counts.ByType[r.Type] = counts.ByType.GetValueOrDefault(r.Type) + 1;
                 if (!seen.Add(phone)) { counts.Duplicates++; continue; }

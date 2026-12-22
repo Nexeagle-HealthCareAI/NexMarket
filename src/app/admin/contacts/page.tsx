@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ScratchReport } from '@/components/crm/contacts/ScratchReport';
+import { UploadList } from '@/components/crm/contacts/UploadList';
 import Link from 'next/link';
-import { Download, Phone, Search, Send } from 'lucide-react';
+import { Download, Phone, Search, Send, Upload } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { contactTypeLabel, Empty, ErrorBox, friendlyError, PageHead, Pill, Skeleton, useLoader, useToast, type Tone } from '@/components/crm/ui';
 
@@ -20,7 +21,7 @@ interface Res {
   noPlace: number;
 }
 
-const GROUP_SHORT: Record<string, string> = { partners: 'Partner', camp: 'Camp', referred: 'Referred', cards: 'Health card', enquiries: 'Enquiry' };
+const GROUP_SHORT: Record<string, string> = { partners: 'Partner', camp: 'Camp', referred: 'Referred', cards: 'Health card', enquiries: 'Enquiry', uploaded: 'Uploaded list' };
 const LEAD: Record<string, { label: string; tone: Tone }> = {
   new: { label: 'New lead', tone: 'warn' }, contacted: { label: 'Contacted', tone: 'info' }, appointment: { label: 'Appointment', tone: 'accent' },
   arrived: { label: 'Came', tone: 'ok' }, admitted: { label: 'Admitted', tone: 'ok' }, lost: { label: 'Lost', tone: 'neutral' },
@@ -74,6 +75,7 @@ function ContactsPage({ tabs }: { tabs: ReactNode }) {
   const [page, setPage] = useState(1);
   const [toast, showToast] = useToast();
   const [busy, setBusy] = useState(false);
+  const [upload, setUpload] = useState(false);
 
   // Search as they type, after a short pause.
   useEffect(() => {
@@ -119,10 +121,13 @@ function ContactsPage({ tabs }: { tabs: ReactNode }) {
   return (
     <main className="crm-page">
       <PageHead title="All contacts" sub="Everyone with a phone number, from every list, once each. Call them, download a calling sheet, or send them a WhatsApp broadcast.">
+        <button type="button" className="crm-btn is-secondary" onClick={() => setUpload((x) => !x)} aria-expanded={upload}><Upload size={16} aria-hidden /> Upload a list</button>
         <button type="button" className="crm-btn is-secondary" disabled={busy || !d?.total} onClick={() => void exportCsv()}><Download size={16} aria-hidden /> {busy ? 'Preparing…' : 'Download'}</button>
         <Link className="crm-btn" href={broadcastHref()} aria-disabled={!d?.canMessage}><Send size={16} aria-hidden /> Broadcast to these</Link>
       </PageHead>
       {tabs}
+
+      {upload && <UploadList onClose={() => setUpload(false)} onDone={(m) => { showToast(m); data.reload(); }} />}
 
       <section className="crm-card ab-filters" aria-label="Narrow the list">
         <label className="ab-search">

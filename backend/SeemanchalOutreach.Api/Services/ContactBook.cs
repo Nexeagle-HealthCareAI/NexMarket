@@ -62,7 +62,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (c.PanchayatId == null && r.Panchayat != null) { c.PanchayatId = r.Panchayat; c.Panchayat = names.GetValueOrDefault(r.Panchayat); }
                 c.Block ??= r.Block; c.District ??= r.District;
                 if (r.Group == "partners" && r.Key.StartsWith("p:")) c.PartnerId ??= r.Key[2..];
-                if (r.Group == "camp" && !r.Consent) c.NoConsent = true;
+                if (r.Group is "camp" or "uploaded" && !r.Consent) c.NoConsent = true;
             }
             foreach (var c in book.Values)
             {

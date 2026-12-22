@@ -27,6 +27,9 @@ namespace SeemanchalOutreach.Api.Services
         public List<Guid> CampIds { get; set; } = new();
         public bool CampArrivedOnly { get; set; }
         public bool IncludeNoConsent { get; set; }
+        /// <summary>Uploaded lists: only these lists (empty = all), and also people not marked as agreeing to messages.</summary>
+        public List<string> Lists { get; set; } = new();
+        public bool IncludeUploadedNoConsent { get; set; }
     }
 
     /// <summary>
