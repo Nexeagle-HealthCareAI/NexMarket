@@ -29,7 +29,7 @@ interface TestRes {
 }
 interface Template { name: string; language: string; status: string; category: string; body: string; params: number }
 
-const FIELD_KEYS = ['phoneNumberId', 'businessAccountId', 'displayPhone', 'verifyToken', 'hospitalName', 'apiVersion', 'hindiCode', 'englishCode', 'autoReply', 'qrGreeting'] as const;
+const FIELD_KEYS = ['phoneNumberId', 'businessAccountId', 'displayPhone', 'verifyToken', 'hospitalName', 'apiVersion', 'hindiCode', 'englishCode', 'autoReply', 'qrGreeting', 'autoReplyImage'] as const;
 type FieldKey = typeof FIELD_KEYS[number];
 
 const when = (iso?: string | null) => (iso ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : null);
@@ -259,6 +259,10 @@ export function WaSetup({ onSaved }: { onSaved?: () => void }) {
             <textarea className="crm-textarea" rows={3} value={form.autoReply} onChange={set('autoReply')} maxLength={1000}
               placeholder="धन्यवाद! हमारी टीम आपको जल्द ही कॉल करेगी। Thank you, our desk will call you shortly." />
           </Field>
+          <Field label="Welcome picture with the instant reply (optional)" hint="A public https link to a JPG or PNG, e.g. Memo waving hello. Goes on top of the instant reply. Leave empty for text only." server={fromServer('autoReplyImage')}>
+            <input className="crm-input" type="url" value={form.autoReplyImage} onChange={set('autoReplyImage')} maxLength={500}
+              placeholder="https://nexmarket.nexeagle.com/brand/memo-welcome.jpg" />
+          </Field>
           <Field label="Message typed in when someone scans a QR code" hint="The partner's code or camp name is added on its own line" server={fromServer('qrGreeting')}>
             <textarea className="crm-textarea" rows={3} value={form.qrGreeting} onChange={set('qrGreeting')} maxLength={300} />
           </Field>
@@ -266,7 +270,15 @@ export function WaSetup({ onSaved }: { onSaved?: () => void }) {
         <div className="wa-preview" aria-label="Preview">
           <span className="wa-preview-label"><MessageCircle size={14} aria-hidden /> Preview</span>
           <span className="wa-bubble is-in">{form.qrGreeting || '…'}{'\n'}Ref: G7K2QX</span>
-          {form.autoReply && <span className="wa-bubble is-out">{form.autoReply}</span>}
+          {form.autoReply && (
+            <span className="wa-bubble is-out">
+              {/^https:\/\/\S+\.(jpe?g|png)(\?\S*)?$/i.test(form.autoReplyImage.trim()) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.autoReplyImage.trim()} alt="Welcome picture" style={{ display: 'block', width: '100%', maxWidth: 220, borderRadius: 8, marginBottom: 6 }} />
+              )}
+              {form.autoReply}
+            </span>
+          )}
         </div>
       </section>
 

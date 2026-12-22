@@ -58,6 +58,27 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>The instant reply with the button that starts booking.</summary>
         public static object StartButton(string body) => Buttons(body, ("bk_start", StartLabel));
 
+        /// <summary>
+        /// The instant reply with a picture on top (e.g. Memo waving hello) and the button that starts booking.
+        /// WhatsApp fetches the picture from <paramref name="imageUrl"/>, so it must be a public https link to a JPG or PNG.
+        /// </summary>
+        public static object StartButton(string body, string? imageUrl)
+        {
+            if (!IsImageLink(imageUrl)) return StartButton(body);
+            return new
+            {
+                type = "button",
+                header = new { type = "image", image = new { link = imageUrl!.Trim() } },
+                body = new { text = Cut(body, 1024) },
+                action = new { buttons = new[] { new { type = "reply", reply = new { id = "bk_start", title = Cut(StartLabel, 20) } } } },
+            };
+        }
+
+        /// <summary>A public https link to a JPG or PNG (what WhatsApp can fetch for a picture header).</summary>
+        public static bool IsImageLink(string? url) =>
+            Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps
+            && Regex.IsMatch(u.AbsolutePath, @"\.(jpe?g|png)$", RegexOptions.IgnoreCase);
+
         /// <summary>The text of a template's quick-reply button that starts booking: "Appointment lein", "📅 Appointment lein", "Appointment book karein"…</summary>
         public static bool IsStartText(string? text)
         {

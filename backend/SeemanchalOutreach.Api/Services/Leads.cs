@@ -400,7 +400,13 @@ namespace SeemanchalOutreach.Api.Services
             {
                 // The instant reply carries the "Appointment lein" button, which starts the booking chat (WaBookingBot).
                 if (source == "auto" && lead != null && outbox.BookingBotOn)
-                    await outbox.SendInteractiveAsync(phone, WaBookingBot.StartButton(reply!.Trim()), reply!.Trim() + "\n\n[ " + WaBookingBot.StartLabel + " ]", source!, null, lead.Id, ct);
+                {
+                    // With a welcome picture (Memo), it rides on top of the same message; WhatsApp can't fetch it → sent without.
+                    var pic = WaBookingBot.IsImageLink(cfg.AutoReplyImage);
+                    var preview = (pic ? "🖼 " : "") + reply!.Trim() + "\n\n[ " + WaBookingBot.StartLabel + " ]";
+                    await outbox.SendInteractiveAsync(phone, WaBookingBot.StartButton(reply!.Trim(), cfg.AutoReplyImage), preview, source!, null, lead.Id, ct,
+                        pic ? WaBookingBot.StartButton(reply!.Trim()) : null);
+                }
                 else
                     await outbox.SendTextAsync(phone, reply!.Trim(), source!, null, lead?.Id, ct);
             }

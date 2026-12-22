@@ -63,6 +63,7 @@ namespace SeemanchalOutreach.Application.Interfaces
             ("englishCode", "WhatsApp:EnglishCode", false),
             ("autoReply", "Leads:AutoReply", false),
             ("qrGreeting", "Leads:QrGreeting", false),
+            ("autoReplyImage", "Leads:AutoReplyImage", false),
         };
 
         public static IEnumerable<string> SecretKeys => Fields.Where(f => f.Secret).Select(f => Prefix + f.Key);
@@ -78,6 +79,8 @@ namespace SeemanchalOutreach.Application.Interfaces
         public string HindiCode { get; set; } = "hi";
         public string EnglishCode { get; set; } = "en";
         public string? AutoReply { get; set; }
+        /// <summary>A public https link to a picture sent with the instant reply (e.g. the Memo welcome picture). Empty = text only.</summary>
+        public string? AutoReplyImage { get; set; }
         public string QrGreeting { get; set; } = "नमस्ते, मुझे अस्पताल में दिखाना है। Hello, I would like to visit the hospital.";
         public Dictionary<string, string> Templates { get; set; } = new();
         /// <summary>Where each value came from: "crm", "server" or "none".</summary>
@@ -113,6 +116,7 @@ namespace SeemanchalOutreach.Application.Interfaces
             c.EnglishCode = pick("englishCode", "WhatsApp:EnglishCode") ?? c.EnglishCode;
             c.AutoReply = pick("autoReply", "Leads:AutoReply");
             c.QrGreeting = pick("qrGreeting", "Leads:QrGreeting") ?? c.QrGreeting;
+            c.AutoReplyImage = pick("autoReplyImage", "Leads:AutoReplyImage");
             foreach (var (kind, _, _) in TemplateUses)
             {
                 var t = pick("template." + kind, "WhatsApp:Templates:" + kind);

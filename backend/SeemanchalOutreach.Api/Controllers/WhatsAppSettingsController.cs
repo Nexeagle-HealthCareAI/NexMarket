@@ -70,7 +70,7 @@ namespace SeemanchalOutreach.Api.Controllers
         private static readonly Dictionary<string, int> MaxLen = new()
         {
             ["phoneNumberId"] = 25, ["businessAccountId"] = 25, ["verifyToken"] = 120, ["displayPhone"] = 20, ["hospitalName"] = 80,
-            ["apiVersion"] = 6, ["hindiCode"] = 6, ["englishCode"] = 6, ["autoReply"] = 1000, ["qrGreeting"] = 300,
+            ["apiVersion"] = 6, ["hindiCode"] = 6, ["englishCode"] = 6, ["autoReply"] = 1000, ["qrGreeting"] = 300, ["autoReplyImage"] = 500,
         };
 
         private string WebhookUrl()
@@ -107,7 +107,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     ["phoneNumberId"] = cfg.PhoneNumberId, ["businessAccountId"] = cfg.BusinessAccountId, ["displayPhone"] = cfg.DisplayPhone,
                     ["verifyToken"] = cfg.VerifyToken, ["hospitalName"] = cfg.HospitalName, ["apiVersion"] = cfg.ApiVersion,
-                    ["hindiCode"] = cfg.HindiCode, ["englishCode"] = cfg.EnglishCode, ["autoReply"] = cfg.AutoReply, ["qrGreeting"] = cfg.QrGreeting,
+                    ["hindiCode"] = cfg.HindiCode, ["englishCode"] = cfg.EnglishCode, ["autoReply"] = cfg.AutoReply, ["qrGreeting"] = cfg.QrGreeting, ["autoReplyImage"] = cfg.AutoReplyImage,
                 },
                 sources = cfg.Sources,
                 secrets = new { accessToken = secret("accessToken", cfg.AccessToken), appSecret = secret("appSecret", cfg.AppSecret) },
@@ -140,6 +140,8 @@ namespace SeemanchalOutreach.Api.Controllers
                             return BadRequest(new { message = "API version looks like v21.0." });
                         case "hindiCode" or "englishCode" when !LangCode.IsMatch(v):
                             return BadRequest(new { message = "Language codes look like hi, en or en_US." });
+                        case "autoReplyImage" when !WaBookingBot.IsImageLink(v):
+                            return BadRequest(new { message = "The welcome picture must be a public https link to a JPG or PNG." });
                         case "verifyToken" when v.Any(char.IsWhiteSpace):
                             return BadRequest(new { message = "The verify token can't contain spaces." });
                     }

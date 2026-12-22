@@ -272,16 +272,17 @@ namespace SeemanchalOutreach.Api.Services
                     ("assignedTo", P("string", "User id of who should call. Optional."))), false),
             new("callback_done", "Mark a call back done", "After the team called: what happened, in a line. Only when the user says the call was made.",
                 "POST", "/api/v1/callbacks/{id}/done", S(new[] { "id" }, Id("call back"), ("outcome", P("string", "What happened on the call."))), false),
-            new("whatsapp_greetings_set", "Set WhatsApp greetings", "Admins only. Changes the instant auto-reply, the message a QR scan pre-fills, or the hospital name filled into templates. Leave out what stays the same. Show the user the new text first.",
+            new("whatsapp_greetings_set", "Set WhatsApp greetings", "Admins only. Changes the instant auto-reply, its welcome picture, the message a QR scan pre-fills, or the hospital name filled into templates. Leave out what stays the same. Show the user the new text first.",
                 "PUT", "/api/v1/settings/whatsapp", S(None,
                     ("autoReply", P("string", "Instant reply to a new message (up to 1000 characters).")),
                     ("qrGreeting", P("string", "Message pre-filled when someone scans the WhatsApp QR code (up to 300 characters).")),
-                    ("hospitalName", P("string", "Name filled into templates as {{2}} where they name the hospital."))),
+                    ("hospitalName", P("string", "Name filled into templates as {{2}} where they name the hospital.")),
+                    ("autoReplyImage", P("string", "A public https link to a JPG or PNG sent on top of the instant reply (e.g. the Memo welcome picture). Empty string to turn it off."))),
                 false, OpenWorld: true,
                 Body: a =>
                 {
                     var f = new JsonObject();
-                    foreach (var k in new[] { "autoReply", "qrGreeting", "hospitalName" })
+                    foreach (var k in new[] { "autoReply", "qrGreeting", "hospitalName", "autoReplyImage" })
                         if (a[k] is JsonNode v) f[k] = v.DeepClone();
                     return new JsonObject { ["fields"] = f };
                 }),

@@ -212,7 +212,7 @@ namespace SeemanchalOutreach.Api.Services
         /// <paramref name="interactive"/> is Meta's "interactive" object. The inbox shows <paramref name="preview"/>.
         /// When WhatsApp refuses it, the same words go as plain text so the person still gets them.
         /// </summary>
-        public async Task<WaMessage> SendInteractiveAsync(string phone, object interactive, string preview, string source, string? by, Guid? leadId, CancellationToken ct)
+        public async Task<WaMessage> SendInteractiveAsync(string phone, object interactive, string preview, string source, string? by, Guid? leadId, CancellationToken ct, object? retryWithout = null)
         {
             var msg = new WaMessage { Phone = phone, LeadId = leadId, Direction = "out", Type = "text", Text = preview, SentBy = by, Source = source, CreatedAt = DateTime.UtcNow };
             var blocked = await BlockedAsync(phone, false, ct);
@@ -221,6 +221,13 @@ namespace SeemanchalOutreach.Api.Services
             if (to == null) { msg.Status = "failed"; msg.Error = SeemanchalOutreach.Infrastructure.Services.WhatsAppCloudSender.BadNumber; await RecordAsync(msg, ct); return msg; }
             var payload = new Dictionary<string, object?> { ["messaging_product"] = "whatsapp", ["recipient_type"] = "individual", ["to"] = to, ["type"] = "interactive", ["interactive"] = interactive };
             var r = await _wa.GraphPostAsync($"{Config.PhoneNumberId}/messages", payload, ct);
+            // A picture WhatsApp couldn't fetch: the same buttons without it, so the person still gets the button.
+            if (!(r.Ok && r.Json != null) && retryWithout != null)
+            {
+                payload["interactive"] = retryWithout;
+                r = await _wa.GraphPostAsync($"{Config.PhoneNumberId}/messages", payload, ct);
+                if (r.Ok) msg.Text = preview.StartsWith("🖼 ") ? preview[3..] : preview;
+            }
             if (r.Ok && r.Json != null)
             {
                 msg.Status = "sent";
@@ -234,6 +241,8 @@ namespace SeemanchalOutreach.Api.Services
                 await RecordAsync(msg, ct);
                 return msg;
             }
+            if (preview.StartsWith("🖼 ")) preview = preview[3..];
+            msg.Text = preview;
             var plain = await _wa.SendTextAsync(phone, preview, ct);
             msg.Status = plain.Ok ? "sent" : "failed";
             msg.WaMessageId = plain.MessageId;
