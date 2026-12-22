@@ -228,6 +228,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var touches = await _db.LeadTouches.AsNoTracking().Where(t => t.BroadcastId != null && ids.Contains(t.BroadcastId.Value)).Select(t => new { t.BroadcastId, t.LeadId }).ToListAsync(ct);
             var leadIds = touches.Select(t => t.LeadId).Distinct().ToList();
             var status = await _db.Leads.AsNoTracking().Where(l => leadIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Status, ct);
+            var now = DateTime.UtcNow;
             return Ok(list.Select(b =>
             {
                 var mine = touches.Where(t => t.BroadcastId == b.Id).Select(t => t.LeadId).Distinct().ToList();
@@ -236,6 +237,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     b.Id, b.Kind, b.Title, b.Language, b.PreviewText, b.RecipientCount, b.ScheduledAt, b.Status, b.Error,
                     b.SentAt, b.SentCount, b.DeliveredCount, b.ReadCount, b.ReplyCount, b.FailedCount, b.CreatedAt,
                     audience = Describe(b.AudienceJson),
+                    stuck = IsStuck(b, now),
                     leads = mine.Count, came = mine.Count(i => status.GetValueOrDefault(i) is "arrived" or "admitted"),
                 };
             }));
@@ -254,12 +256,26 @@ namespace SeemanchalOutreach.Api.Controllers
             return places.Count == 0 ? who + " · everywhere" : who + " · " + string.Join(", ", places.Take(4)) + (places.Count > 4 ? $" +{places.Count - 4}" : "");
         }
 
+        /// <summary>A broadcast left on "sending" for over an hour: the sender never picks it up again, so it can be cleared.</summary>
+        [NonAction]
+        public static bool IsStuck(Broadcast b, DateTime now) =>
+            b.Status == "sending" && (b.ScheduledAt ?? b.CreatedAt) < now.AddHours(-1);
+
         [HttpPost("{id:guid}/cancel")]
         public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
         {
             var b = await _db.Broadcasts.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (b == null) return NotFound();
-            if (b.Status != "scheduled") return BadRequest("Only scheduled broadcasts can be cancelled.");
+            var stuck = IsStuck(b, DateTime.UtcNow);
+            if (b.Status != "scheduled" && !stuck) return BadRequest("Only scheduled broadcasts, or ones stuck on sending for over an hour, can be cancelled.");
+            if (stuck)
+            {
+                // The sender stopped part-way (a restart): keep the counts of what did go out.
+                var rec = await _db.BroadcastRecipients.AsNoTracking().Where(r => r.BroadcastId == id).Select(r => r.Status).ToListAsync(ct);
+                b.SentCount = rec.Count(s => s == "sent");
+                b.FailedCount = rec.Count(s => s != "sent");
+                b.Error = "Stopped while sending; it will not start again.";
+            }
             b.Status = "cancelled";
             await _db.SaveChangesAsync(ct);
             return Ok(new { b.Id, b.Status });

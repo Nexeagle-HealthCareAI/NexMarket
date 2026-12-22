@@ -20,7 +20,7 @@ interface AudienceInfo {
 interface CampRow { id: string; title: string; date: string; venue?: string | null; block?: string | null; people: number }
 interface BroadcastRow {
   id: string; kind: string; title: string; language: string; previewText: string; recipientCount: number; scheduledAt?: string | null; status: string; error?: string | null;
-  sentAt?: string | null; sentCount: number; deliveredCount: number; readCount: number; replyCount: number; failedCount: number; createdAt: string; audience?: string; leads?: number; came?: number;
+  sentAt?: string | null; sentCount: number; deliveredCount: number; readCount: number; replyCount: number; failedCount: number; createdAt: string; audience?: string; leads?: number; came?: number; stuck?: boolean;
 }
 interface Media { mediaId: string; type: 'image' | 'document' | 'video'; fileName: string; url: string | null }
 
@@ -635,7 +635,7 @@ export function WaBroadcasts() {
                         <Pill tone={b.status === 'sent' ? 'ok' : b.status === 'scheduled' ? 'accent' : b.status === 'failed' ? 'bad' : b.status === 'sending' ? 'info' : 'neutral'}>
                           {b.status === 'scheduled' ? 'Scheduled' : b.status === 'sent' ? 'Sent' : b.status === 'failed' ? 'Failed' : b.status === 'sending' ? 'Sending…' : 'Cancelled'}
                         </Pill>
-                        {b.status === 'scheduled' && editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => cancel(b)}>Cancel</button>}
+                        {(b.status === 'scheduled' || b.stuck) && editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => cancel(b)} title={b.stuck ? 'Stuck on sending for over an hour: clear it' : undefined}>Cancel</button>}
                       </span>
                       {b.error && <div className="crm-cell-sub" style={{ color: 'var(--bad)' }}>{b.error}</div>}
                     </td>

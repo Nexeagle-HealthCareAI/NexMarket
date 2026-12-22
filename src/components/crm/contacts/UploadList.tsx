@@ -71,6 +71,10 @@ export function UploadList({ onClose, onDone }: { onClose: () => void; onDone: (
           <button type="button" className="crm-btn is-secondary" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden /> {file || 'Choose CSV'}</button>
         </div>
       </div>
+      <label className="crm-field" style={{ marginTop: 8 }}>Or paste the rows
+        <textarea className="crm-input" rows={4} value={file ? '' : text} disabled={!!file} placeholder={'Name,Phone\nRahul Kumar,9876543210'}
+          onChange={(e) => { setText(e.target.value); setCheck(null); setError(null); }} aria-label="Paste the rows" />
+      </label>
       <label className="wb-check" style={{ marginTop: 8 }}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> These people agreed to get WhatsApp messages from the hospital
       </label>
