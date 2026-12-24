@@ -2,62 +2,104 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>नए साल का सेहत चेकअप</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0B2A3F">
-<meta name="claude:search" content="A Hindi New Year mobile health check game in very simple words: a few questions about kidney and urine health, each answer lights a firework and shows a short animated drawing, and it ends with a personal 2027 health resolution card, a share button and a WhatsApp button for an appointment.">
+<meta name="claude:search" content="A Hindi New Year mobile health check game in very simple words. A countdown starts it; each right answer launches a firework, adds points and builds a streak, with cheering lines and a short animated drawing that explains the answer. It ends with a level badge, a 2027 health resolution card the player taps to accept, a share button and a WhatsApp button for an appointment.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--sky:#0B2A3F;--sky2:#123E57;--card:#FFFFFF;--ink:#14303D;--muted:#4C6470;--soft:#F3EFE4;--line:#DCE5E8;--gold:#F2C46D;--gold2:#C98A1B;--teal:#7FD3C6;--ok:#1F9D55;--no:#C2412D}
+:root{color-scheme:light;--sky:#0B2A3F;--sky2:#14445E;--card:#FFFFFF;--ink:#14303D;--muted:#4C6470;--soft:#F3EFE4;--line:#DCE5E8;--gold:#F2C46D;--gold2:#A86F0E;--teal:#7FD3C6;--ok:#1F9D55;--no:#C2412D}
 *{box-sizing:border-box;min-width:0}
 html{background:#0B2A3F}
-body{margin:0;min-height:100vh;background:radial-gradient(circle at 70% 0,var(--sky2),var(--sky) 640px) no-repeat,var(--sky);color:var(--ink);font:17px/1.5 'Hind',system-ui,sans-serif;overflow-x:clip}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 70% 0,var(--sky2),var(--sky) 640px) no-repeat,var(--sky);color:var(--ink);font:17px/1.5 'Hind',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,a.btn{font:inherit;min-height:48px;border-radius:14px;cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .sky{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
-.sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.6;animation:tw 3s ease-in-out infinite alternate}
-@keyframes tw{from{opacity:.15}to{opacity:.8}}
-.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:18px 16px 28px}
-.top{color:#fff;text-align:center;padding:6px 0 10px}
-.top .yr{font:800 64px/1 'Playfair Display',serif;color:var(--gold);letter-spacing:.02em}
-.top h1{margin:6px 0 0;font-size:30px;line-height:1.15}
-.top p{margin:6px 0 0;color:#D8E8EE;font-size:16px}
-.lamps{display:flex;justify-content:center;gap:10px;margin:14px 0 12px}
+.sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.6;animation:ui-tw 3s ease-in-out infinite alternate}
+@keyframes ui-tw{from{opacity:.15}to{opacity:.85}}
+.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:14px 16px 28px}
+.bar{display:flex;align-items:center;gap:10px;color:#fff;margin-bottom:8px}
+.bar .pts{display:flex;align-items:center;gap:6px;font-weight:700;font-size:18px;background:rgba(255,255,255,.1);border-radius:999px;padding:4px 12px 4px 8px}
+.bar .streak{display:flex;align-items:center;gap:4px;font-weight:700;color:var(--gold);opacity:0;transform:scale(.6);transition:opacity .3s,transform .3s}
+.bar .streak.on{opacity:1;transform:none}
+.bar .sp{flex:1}
+.mute{background:rgba(255,255,255,.1);border:0;color:#fff;width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center}
+.meter{height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0 10px}
+.meter i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#F2C46D,#FFE29A);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.lamps{display:flex;justify-content:center;gap:10px;margin:4px 0 12px}
 .lamps span{width:34px;height:34px;display:grid;place-items:center}
 .lamps svg{width:34px;height:34px}
-.lamps .f{fill:#3A5566}.lamps .on .f{fill:var(--gold);filter:drop-shadow(0 0 8px rgba(242,196,109,.9))}
+.lamps .f{fill:#3A5566;transition:fill .3s}
+.lamps .on .f{fill:var(--gold);filter:drop-shadow(0 0 8px rgba(242,196,109,.9))}
 .lamps .miss .f{fill:#8FA3AD}
-.lamps .on{animation:pop .5s ease-out}
-@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+.lamps .now svg{animation:ui-bob 1.2s ease-in-out infinite alternate}
+.lamps .lit{animation:ui-popin .55s ease-out}
+@keyframes ui-bob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes ui-popin{0%{transform:scale(.3)}65%{transform:scale(1.35)}100%{transform:scale(1)}}
 .card{position:relative;background:var(--card);border-radius:22px;padding:20px 18px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden}
-.qn{font-size:14px;color:var(--gold2);font-weight:700;letter-spacing:.02em}
+.card.enter{animation:ui-enter .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes ui-enter{from{transform:translateX(40px) rotate(1.5deg);opacity:0}to{transform:none;opacity:1}}
+.qn{font-size:14px;color:var(--gold2);font-weight:700;letter-spacing:.02em;display:flex;justify-content:space-between}
 .q{font-size:23px;line-height:1.35;font-weight:700;margin:4px 0 16px}
 .opts{display:grid;gap:10px}
-.opts button{text-align:start;padding:12px 16px;border:2px solid var(--line);background:#fff;color:var(--ink);font-weight:500;font-size:18px;transition:transform .15s}
-.opts button:not(:disabled):active{transform:scale(.98)}
-.opts button.ok{border-color:var(--ok);background:#E9F6EE}
-.opts button.no{border-color:var(--no);background:#FBECE9}
+.opts button{position:relative;display:flex;align-items:center;gap:12px;text-align:start;padding:10px 14px;border:2px solid var(--line);background:#fff;color:var(--ink);font-weight:500;font-size:18px;transition:transform .12s,border-color .2s,background .2s;animation:ui-rise .4s both}
+.opts button:nth-child(2){animation-delay:.07s}.opts button:nth-child(3){animation-delay:.14s}.opts button:nth-child(4){animation-delay:.21s}
+@keyframes ui-rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.opts button b{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#EEF3F5;color:var(--muted);font-size:15px}
+.opts button:not(:disabled):active{transform:scale(.97)}
+.opts button.ok{border-color:var(--ok);background:#E9F6EE;animation:ui-glow 1s ease-out}
+.opts button.ok b{background:var(--ok);color:#fff}
+.opts button.no{border-color:var(--no);background:#FBECE9;animation:ui-wobble .45s ease-in-out}
+.opts button.no b{background:var(--no);color:#fff}
 .opts button:disabled{cursor:default}
-.res{margin-top:16px;border-radius:16px;background:var(--soft);overflow:hidden;animation:rise .45s ease-out}
-@keyframes rise{from{transform:translateY(14px);opacity:.3}to{transform:none;opacity:1}}
-.res .verdict{padding:12px 16px 0;font-size:21px;font-weight:700}
+@keyframes ui-glow{0%{box-shadow:0 0 0 0 rgba(31,157,85,.55)}100%{box-shadow:0 0 0 14px rgba(31,157,85,0)}}
+@keyframes ui-wobble{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.plus{position:absolute;right:16px;top:-6px;font-weight:800;font-size:20px;color:var(--ok);}
+.opts button.no .plus{color:var(--gold2)}
+.plus{animation:ui-up 1.1s ease-out forwards;pointer-events:none}
+@keyframes ui-up{from{transform:translateY(10px);opacity:0}25%{opacity:1}to{transform:translateY(-34px);opacity:0}}
+.res{margin-top:16px;border-radius:16px;background:var(--soft);overflow:hidden;animation:ui-rise .45s ease-out}
+.cheer{display:flex;align-items:center;gap:10px;padding:12px 16px 0}
+.cheer .v{font-size:21px;font-weight:700}
+.cheer small{display:block;font-size:15px;color:var(--muted);font-weight:500}
 .scene{display:block;width:100%;height:auto;max-height:230px}
 .res p{margin:0;padding:4px 16px 14px;font-size:17px}
-.next{margin-top:14px;width:100%;border:0;background:var(--gold);color:#2B2006;font-weight:700;font-size:19px}
-.burst{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none}
-.burst b{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;animation:fly 1s ease-out forwards}
-@keyframes fly{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
+.next{margin-top:14px;width:100%;border:0;background:var(--gold);color:#2B2006;font-weight:700;font-size:19px;animation:ui-breathe 1.6s ease-in-out infinite}
+@keyframes ui-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.intro{text-align:center;color:#fff;padding:26px 6px 10px}
+.intro .yr{font:800 92px/1 'Playfair Display',serif;color:var(--gold);text-shadow:0 0 30px rgba(242,196,109,.45);animation:ui-shine 2.4s ease-in-out infinite alternate}
+@keyframes ui-shine{from{text-shadow:0 0 12px rgba(242,196,109,.25)}to{text-shadow:0 0 36px rgba(242,196,109,.7)}}
+.intro h1{margin:10px 0 0;font-size:31px;line-height:1.2}
+.intro .feat{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.intro .feat span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-size:16px}
+.intro .by{margin:14px 0 0;color:#C7D9E0;font-size:15px}
+.go{margin-top:22px;width:100%;border:0;background:var(--gold);color:#2B2006;font-weight:800;font-size:22px;min-height:58px;border-radius:18px;animation:ui-breathe 1.4s ease-in-out infinite;box-shadow:0 10px 30px rgba(242,196,109,.35)}
+.count{position:fixed;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none}
+.count span{font:800 140px/1 'Playfair Display',serif;color:var(--gold);text-shadow:0 0 40px rgba(242,196,109,.8);animation:ui-count .8s ease-out forwards}
+@keyframes ui-count{from{transform:scale(2.2);opacity:0}30%{opacity:1}to{transform:scale(.8);opacity:0}}
 .end{text-align:center}
-.end .big{font:800 54px/1 'Playfair Display',serif;color:var(--gold2)}
-.end h2{margin:8px 0 4px;font-size:27px}
-.vow{margin:16px 0 4px;text-align:start;border:2px dashed var(--gold);border-radius:18px;padding:14px 16px;background:#FFFBF1}
-.vow h3{margin:0 0 6px;font-size:20px}
+.medal{width:120px;height:120px;margin:0 auto;animation:ui-medal .9s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ui-medal{from{transform:scale(.2) rotate(-120deg);opacity:0}to{transform:none;opacity:1}}
+.end .lvl{margin:6px 0 0;font-size:28px;font-weight:700}
+.end .big{font:800 46px/1.1 'Playfair Display',serif;color:var(--gold2);margin-top:4px}
+.end .sub{margin:2px 0 0;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.stats div{background:#F4F7F8;border-radius:14px;padding:8px 4px}
+.stats strong{display:block;font-size:22px}
+.stats span{font-size:13px;color:var(--muted)}
+.vow{margin:16px 0 4px;text-align:start;border:2px dashed var(--gold);border-radius:18px;padding:14px 14px;background:#FFFBF1}
+.vow h3{margin:0;font-size:20px}
+.vow > p{margin:2px 0 10px;color:var(--muted);font-size:15px}
 .vow ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.vow li{display:flex;gap:10px;align-items:flex-start;font-size:17px}
-.vow li svg{flex:none;margin-top:3px}
-.vow li.key{font-weight:700}
+.vow li button{width:100%;display:flex;gap:10px;align-items:center;text-align:start;border:2px solid #EADBB8;background:#fff;color:var(--ink);font-size:17px;padding:8px 12px;border-radius:14px;transition:background .2s,border-color .2s}
+.vow li button[aria-pressed=true]{border-color:var(--ok);background:#EDF8F1;font-weight:600}
+.vow li button .bx{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid #C9B27A;display:grid;place-items:center;background:#fff}
+.vow li button[aria-pressed=true] .bx{background:var(--ok);border-color:var(--ok);animation:ui-popin .4s ease-out}
+.vow li button .tag{margin-inline-start:auto;flex:none;font-size:12px;font-weight:700;color:#8A4B00;background:#FCE7B8;border-radius:999px;padding:2px 8px}
+.sealed{margin:12px 0 0;text-align:center;font-weight:700;color:var(--ok);font-size:19px;animation:ui-popin .5s ease-out}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:700;font-size:19px;padding:10px 16px;margin-top:12px;border:0}
 .wa{background:var(--ok);color:#fff}
 .share{background:var(--sky);color:#fff;width:100%}
@@ -68,7 +110,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .doc{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 .doc strong{color:var(--ink);font-size:17px}
 .note{font-size:13px;color:#B9CDD6;text-align:center;margin-top:14px}
-@media(max-width:400px){.top .yr{font-size:52px}.top h1{font-size:26px}.q{font-size:21px}.card{padding:16px 14px 18px}.lamps{gap:6px}}
+.hide{display:none!important}
+@media(max-width:400px){.intro .yr{font-size:74px}.intro h1{font-size:27px}.q{font-size:21px}.card{padding:16px 14px 18px}.lamps{gap:6px}}
 /* animations for the explanation drawings */
 .s text{font:600 13px 'Hind',sans-serif;fill:var(--ink)}
 .fillUp{transform-box:fill-box;transform-origin:bottom;animation:fillUp 2.4s ease-out infinite alternate}
@@ -107,17 +150,30 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </style>
 </head>
 <body>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div class="sky" id="sky" aria-hidden="true"></div>
 <main class="wrap">
-<header class="top">
+<div id="hud" class="hide">
+<div class="bar">
+<span class="pts" aria-label="अंक"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 L12.6 7 L18.5 7.6 L14 11.5 L15.3 17.5 L10 14.4 L4.7 17.5 L6 11.5 L1.5 7.6 L7.4 7Z" fill="#F2C46D"/></svg><span id="pts">0</span></span>
+<span class="streak" id="streak"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 C12 6 17 8 17 14 A7 7 0 0 1 3 14 C3 10 6 9 7 5 C8 8 9 9 10 9 C10 6 9 4 10 1Z" fill="#F28B4B"/><path d="M10 11 C11 13 13 14 13 16 A3 3 0 0 1 7 16 C7 14 9 13 10 11Z" fill="#FFE29A"/></svg><span id="streakN"></span></span>
+<span class="sp"></span>
+<button class="mute" id="mute" type="button" aria-label="आवाज़ बंद करें" aria-pressed="false"></button>
+</div>
+<div class="meter" aria-hidden="true"><i id="meter"></i></div>
+<div class="lamps" id="lamps"></div>
+</div>
+<section id="intro" class="intro">
 <div class="yr">2027</div>
 <h1 id="title">नए साल का सेहत चेकअप</h1>
-<p id="sub">आसान सवाल। हर सही जवाब पर एक दीया जलेगा!</p>
-</header>
-<div class="lamps" id="lamps" aria-label="जले हुए दीये"></div>
-<section class="card" id="card" aria-live="polite"></section>
+<div class="feat"><span id="fq">6 सवाल</span><span>1 मिनट</span><span>हर सही जवाब पर आतिशबाज़ी</span></div>
+<p class="by" id="by"></p>
+<button class="go" id="go" type="button" disabled>खेल शुरू करें</button>
+</section>
+<section class="card hide" id="card" aria-live="polite"></section>
 <p class="note">यह खेल केवल सेहत की जानकारी के लिए है, इलाज की सलाह नहीं। कोई परेशानी हो तो डॉक्टर से मिलें।</p>
 </main>
+<div class="count" id="count" aria-hidden="true"></div>
 <script>
 {
 const K='M60 30 C30 30 24 70 34 95 C44 122 84 118 82 92 C80 78 94 70 90 52 C86 36 76 30 60 30Z';
@@ -178,55 +234,126 @@ const API='__NX_API__'.replace(/\/+$/,''),SLUG='__NX_SLUG__',LIVE=API.indexOf('_
 const PLACE=(new URLSearchParams(location.search).get('p')||'').slice(0,40);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
 let G=null,Q=[],WA='',startP=null;
+
+/* ---- recording (no personal data) ---- */
 function post(url,o){try{const b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(url,b)))fetch(url,{method:'POST',body:b,keepalive:true})}catch(e){}}
 function newPlay(){startP=null;if(!LIVE)return;startP=fetch(API+'/api/v1/public/games/'+encodeURIComponent(SLUG)+'/plays',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({place:PLACE})}).then(r=>r.ok?r.json():null).then(d=>d&&d.id).catch(()=>null)}
 function save(extra){if(!startP)return;startP.then(id=>{if(id)post(API+'/api/v1/public/games/plays/'+id,Object.assign({answers:Q.map((_,k)=>S.p[k]??-1)},extra||{}))})}
-let S={i:0,r:[],p:[],pick:null};
+
+/* ---- sound and vibration (made in the browser, no files) ---- */
+let AC=null,muted=false;
+try{muted=localStorage.getItem('nx-mute')==='1'}catch(e){}
+const SPK_ON='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4Z" fill="#fff"/><path d="M16 8.5 A5 5 0 0 1 16 15.5 M18.5 6 A8.5 8.5 0 0 1 18.5 18" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const SPK_OFF='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4Z" fill="#fff"/><path d="M16 9 L21 15 M21 9 L16 15" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+function muteUi(){$('mute').innerHTML=muted?SPK_OFF:SPK_ON;$('mute').setAttribute('aria-pressed',muted?'true':'false');$('mute').setAttribute('aria-label',muted?'आवाज़ चालू करें':'आवाज़ बंद करें')}
+function tone(freqs,step,len,type,vol){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t0=AC.currentTime+.02;freqs.forEach((f,k)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.value=f;const t=t0+k*step;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.05)})}catch(e){}}
+const sfx={good:()=>tone([523,659,784,1047],.08,.35),bad:()=>tone([330,262],.14,.3,'sine',.14),tick:()=>tone([880],0,.12,'sine',.12),win:()=>tone([523,659,784,1047,1319,1568],.1,.5),tap:()=>tone([660],0,.08,'sine',.08)};
+function buzz(p){try{if(!muted&&navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+
+/* ---- fireworks on a canvas ---- */
+const cv=$('fx'),cx=cv.getContext('2d');let parts=[],rockets=[],raf=0,dpr=1;
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+size();addEventListener('resize',size);
+const COLS=['#F2C46D','#FFE29A','#7FD3C6','#F28B6D','#FFFFFF','#9AD07F','#C7A4FF'];
+function explode(x,y,n){const c1=pick(COLS),c2=pick(COLS);for(let k=0;k<n;k++){const a=Math.random()*Math.PI*2,v=1.5+Math.random()*4.2;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:.012+Math.random()*.014,c:k%2?c1:c2,r:1.6+Math.random()*1.8})}}
+function rocket(x,ty,n){if(calm.matches)return;rockets.push({x:x,y:innerHeight+10,ty:ty,vy:-(9+Math.random()*3),n:n||70});loop()}
+function show(k){if(calm.matches)return;for(let i=0;i<k;i++)setTimeout(()=>rocket(innerWidth*(.15+Math.random()*.7),innerHeight*(.12+Math.random()*.3),80),i*260)}
+function loop(){if(raf)return;const step=()=>{cx.clearRect(0,0,innerWidth,innerHeight);
+ rockets=rockets.filter(r=>{r.y+=r.vy;r.vy*=.985;cx.fillStyle='#FFE29A';cx.beginPath();cx.arc(r.x,r.y,2.4,0,7);cx.fill();cx.fillStyle='rgba(255,226,154,.35)';cx.fillRect(r.x-1,r.y,2,14);if(r.y<=r.ty||r.vy>-1.2){explode(r.x,r.y,r.n);return false}return true});
+ parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.985;p.life-=p.dec;if(p.life<=0)return false;cx.globalAlpha=Math.max(0,p.life);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill();cx.globalAlpha=1;return true});
+ if(parts.length||rockets.length)raf=requestAnimationFrame(step);else{raf=0;cx.clearRect(0,0,innerWidth,innerHeight)}};raf=requestAnimationFrame(step)}
+
+/* ---- game ---- */
+const GOOD=['शाबाश!','बिल्कुल सही!','कमाल कर दिया!','एकदम सटीक!','बहुत खूब!'];
+const GOOD2=['आप तो सेहत के जानकार हैं।','ऐसे ही आगे बढ़ते रहिए।','आपकी किडनी आपको धन्यवाद कहेगी!','इस बात को घर में सबको बताइए।'];
+const BAD=['कोई बात नहीं!','अरे, बस थोड़ा-सा चूक गए!','चलिए, अब आप जान गए!'];
+const BAD2=['सीखना ही असली जीत है।','अगले सवाल में धमाका कीजिए!','अब यह बात आप कभी नहीं भूलेंगे।'];
+let S;
+function reset(){S={i:0,r:[],p:[],pick:null,streak:0,best:0,pts:0,acc:{}}}
 const LAMP='<svg viewBox="0 0 34 34" aria-hidden="true"><path class="f" d="M17 4 C21 10 22 13 17 17 C12 13 13 10 17 4Z"/><path d="M4 21 H30 C29 27 24 30 17 30 C10 30 5 27 4 21Z" fill="#B8742A"/></svg>';
-function lamps(){$('lamps').innerHTML=Q.map((_,k)=>'<span class="'+(S.r[k]===true?'on':S.r[k]===false?'miss':'')+'">'+LAMP+'</span>').join('')}
-function stars(){const sky=$('sky');let h='';for(let k=0;k<40;k++)h+='<i style="left:'+(Math.random()*100)+'%;top:'+(Math.random()*100)+'%;animation-delay:'+(Math.random()*3)+'s"></i>';sky.innerHTML=h}
-function burst(){if(calm.matches)return;const c=$('card'),b=document.createElement('div');b.className='burst';const cols=['#F2C46D','#7FD3C6','#F28B6D','#FFFFFF','#9AD07F'];let h='';for(let k=0;k<26;k++){const a=k/26*Math.PI*2,d=90+Math.random()*70;h+='<b style="background:'+cols[k%5]+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d).toFixed(0)+'px"></b>'}b.innerHTML=h;c.appendChild(b);setTimeout(()=>b.remove(),1100)}
+function hud(lit){$('lamps').innerHTML=Q.map((_,k)=>'<span class="'+(S.r[k]===true?'on':S.r[k]===false?'miss':k===S.i&&S.pick===null?'now':'')+(k===lit?' lit':'')+'">'+LAMP+'</span>').join('');
+ $('lamps').setAttribute('aria-label',S.r.filter(Boolean).length+' दीये जले');
+ $('meter').style.width=Math.round(S.r.filter(Boolean).length/Math.max(1,Q.length)*100)+'%';
+ const st=$('streak');st.classList.toggle('on',S.streak>=2);$('streakN').textContent=S.streak>=2?'×'+S.streak:''}
+function countUp(el,to){const from=+el.textContent||0;if(calm.matches||from===to){el.textContent=to;return}const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/600);el.textContent=Math.round(from+(to-from)*k);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 function phone(w){const d=String(w||'').replace(/\D/g,'');const l=d.length>10?d.slice(-10):d;return l.length===10?l.slice(0,5)+' '+l.slice(5):d}
-const TICK='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#1F9D55"/><path d="M5.5 10.5 L8.5 13.5 L14.5 7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
-const STAR='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 L12.6 7 L18.5 7.6 L14 11.5 L15.3 17.5 L10 14.4 L4.7 17.5 L6 11.5 L1.5 7.6 L7.4 7Z" fill="#F2C46D" stroke="#C98A1B" stroke-width="1.2"/></svg>';
-function render(){
- lamps();const c=$('card');
- if(S.i>=Q.length){
-  const n=S.r.filter(Boolean).length,f=n/Q.length,t=f>=.85?'वाह! आप सेहत के सितारे हैं':f>=.5?'बहुत बढ़िया!':'अच्छी शुरुआत!';
-  const tips=Q.map((q,k)=>({t:q.tip||'',miss:S.r[k]===false})).filter(x=>x.t).sort((a,b)=>b.miss-a.miss).slice(0,5);
-  const share='https://wa.me/?text='+encodeURIComponent('मैंने नए साल का सेहत चेकअप खेल खेला और '+n+'/'+Q.length+' दीये जलाए। आप भी खेलें: '+location.origin+'/g/'+SLUG);
-  c.innerHTML='<div class="end"><div class="big">'+n+' / '+Q.length+'</div><h2>'+t+'</h2><p style="margin:0;color:var(--muted)">आपने '+n+' दीये जलाए। नया साल मुबारक!</p>'
-  +(tips.length?'<div class="vow"><h3>हमारा 2027 सेहत संकल्प</h3><ul>'+tips.map(x=>'<li class="'+(x.miss?'key':'')+'">'+(x.miss?STAR:TICK)+'<span>'+esc(x.t)+'</span></li>').join('')+'</ul></div>':'')
-  +(G.whatsApp?'<a class="btn wa" href="'+esc(WA)+'">WhatsApp पर अपॉइंटमेंट लें</a><p style="margin:6px 0 0;font-weight:600">WhatsApp: '+esc(phone(G.whatsApp))+'</p>':'')
-  +'<a class="btn share" href="'+esc(share)+'">दोस्तों और परिवार को भेजें</a>'
-  +(G.askVillage&&!S.v?'<form class="vill" id="vill"><label for="vin">आप किस गाँव से हैं? <span>(ज़रूरी नहीं)</span></label><div><input id="vin" maxlength="60" autocomplete="off" placeholder="गाँव का नाम"><button type="submit">भेजें</button></div></form>':'')
-  +(S.v?'<p class="thanks">धन्यवाद!</p>':'')
-  +'<button class="btn again" id="again">फिर से खेलें</button>'
-  +(G.doctorName?'<div class="doc"><strong>'+esc(G.doctorName)+'</strong><br>'+esc(G.doctorLines).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
-  $('again').onclick=()=>{S={i:0,r:[],p:[],pick:null};newPlay();render();window.scrollTo({top:0})};
-  if(!S.done){S.done=1;save({finished:true});if(f>=.5){burst();setTimeout(burst,350)}}
-  c.querySelector('.wa')?.addEventListener('click',()=>save({whatsapp:true}));
-  c.querySelector('.share')?.addEventListener('click',()=>save({shared:true}));
-  $('vill')?.addEventListener('submit',e=>{e.preventDefault();const v=$('vin').value.trim();if(!v)return;S.v=1;save({village:v});render()});
-  return;
+const LETTERS=['क','ख','ग','घ'];
+function question(){
+ const c=$('card'),q=Q[S.i],done=S.pick!==null,good=S.pick===q.answer;
+ let h='<div class="qn"><span>सवाल '+(S.i+1)+' / '+Q.length+'</span><span>'+(S.i===Q.length-1?'आख़िरी सवाल!':'')+'</span></div><div class="q">'+esc(q.q)+'</div><div class="opts">'
+ +q.options.map((o,k)=>'<button data-k="'+k+'" '+(done?'disabled ':'')+'class="'+(done&&k===q.answer?'ok':done&&k===S.pick?'no':'')+'"><b>'+LETTERS[k]+'</b><span>'+esc(o)+'</span></button>').join('')+'</div>';
+ if(done){
+  const streakLine=good&&S.streak>=3?'लगातार '+S.streak+' सही जवाब! आप रुकने वाले नहीं।':'';
+  h+='<div class="res"><div class="cheer"><div><span class="v" style="color:'+(good?'var(--ok)':'var(--no)')+'">'+(good?S.line1:S.line1)+'</span><small>'+esc(streakLine||S.line2)+'</small></div></div>'+(SC[q.scene]||SC.doctor)+'<p>'+esc(q.explain)+'</p></div><button class="next" id="next" type="button">'+(S.i===Q.length-1?'मेरा नतीजा देखें':'अगला सवाल')+'</button>';
  }
- const q=Q[S.i],done=S.pick!==null,good=S.pick===q.answer;
- c.innerHTML='<div class="qn">सवाल '+(S.i+1)+' / '+Q.length+'</div><div class="q">'+esc(q.q)+'</div><div class="opts">'
- +q.options.map((o,k)=>'<button data-k="'+k+'" '+(done?'disabled ':'')+'class="'+(done&&k===q.answer?'ok':done&&k===S.pick?'no':'')+'">'+esc(o)+'</button>').join('')+'</div>'
- +(done?'<div class="res"><div class="verdict" style="color:'+(good?'var(--ok)':'var(--no)')+'">'+(good?'सही जवाब! दीया जल गया':'यह सही नहीं था। सही जवाब देखें')+'</div>'+(SC[q.scene]||SC.doctor)+'<p>'+esc(q.explain)+'</p></div><button class="next" id="next">'+(S.i===Q.length-1?'मेरा संकल्प कार्ड देखें':'अगला सवाल')+'</button>':'');
- c.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{S.pick=+b.dataset.k;const g=S.pick===q.answer;S.r[S.i]=g;S.p[S.i]=S.pick;save();render();if(g)burst();$('card').querySelector('.res')?.scrollIntoView({behavior:calm.matches?'auto':'smooth',block:'nearest'})});
- if(done)$('next').onclick=()=>{S.i++;S.pick=null;render();window.scrollTo({top:0,behavior:calm.matches?'auto':'smooth'})};
+ c.innerHTML=h;
+ c.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>answer(+b.dataset.k,b));
+ if(done)$('next').onclick=()=>{sfx.tap();S.i++;S.pick=null;go(true)};
+}
+function answer(k,btn){
+ const q=Q[S.i];S.pick=k;const g=k===q.answer;S.r[S.i]=g;S.p[S.i]=k;
+ let gain=0;
+ if(g){S.streak++;S.best=Math.max(S.best,S.streak);gain=100+Math.min(3,S.streak-1)*25;S.pts+=gain;S.line1=pick(GOOD);S.line2=pick(GOOD2);sfx.good();buzz(40)}
+ else{S.streak=0;S.pts+=10;gain=10;S.line1=pick(BAD);S.line2=pick(BAD2);sfx.bad();buzz([30,60,30])}
+ save();
+ const r=btn.getBoundingClientRect();
+ question();hud(g?S.i:-1);countUp($('pts'),S.pts);
+ const ok=$('card').querySelector('.opts button.ok');
+ if(ok){const p=document.createElement('span');p.className='plus';p.textContent='+'+(g?gain:10);(g?ok:$('card').querySelector('.opts button.no')||ok).appendChild(p)}
+ if(g){rocket(r.left+r.width/2,Math.max(70,r.top-120),S.streak>=3?120:80);if(S.streak>=3)setTimeout(()=>rocket(innerWidth*.25,innerHeight*.2,70),200)}
+ $('card').querySelector('.res')?.scrollIntoView({behavior:calm.matches?'auto':'smooth',block:'nearest'});
+}
+const MEDAL=(c1,c2)=>'<svg class="medal" viewBox="0 0 120 120" aria-hidden="true"><path d="M38 8 L52 44 L60 40 L68 44 L82 8Z" fill="#2C6E8F"/><path d="M38 8 L46 8 L58 40 L52 44Z" fill="#1F4F67"/><circle cx="60" cy="74" r="38" fill="'+c1+'"/><circle cx="60" cy="74" r="30" fill="none" stroke="'+c2+'" stroke-width="3"/><path d="M60 52 L66.5 66 L81.5 67.5 L70 77.5 L73.5 92.5 L60 84.5 L46.5 92.5 L50 77.5 L38.5 67.5 L53.5 66Z" fill="'+c2+'"/></svg>';
+function finish(){
+ const c=$('card'),n=S.r.filter(Boolean).length,f=n/Q.length;
+ const L=f>=.85?{t:'सेहत सितारा',s:'आपको लगभग सब पता है!',m:MEDAL('#F2C46D','#A86F0E')}:f>=.5?{t:'सेहत योद्धा',s:'बहुत बढ़िया! थोड़ा-सा और, और आप सितारा बन जाएँगे।',m:MEDAL('#D9E3E8','#6B8796')}:{t:'सेहत की शुरुआत',s:'आज आपने कई नई बातें सीखीं। यही असली जीत है!',m:MEDAL('#E7B48A','#8A5A2E')};
+ S.level=L.t;
+ const tips=Q.map((q,k)=>({k,t:q.tip||'',miss:S.r[k]===false})).filter(x=>x.t).sort((a,b)=>b.miss-a.miss).slice(0,5);
+ const acc=tips.filter(x=>S.acc[x.k]).length,all=tips.length>0&&acc===tips.length;
+ const share='https://wa.me/?text='+encodeURIComponent('मैं नए साल के सेहत चेकअप खेल में "'+L.t+'" बना! '+S.pts+' अंक, '+n+'/'+Q.length+' दीये जले। आप भी 1 मिनट में खेलें: '+location.origin+'/g/'+SLUG);
+ c.innerHTML='<div class="end">'+L.m+'<div class="lvl">'+L.t+'</div><div class="big"><span id="fpts">0</span> अंक</div><p class="sub">'+esc(L.s)+'</p>'
+ +'<div class="stats"><div><strong>'+n+'/'+Q.length+'</strong><span>दीये जले</span></div><div><strong>'+S.best+'</strong><span>लगातार सही</span></div><div><strong>'+Math.round(f*100)+'%</strong><span>सही जवाब</span></div></div>'
+ +(tips.length?'<div class="vow"><h3>हमारा 2027 सेहत संकल्प</h3><p>जो संकल्प आप लेंगे, उस पर टैप करें</p><ul>'+tips.map(x=>'<li><button type="button" data-k="'+x.k+'" aria-pressed="'+(S.acc[x.k]?'true':'false')+'"><span class="bx">'+(S.acc[x.k]?'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>':'')+'</span><span>'+esc(x.t)+'</span>'+(x.miss?'<span class="tag">ज़रूरी</span>':'')+'</button></li>').join('')+'</ul>'+(all?'<p class="sealed">संकल्प पक्का! नया साल, नई सेहत।</p>':'')+'</div>':'')
+ +(G.whatsApp?'<a class="btn wa" href="'+esc(WA)+'">WhatsApp पर अपॉइंटमेंट लें</a><p style="margin:6px 0 0;font-weight:600">WhatsApp: '+esc(phone(G.whatsApp))+'</p>':'')
+ +'<a class="btn share" href="'+esc(share)+'">दोस्तों और परिवार को चुनौती दें</a>'
+ +(G.askVillage&&!S.v?'<form class="vill" id="vill"><label for="vin">आप किस गाँव से हैं? <span>(ज़रूरी नहीं)</span></label><div><input id="vin" maxlength="60" autocomplete="off" placeholder="गाँव का नाम"><button type="submit">भेजें</button></div></form>':'')
+ +(S.v?'<p class="thanks">धन्यवाद!</p>':'')
+ +'<button class="btn again" id="again" type="button">फिर से खेलें, और ज़्यादा अंक लाएँ</button>'
+ +(G.doctorName?'<div class="doc"><strong>'+esc(G.doctorName)+'</strong><br>'+esc(G.doctorLines).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
+ const fp=$('fpts');if(S.done){fp.textContent=S.pts}else{countUp(fp,S.pts)}
+ c.querySelectorAll('.vow li button').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;S.acc[k]=!S.acc[k];if(S.acc[k]){sfx.tick();buzz(20);const r=b.getBoundingClientRect();if(!calm.matches){explode(r.left+24,r.top+r.height/2,26);loop()}}
+  const before=all;finish();const now=tips.length>0&&tips.every(x=>S.acc[x.k]);if(now&&!before){sfx.win();show(3)}});
+ $('again').onclick=()=>{sfx.tap();reset();newPlay();start()};
+ if(!S.done){S.done=1;save({finished:true});sfx.win();buzz([40,40,80]);show(f>=.5?5:2)}
+ c.querySelector('.wa')?.addEventListener('click',()=>save({whatsapp:true}));
+ c.querySelector('.share')?.addEventListener('click',()=>save({shared:true}));
+ $('vill')?.addEventListener('submit',e=>{e.preventDefault();const v=$('vin').value.trim();if(!v)return;S.v=1;save({village:v});finish()});
+}
+function go(anim){
+ hud();const c=$('card');
+ if(S.i>=Q.length){finish()}else question();
+ if(anim&&!calm.matches){c.classList.remove('enter');void c.offsetWidth;c.classList.add('enter')}
+ window.scrollTo({top:0,behavior:calm.matches?'auto':'smooth'});
+}
+function start(){
+ $('intro').classList.add('hide');$('hud').classList.remove('hide');$('card').classList.remove('hide');$('pts').textContent='0';
+ if(calm.matches){go(false);return}
+ $('card').classList.add('hide');const el=$('count');let n=3;
+ const tickN=()=>{if(n===0){el.innerHTML='';$('card').classList.remove('hide');show(1);go(true);return}el.innerHTML='<span>'+n+'</span>';sfx.tick();n--;setTimeout(tickN,700)};tickN();
 }
 function begin(g){
  G=g;Q=(g.questions||[]).filter(x=>x&&x.q&&Array.isArray(x.options)&&x.options.length>1);
  document.title=g.title||document.title;$('title').textContent=g.title||'नए साल का सेहत चेकअप';
- $('sub').textContent=Q.length+' आसान सवाल। हर सही जवाब पर एक दीया जलेगा!';
+ $('fq').textContent=Q.length+' सवाल';
+ if(g.doctorName)$('by').textContent=g.doctorName+' की ओर से नए साल का तोहफ़ा';
  WA=g.whatsApp?'https://wa.me/'+String(g.whatsApp).replace(/\D/g,'')+'?text='+encodeURIComponent((g.whatsAppText||'नमस्ते, मुझे अपॉइंटमेंट चाहिए')+' (Game: '+SLUG+')'):'';
- newPlay();render();
+ reset();newPlay();const b=$('go');b.disabled=false;b.onclick=()=>{sfx.tap();start()};
 }
-function missing(){$('card').innerHTML='<div class="end"><h2>यह खेल अभी उपलब्ध नहीं है।</h2><p style="color:var(--muted)">कृपया बाद में फिर कोशिश करें।</p></div>';$('sub').textContent=''}
-stars();
+function missing(){$('intro').innerHTML='<div class="yr">2027</div><h1>यह खेल अभी उपलब्ध नहीं है।</h1><p class="by">कृपया बाद में फिर कोशिश करें।</p>'}
+(function stars(){let h='';for(let k=0;k<44;k++)h+='<i style="left:'+(Math.random()*100)+'%;top:'+(Math.random()*100)+'%;animation-delay:'+(Math.random()*3)+'s"></i>';$('sky').innerHTML=h})();
+muteUi();$('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('nx-mute',muted?'1':'0')}catch(e){}muteUi();if(!muted)sfx.tap()};
 (LIVE?fetch(API+'/api/v1/public/games/'+encodeURIComponent(SLUG)).then(r=>{if(!r.ok)throw 0;return r.json()}):Promise.reject(0)).then(begin).catch(missing);
 }
 </script>
