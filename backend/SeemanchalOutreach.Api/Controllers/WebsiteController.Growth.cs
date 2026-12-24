@@ -402,7 +402,7 @@ namespace SeemanchalOutreach.Api.Controllers
     [Route("api/v1/public")]
     public class PublicWebsiteController : ControllerBase
     {
-        private static readonly string[] Kinds = { "call", "whatsapp", "booking", "enquiry" };
+        private static readonly string[] Kinds = { "call", "whatsapp", "booking", "enquiry", "game_open", "game_play", "game_finish", "game_whatsapp" };
         private readonly IMarketingDbContext _db;
         public PublicWebsiteController(IMarketingDbContext db) { _db = db; }
 
@@ -446,7 +446,8 @@ namespace SeemanchalOutreach.Api.Controllers
         }
 
         /// <summary>
-        /// The website counts a click on a call, WhatsApp, booking or enquiry button: only the kind and the page path, per day.
+        /// The website counts a click on a call, WhatsApp, booking or enquiry button, and the QR health games (/g/...) count
+        /// opens, plays, finishes and WhatsApp taps: only the kind and the page path, per day.
         /// No names, numbers, addresses or cookies. Sent with navigator.sendBeacon as text/plain.
         /// </summary>
         [HttpPost("web-event")]

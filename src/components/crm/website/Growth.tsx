@@ -6,6 +6,7 @@ import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, Modal, Pill, Skeleton, copyText } from '@/components/crm/ui';
 import { KIND, dayText, errText, when, type Doc, type Kind } from './shared';
 import { IndexingCard } from './Indexing';
+import { GamesCard } from './Games';
 
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 function Change({ now, before }: { now: number; before: number }) {
@@ -38,6 +39,7 @@ export function SearchTab({ onOpen }: { onOpen: (id: string) => void }) {
       {!d.searchConsole.connected && <div className="ws-banner">{d.searchConsole.error ?? 'Search Console isn\'t connected.'} The Google columns stay empty until it is.</div>}
       {d.searchConsole.connected && d.searchConsole.error && <div className="ws-banner">{d.searchConsole.error}</div>}
       {!anyLeads && <div className="ws-banner">No enquiries or clicks are counted per page yet. A developer switches this on in the website&apos;s build (see Developer → Counting per page).</div>}
+      <GamesCard />
       {d.searchConsole.connected && <IndexingCard onOpen={onOpen} />}
       <section className="crm-card ws-card">
         <h2 className="ws-h2">What to work on first</h2>

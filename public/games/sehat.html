@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>सेहत का पेनल्टी शूटआउट</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="A Hindi mobile quiz game shaped like a football penalty shootout about kidney, urine and prostate health, in very simple words. Each answer is followed by a short animated drawing that explains it, such as a glass filling with water or a kidney stone forming. It ends with a score and a WhatsApp button to book a urology appointment.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0F4C4A,#0A2F2E);--pitch:light-dark(#1E6B4F,#174F3B);--card:light-dark(#FFFFFF,#13312F);--ink:light-dark(#17312F,#EAF4F1);--muted:light-dark(#4B6461,#A9C2BD);--soft:light-dark(#EEF6F3,#0F3B38);--line:light-dark(#CFE3DC,#2C5753);--gold:#E9A23B;--ok:#1F9D55;--no:#C2412D}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Hind',system-ui,sans-serif;overflow-x:clip}
+button,a.btn{font:inherit;min-height:48px;border-radius:14px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{color:#fff;text-align:center;padding:20px 16px 4px;max-width:560px;margin:0 auto}
+.top h1{margin:0;font-size:34px;line-height:1.1}
+.top p{margin:6px 0 0;opacity:.9;font-size:16px}
+.field{max-width:560px;margin:12px auto 0;padding:0 16px}
+.goal{position:relative;background:var(--pitch);border-radius:20px 20px 0 0;height:170px;overflow:hidden;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 40px,transparent 40px 80px)}
+.goal svg{position:absolute;inset:0;width:100%;height:100%}
+#ball{transition:transform .7s cubic-bezier(.3,.7,.3,1)}
+#keeper{transition:transform .5s}
+.board{display:flex;justify-content:space-between;align-items:center;background:#0A2F2E;color:#fff;padding:10px 16px;font-weight:600}
+.dots{display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.g{background:var(--ok)}.dots i.m{background:var(--no)}
+</style>
+<header class="top">
+<h1>सेहत का पेनल्टी शूटआउट</h1>
+<p>किडनी और पेशाब की सेहत के 7 आसान सवाल। सही जवाब = गोल!</p>
+</header>
+<div class="field">
+<div class="goal" aria-hidden="true">
+<svg viewBox="0 0 360 170" preserveAspectRatio="xMidYMid meet">
+<g stroke="#fff" stroke-opacity=".35" stroke-width="1"><path d="M70 25 V110 M90 25 V110 M110 25 V110 M130 25 V110 M150 25 V110 M170 25 V110 M190 25 V110 M210 25 V110 M230 25 V110 M250 25 V110 M270 25 V110 M290 25 V110 M60 40 H300 M60 55 H300 M60 70 H300 M60 85 H300 M60 100 H300"/></g>
+<path d="M60 110 V25 H300 V110" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+<path d="M0 110 H360" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
+<g id="keeper"><circle cx="180" cy="62" r="10" fill="#F2C9A0"/><rect x="168" y="72" width="24" height="28" rx="6" fill="#E9A23B"/><path d="M168 78 L150 68 M192 78 L210 68" stroke="#E9A23B" stroke-width="7" stroke-linecap="round"/><path d="M174 100 V110 M186 100 V110" stroke="#0A2F2E" stroke-width="6" stroke-linecap="round"/></g>
+<g id="ball"><circle cx="180" cy="150" r="13" fill="#fff" stroke="#17312F" stroke-width="2"/><polygon points="180,143 186,147 184,154 176,154 174,147" fill="#17312F"/></g>
+</svg>
+</div>
+<div class="board"><span id="scoreTxt">गोल: 0</span><span class="dots" id="dots"></span></div>
+</div>
+
+<style>
+.play{max-width:560px;margin:0 auto;padding:0 16px 28px}
+.card{background:var(--card);color:var(--ink);border-radius:0 0 20px 20px;padding:20px 18px 22px}
+.qn{font-size:14px;color:var(--muted);font-weight:600}
+.q{font-size:23px;line-height:1.35;font-weight:700;margin:4px 0 16px}
+.opts{display:grid;gap:10px}
+.opts button{text-align:start;padding:12px 16px;border:2px solid var(--line);background:transparent;color:var(--ink);font-weight:500;font-size:18px}
+.opts button.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opts button.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 12%,transparent)}
+.opts button:disabled{cursor:default}
+.res{margin-top:16px;border-radius:16px;background:var(--soft);overflow:hidden}
+.res .verdict{padding:12px 16px 0;font-size:21px;font-weight:700}
+.scene{display:block;width:100%;height:auto;max-height:230px}
+.res p{margin:0;padding:4px 16px 14px;font-size:17px}
+.next{margin-top:14px;width:100%;border:0;background:var(--gold);color:#17312F;font-weight:700;font-size:19px}
+.end{text-align:center}
+.end .big{font-size:56px;font-weight:700;line-height:1}
+.end h2{margin:8px 0 4px;font-size:28px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:700;font-size:19px;padding:10px 16px;margin-top:12px}
+.wa{background:var(--ok);color:#fff}
+.again{background:transparent;border:2px solid var(--gold);color:var(--ink);width:100%}
+.doc{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
+.doc strong{color:var(--ink);font-size:17px}
+.note{font-size:13px;color:#CFE3DC;text-align:center;margin-top:14px}
+@media(max-width:420px){.top h1{font-size:28px}.top p{font-size:15px}.goal{height:130px}.q{font-size:21px}.card{padding:16px 14px 18px}}
+/* animations for the explanation drawings */
+.s text{font:600 13px 'Hind',sans-serif;fill:var(--ink)}
+.fillUp{transform-box:fill-box;transform-origin:bottom;animation:fillUp 2.4s ease-out infinite alternate}
+@keyframes fillUp{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+.lighten{animation:lighten 2.4s ease-out infinite alternate}
+@keyframes lighten{from{fill:#B9781A}to{fill:#F5E58A}}
+.drain{transform-box:fill-box;transform-origin:bottom;animation:drain 2.4s ease-in infinite alternate}
+@keyframes drain{from{transform:scaleY(1)}to{transform:scaleY(.45)}}
+.fall{animation:fall 1.4s linear infinite}
+.fall:nth-child(2){animation-delay:.35s}.fall:nth-child(3){animation-delay:.7s}.fall:nth-child(4){animation-delay:1.05s}
+@keyframes fall{from{transform:translateY(0);opacity:1}to{transform:translateY(46px);opacity:0}}
+.grow{transform-box:fill-box;transform-origin:center;animation:grow 2.4s ease-out infinite alternate}
+.grow:nth-of-type(2){animation-delay:.6s}.grow:nth-of-type(3){animation-delay:1.2s}
+@keyframes grow{from{transform:scale(.1)}to{transform:scale(1)}}
+.shake{transform-box:fill-box;transform-origin:bottom center;animation:shake .5s ease-in-out infinite alternate}
+@keyframes shake{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.swell{transform-box:fill-box;transform-origin:center;animation:swell 2.6s ease-in-out infinite alternate}
+@keyframes swell{from{transform:scale(1)}to{transform:scale(1.55)}}
+.narrow{transform-box:fill-box;transform-origin:center;animation:narrow 2.6s ease-in-out infinite alternate}
+@keyframes narrow{from{transform:scaleX(1)}to{transform:scaleX(.35)}}
+.fill2{transform-box:fill-box;transform-origin:center;animation:fill2 3s ease-in-out infinite alternate}
+@keyframes fill2{from{transform:scale(.75)}to{transform:scale(1.12)}}
+.pop{opacity:0;animation:pop 3s ease-in infinite alternate}
+.pop:nth-of-type(2){animation-delay:.5s}.pop:nth-of-type(3){animation-delay:1s}.pop:nth-of-type(4){animation-delay:1.5s}
+@keyframes pop{0%,30%{opacity:0}100%{opacity:1}}
+.redden{animation:redden 2.4s ease-in infinite alternate}
+@keyframes redden{from{fill:#F5E58A}to{fill:#C2412D}}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{from{transform:scale(.9)}to{transform:scale(1.12)}}
+</style>
+<main class="play">
+<section class="card" id="card" aria-live="polite"></section>
+<p class="note">यह खेल केवल सेहत की जानकारी के लिए है, इलाज की सलाह नहीं। कोई परेशानी हो तो डॉक्टर से मिलें।</p>
+</main>
+
+<script>
+{
+const K='M60 30 C30 30 24 70 34 95 C44 122 84 118 82 92 C80 78 94 70 90 52 C86 36 76 30 60 30Z';
+const SC={
+water:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="गिलास में पानी भरता है और पेशाब का रंग गहरे पीले से हल्का पीला हो जाता है">
+<path d="M50 40 L60 140 H110 L120 40" fill="none" stroke="#2A8C82" stroke-width="4"/>
+<rect class="fillUp" x="58" y="58" width="54" height="80" fill="#7CC6E8" opacity=".8"/>
+<text x="85" y="160" text-anchor="middle">ज़्यादा पानी</text>
+<path d="M150 90 H185" stroke="#2A8C82" stroke-width="4" marker-end="url(#ar)"/>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#2A8C82"/></marker></defs>
+<rect class="lighten" x="210" y="45" width="70" height="90" rx="14" fill="#B9781A"/>
+<text x="245" y="160" text-anchor="middle">पेशाब का रंग हल्का</text></svg>`,
+colour:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="तीन कप: गहरा पीला यानी कम पानी, हल्का पीला यानी सही">
+<rect x="30" y="50" width="64" height="80" rx="10" fill="#B9781A"/><rect x="128" y="50" width="64" height="80" rx="10" fill="#E0B23E"/><rect x="226" y="50" width="64" height="80" rx="10" fill="#F5E58A"/>
+<text x="62" y="152" text-anchor="middle">कम पानी</text><text x="160" y="152" text-anchor="middle">थोड़ा और</text><text x="258" y="152" text-anchor="middle">सही</text>
+<g class="pulse"><circle cx="258" cy="32" r="14" fill="#1F9D55"/><path d="M251 32 L256 37 L265 27" stroke="#fff" stroke-width="3" fill="none"/></g></svg>`,
+beer:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="बीयर पीने से शरीर का पानी घटता है">
+<rect x="40" y="55" width="56" height="80" rx="8" fill="#E9B949"/><rect x="40" y="45" width="56" height="16" rx="8" fill="#fff" stroke="#E0C98A"/><path d="M96 75 h14 a10 10 0 0 1 0 30 h-14" fill="none" stroke="#E0C98A" stroke-width="6"/>
+<path d="M200 30 a16 16 0 1 1 0.1 0 M184 62 h32 l6 70 h-44Z" fill="none" stroke="#2A8C82" stroke-width="4"/>
+<rect class="drain" x="186" y="66" width="28" height="64" fill="#7CC6E8" opacity=".85"/>
+<g fill="#7CC6E8"><circle class="fall" cx="236" cy="80" r="4"/><circle class="fall" cx="246" cy="92" r="4"/><circle class="fall" cx="240" cy="100" r="4"/></g>
+<text x="68" y="158" text-anchor="middle">बीयर</text><text x="210" y="158" text-anchor="middle">शरीर का पानी घटा</text></svg>`,
+salt:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="नमक गिरता है और किडनी में छोटी पथरी बनती है">
+<g class="shake"><rect x="40" y="40" width="40" height="56" rx="10" fill="#fff" stroke="#9FB7B2" stroke-width="3"/><rect x="40" y="30" width="40" height="16" rx="6" fill="#9FB7B2"/></g>
+<g fill="#9FB7B2"><rect class="fall" x="52" y="102" width="4" height="4"/><rect class="fall" x="62" y="104" width="4" height="4"/><rect class="fall" x="70" y="100" width="4" height="4"/></g>
+<g transform="translate(160 10)"><path d="${K}" fill="#E7A39A" stroke="#B85C55" stroke-width="3"/>
+<circle class="grow" cx="58" cy="62" r="7" fill="#C9A75A"/><circle class="grow" cx="48" cy="86" r="5" fill="#C9A75A"/><circle class="grow" cx="66" cy="96" r="6" fill="#C9A75A"/></g>
+<text x="60" y="160" text-anchor="middle">ज़्यादा नमक</text><text x="220" y="160" text-anchor="middle">किडनी में पथरी</text></svg>`,
+prostate:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="प्रोस्टेट बढ़ने से पेशाब की नली दबती है और धार कमज़ोर होती है">
+<ellipse cx="160" cy="36" rx="48" ry="26" fill="#F5E58A" stroke="#C7A63E" stroke-width="3"/>
+<rect class="narrow" x="150" y="58" width="20" height="70" fill="#F5E58A" stroke="#C7A63E" stroke-width="2"/>
+<ellipse class="swell" cx="160" cy="86" rx="26" ry="16" fill="#E7A39A" opacity=".85"/>
+<g fill="#E0B23E"><circle class="fall" cx="160" cy="132" r="3"/><circle class="fall" cx="160" cy="132" r="3"/></g>
+<text x="232" y="90">प्रोस्टेट</text><path d="M228 86 H190" stroke="#4B6461" stroke-width="2"/>
+<text x="160" y="164" text-anchor="middle">नली दबती है, धार कमज़ोर</text></svg>`,
+hold:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="पेशाब रोकने से मूत्राशय फूलता है और कीटाणु बढ़ते हैं">
+<g class="fill2"><circle cx="160" cy="78" r="52" fill="#F5E58A" stroke="#C7A63E" stroke-width="3"/></g>
+<g fill="#C2412D"><circle class="pop" cx="140" cy="62" r="6"/><circle class="pop" cx="176" cy="70" r="6"/><circle class="pop" cx="150" cy="96" r="6"/><circle class="pop" cx="182" cy="98" r="6"/></g>
+<text x="160" y="160" text-anchor="middle">रोकने से कीटाणु बढ़ते हैं</text></svg>`,
+blood:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="पेशाब में खून दिखे तो डॉक्टर के पास जाएँ">
+<path class="redden" d="M90 30 C70 62 58 80 58 100 a32 32 0 0 0 64 0 C122 80 110 62 90 30Z" fill="#F5E58A"/>
+<path d="M150 92 H190" stroke="#2A8C82" stroke-width="4" marker-end="url(#ar2)"/>
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#2A8C82"/></marker></defs>
+<g class="pulse"><rect x="206" y="58" width="72" height="72" rx="16" fill="#0F4C4A"/><path d="M242 72 V116 M220 94 H264" stroke="#fff" stroke-width="10" stroke-linecap="round"/></g>
+<text x="90" y="160" text-anchor="middle">खून दिखे</text><text x="242" y="160" text-anchor="middle">डॉक्टर से मिलें</text></svg>`
+};
+const Q=[
+{q:'किडनी के लिए दिन में कितना पानी पीना अच्छा है?',o:['इतना कि पेशाब हल्का पीला रहे','सिर्फ़ 2–3 गिलास','प्यास लगे तब भी कम'],a:0,s:'water',e:'आम तौर पर 8–10 गिलास पानी, गर्मी और मेहनत में और ज़्यादा। पानी ज़्यादा पिएँगे तो पेशाब हल्का होगा और पथरी बनने का खतरा घटेगा। किडनी या दिल की बीमारी हो तो डॉक्टर से पूछें।'},
+{q:'पेशाब का रंग गहरा पीला है। इसका क्या मतलब है?',o:['पानी कम पी रहे हैं','सब ठीक है','इससे कोई फ़र्क नहीं'],a:0,s:'colour',e:'गहरा पीला रंग बताता है कि शरीर को और पानी चाहिए। हल्का पीला रंग सही है।'},
+{q:'क्या बीयर पीने से पथरी निकल जाती है?',o:['हाँ','नहीं, यह गलत बात है'],a:1,s:'beer',e:'यह गलत धारणा है। शराब से शरीर का पानी घटता है। पथरी का सही इलाज जाँच के बाद डॉक्टर तय करते हैं।'},
+{q:'खाने में ज़्यादा नमक लेने से पथरी का खतरा…',o:['बढ़ता है','घटता है','कोई असर नहीं'],a:0,s:'salt',e:'ज़्यादा नमक से पेशाब में कैल्शियम बढ़ता है और पथरी बन सकती है। अचार, पापड़ और पैकेट वाले नमकीन कम खाएँ।'},
+{q:'50 साल के बाद पुरुषों को रात में बार-बार पेशाब आए, तो?',o:['प्रोस्टेट बढ़ा हो सकता है, जाँच करवाएँ','यह सिर्फ़ बुढ़ापा है','कुछ करने की ज़रूरत नहीं'],a:0,s:'prostate',e:'उम्र के साथ प्रोस्टेट बढ़ जाता है और पेशाब की नली को दबाता है। इससे धार कमज़ोर होती है और बार-बार जाना पड़ता है। इसका इलाज होता है।'},
+{q:'पेशाब को देर तक रोककर रखना…',o:['अच्छी आदत है','ठीक नहीं, संक्रमण हो सकता है'],a:1,s:'hold',e:'देर तक रोकने से पेशाब की थैली में कीटाणु बढ़ सकते हैं और जलन व संक्रमण हो सकता है। ज़रूरत हो तब जाएँ।'},
+{q:'पेशाब में खून दिखे पर दर्द न हो, तो क्या करें?',o:['जल्दी डॉक्टर को दिखाएँ','दर्द नहीं तो चिंता नहीं','कुछ दिन देखते हैं'],a:0,s:'blood',e:'बिना दर्द के खून आना भी किसी बीमारी का संकेत हो सकता है। देर न करें, जल्दी जाँच करवाएँ।'}
+];
+const WA='https://wa.me/919234606330?text='+encodeURIComponent('नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए (Quiz - Football Rizwanpur)');
+const $=id=>document.getElementById(id);
+const API='__NX_API__';
+const sent={};
+function ev(kind){if(sent[kind])return;sent[kind]=1;try{if(API.indexOf('__')===0)return;const b=JSON.stringify({kind:kind,page:'/g/sehat'});if(!(navigator.sendBeacon&&navigator.sendBeacon(API+'/api/v1/public/web-event',b)))fetch(API+'/api/v1/public/web-event',{method:'POST',body:b,keepalive:true,mode:'no-cors'})}catch(e){}}
+let S={i:0,r:[],pick:null};
+const ball=$('ball'),keeper=$('keeper');
+function shot(goal,side){const x=side?(goal?55:-45):(goal?-55:45);keeper.style.transform='translateX('+(goal?-x*.6:x*.9)+'px)';ball.style.transform='translate('+x+'px,'+(goal?-66:-58)+'px) scale(.7)'}
+function reset(){ball.style.transform='';keeper.style.transform=''}
+function dots(){$('dots').innerHTML=Q.map((_,k)=>'<i class="'+(S.r[k]===true?'g':S.r[k]===false?'m':'')+'"></i>').join('');$('scoreTxt').textContent='गोल: '+S.r.filter(Boolean).length}
+function render(){
+ dots();const c=$('card');
+ if(S.i>=Q.length){
+  const n=S.r.filter(Boolean).length,t=n>=6?'किडनी चैंपियन!':n>=4?'शानदार खेल!':'प्रैक्टिस जारी रखें!';
+  c.innerHTML='<div class="end"><div class="big">'+n+' / '+Q.length+'</div><h2>'+t+'</h2><p style="margin:0;color:var(--muted)">आपने '+n+' गोल किए। यह खेल अपने परिवार को भी खिलाएँ।</p>'
+  +'<a class="btn wa" href="'+WA+'">WhatsApp पर अपॉइंटमेंट लें</a><p style="margin:6px 0 0;font-weight:600">WhatsApp: 92346 06330</p>'
+  +'<button class="btn again" id="again">फिर से खेलें</button>'
+  +'<div class="doc"><strong>Dr Md Taquedis Noori</strong><br>MCh (Urology), IPGMER &amp; SSKM, Kolkata · मूत्र रोग विशेषज्ञ<br>Glisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया<br>हर शुक्रवार दोपहर 2–6 बजे, सरकार मेडिकल, किशनगंज</div></div>';
+  $('again').onclick=()=>{S={i:0,r:[],pick:null};reset();render()};ev('game_finish');c.querySelector('.wa').addEventListener('click',()=>ev('game_whatsapp'));return;
+ }
+ const q=Q[S.i],done=S.pick!==null,good=S.pick===q.a;
+ c.innerHTML='<div class="qn">पेनल्टी '+(S.i+1)+' / '+Q.length+'</div><div class="q">'+q.q+'</div><div class="opts">'
+ +q.o.map((o,k)=>'<button data-k="'+k+'" '+(done?'disabled ':'')+'class="'+(done&&k===q.a?'ok':done&&k===S.pick?'no':'')+'">'+o+'</button>').join('')+'</div>'
+ +(done?'<div class="res"><div class="verdict" style="color:'+(good?'var(--ok)':'var(--no)')+'">'+(good?'गोल! सही जवाब':'गोलकीपर ने बचा लिया! सही जवाब देखें')+'</div>'+SC[q.s]+'<p>'+q.e+'</p></div><button class="next" id="next">'+(S.i===Q.length-1?'नतीजा देखें':'अगली पेनल्टी')+'</button>':'');
+ c.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{ev('game_play');S.pick=+b.dataset.k;const g=S.pick===q.a;S.r[S.i]=g;shot(g,S.i%2);render();$('card').querySelector('.res')?.scrollIntoView({behavior:'smooth',block:'nearest'})});
+ if(done)$('next').onclick=()=>{S.i++;S.pick=null;reset();render();window.scrollTo({top:0,behavior:'smooth'})};
+}
+window.claude?.hot?.snapshot?.(()=>S);
+const start=d=>{if(d&&Array.isArray(d.r))S=d;render();ev('game_open')};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

@@ -159,7 +159,7 @@ namespace SeemanchalOutreach.Api.Services
             var p = Period(AttendanceService.TodayIst);
             var since = p.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var leads = await _db.Leads.AsNoTracking().Where(l => l.LandingPage != null && l.CreatedAt >= since).Select(l => new { l.LandingPage, l.Status }).ToListAsync(ct);
-            var events = await _db.SiteEvents.AsNoTracking().Where(e => e.Day >= p.From).ToListAsync(ct);
+            var events = await _db.SiteEvents.AsNoTracking().Where(e => e.Day >= p.From && !e.Kind.StartsWith("game_")).ToListAsync(ct);
             var paths = leads.Select(l => l.LandingPage!).Concat(events.Select(e => e.Path)).Distinct();
             return paths.ToDictionary(path => path, path =>
             {
