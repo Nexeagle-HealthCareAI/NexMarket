@@ -16,7 +16,7 @@ import {
   PanelLeftClose, PanelLeftOpen, Activity, Grid2x2Check, CalendarCheck, History, MessagesSquare, ChevronRight, UserPlus, Tent,
   AtSign, Search, Route, Signpost, KanbanSquare, Download, IndianRupee, Globe,
   ChevronDown,
-  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge,
+  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge, Gamepad2,
 } from 'lucide-react';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
 import { FEATURES } from '@/lib/crm/features';
@@ -57,6 +57,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: '/admin/referrals', label: 'Referrals', page: 'referrals', icon: Columns3, match: ['/admin/hospital-crm', '/admin/desk'], phone: true },
       { href: '/admin/surveys', label: 'Surveys', page: 'analytics', icon: ListChecks },
       { href: '/admin/camps', label: 'Health camps', page: 'camps', icon: Tent },
+      { href: '/admin/games', label: 'QR health games', page: 'camps', icon: Gamepad2 },
       ...(FEATURES.healthCards ? [{ href: '/admin/health-cards', label: 'Health cards', page: 'camps' as const, icon: CreditCard }] : []),
     ],
   },

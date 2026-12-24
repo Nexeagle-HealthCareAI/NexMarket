@@ -111,6 +111,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<SitePublish> SitePublishes => Set<SitePublish>();
         public DbSet<SiteMedia> SiteMedia => Set<SiteMedia>();
         public DbSet<SiteEvent> SiteEvents => Set<SiteEvent>();
+        public DbSet<Game> Games => Set<Game>();
+        public DbSet<GamePlace> GamePlaces => Set<GamePlace>();
+        public DbSet<GamePlay> GamePlays => Set<GamePlay>();
         public DbSet<SiteApiKey> SiteApiKeys => Set<SiteApiKey>();
         public DbSet<SiteWebhookDelivery> SiteWebhookDeliveries => Set<SiteWebhookDelivery>();
         public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -926,6 +929,24 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.ToTable("site_events");
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.Day, e.Path, e.Kind }).IsUnique();
+            });
+            modelBuilder.Entity<Game>(entity =>
+            {
+                entity.ToTable("games");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.Slug).IsUnique();
+            });
+            modelBuilder.Entity<GamePlace>(entity =>
+            {
+                entity.ToTable("game_places");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.GameId, e.Code }).IsUnique();
+            });
+            modelBuilder.Entity<GamePlay>(entity =>
+            {
+                entity.ToTable("game_plays");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.GameId, e.Day });
             });
             modelBuilder.Entity<SiteApiKey>(entity =>
             {

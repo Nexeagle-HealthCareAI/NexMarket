@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>सेहत का पेनल्टी शूटआउट</title>
+<title>सेहत का खेल</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="A Hindi mobile quiz game shaped like a football penalty shootout about kidney, urine and prostate health, in very simple words. Each answer is followed by a short animated drawing that explains it, such as a glass filling with water or a kidney stone forming. It ends with a score and a WhatsApp button to book a urology appointment.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,8 +33,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .dots i.g{background:var(--ok)}.dots i.m{background:var(--no)}
 </style>
 <header class="top">
-<h1>सेहत का पेनल्टी शूटआउट</h1>
-<p>किडनी और पेशाब की सेहत के 7 आसान सवाल। सही जवाब = गोल!</p>
+<h1 id="title">सेहत का खेल</h1>
+<p id="sub">आसान सवाल। सही जवाब = गोल!</p>
 </header>
 <div class="field">
 <div class="goal" aria-hidden="true">
@@ -103,6 +103,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 @keyframes redden{from{fill:#F5E58A}to{fill:#C2412D}}
 .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{from{transform:scale(.9)}to{transform:scale(1.12)}}
+.vill{margin:14px 0 0;text-align:start}.vill label{font-weight:600;display:block;margin-bottom:6px}.vill label span{color:var(--muted);font-weight:400}
+.vill div{display:flex;gap:8px}.vill input{flex:1;min-width:0;font:inherit;font-size:17px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink)}
+.vill button{font:inherit;font-weight:600;padding:10px 16px;border-radius:12px;border:0;background:var(--bg);color:#fff}.thanks{color:var(--ok);font-weight:600;margin:10px 0 0}
 </style>
 <main class="play">
 <section class="card" id="card" aria-live="polite"></section>
@@ -154,8 +157,18 @@ blood:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="पे�
 <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#2A8C82"/></marker></defs>
 <g class="pulse"><rect x="206" y="58" width="72" height="72" rx="16" fill="#0F4C4A"/><path d="M242 72 V116 M220 94 H264" stroke="#fff" stroke-width="10" stroke-linecap="round"/></g>
 <text x="90" y="160" text-anchor="middle">खून दिखे</text><text x="242" y="160" text-anchor="middle">डॉक्टर से मिलें</text></svg>`
+,
+kidney:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="दो किडनी जो खून साफ़ करती हैं">
+<g transform="translate(70 10)"><path d="${K}" fill="#E7A39A" stroke="#B85C55" stroke-width="3"/></g><g transform="translate(250 10) scale(-1 1)"><path d="${K}" fill="#E7A39A" stroke="#B85C55" stroke-width="3"/></g>
+<g class="pulse"><circle cx="160" cy="70" r="16" fill="#7CC6E8"/><path d="M152 70 L158 76 L169 64" stroke="#fff" stroke-width="3" fill="none"/></g>
+<text x="160" y="160" text-anchor="middle">किडनी खून को साफ़ करती है</text></svg>`,
+doctor:`<svg class="scene s" viewBox="0 0 320 170" role="img" aria-label="डॉक्टर से सलाह लें">
+<g class="pulse"><rect x="124" y="26" width="72" height="72" rx="16" fill="#0F4C4A"/><path d="M160 40 V84 M138 62 H182" stroke="#fff" stroke-width="10" stroke-linecap="round"/></g>
+<text x="160" y="140" text-anchor="middle">शक हो तो डॉक्टर से मिलें</text></svg>`
 };
-const Q=[
+const FALLBACK={slug:'sehat',title:'सेहत का पेनल्टी शूटआउट',whatsApp:'919234606330',whatsAppText:'नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए',askVillage:true,
+ doctorName:'Dr Md Taquedis Noori',doctorLines:'MCh (Urology), IPGMER & SSKM, Kolkata · मूत्र रोग विशेषज्ञ\nGlisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया\nहर शुक्रवार दोपहर 2–6 बजे, सरकार मेडिकल, किशनगंज',
+ questions:[
 {q:'किडनी के लिए दिन में कितना पानी पीना अच्छा है?',o:['इतना कि पेशाब हल्का पीला रहे','सिर्फ़ 2–3 गिलास','प्यास लगे तब भी कम'],a:0,s:'water',e:'आम तौर पर 8–10 गिलास पानी, गर्मी और मेहनत में और ज़्यादा। पानी ज़्यादा पिएँगे तो पेशाब हल्का होगा और पथरी बनने का खतरा घटेगा। किडनी या दिल की बीमारी हो तो डॉक्टर से पूछें।'},
 {q:'पेशाब का रंग गहरा पीला है। इसका क्या मतलब है?',o:['पानी कम पी रहे हैं','सब ठीक है','इससे कोई फ़र्क नहीं'],a:0,s:'colour',e:'गहरा पीला रंग बताता है कि शरीर को और पानी चाहिए। हल्का पीला रंग सही है।'},
 {q:'क्या बीयर पीने से पथरी निकल जाती है?',o:['हाँ','नहीं, यह गलत बात है'],a:1,s:'beer',e:'यह गलत धारणा है। शराब से शरीर का पानी घटता है। पथरी का सही इलाज जाँच के बाद डॉक्टर तय करते हैं।'},
@@ -163,37 +176,56 @@ const Q=[
 {q:'50 साल के बाद पुरुषों को रात में बार-बार पेशाब आए, तो?',o:['प्रोस्टेट बढ़ा हो सकता है, जाँच करवाएँ','यह सिर्फ़ बुढ़ापा है','कुछ करने की ज़रूरत नहीं'],a:0,s:'prostate',e:'उम्र के साथ प्रोस्टेट बढ़ जाता है और पेशाब की नली को दबाता है। इससे धार कमज़ोर होती है और बार-बार जाना पड़ता है। इसका इलाज होता है।'},
 {q:'पेशाब को देर तक रोककर रखना…',o:['अच्छी आदत है','ठीक नहीं, संक्रमण हो सकता है'],a:1,s:'hold',e:'देर तक रोकने से पेशाब की थैली में कीटाणु बढ़ सकते हैं और जलन व संक्रमण हो सकता है। ज़रूरत हो तब जाएँ।'},
 {q:'पेशाब में खून दिखे पर दर्द न हो, तो क्या करें?',o:['जल्दी डॉक्टर को दिखाएँ','दर्द नहीं तो चिंता नहीं','कुछ दिन देखते हैं'],a:0,s:'blood',e:'बिना दर्द के खून आना भी किसी बीमारी का संकेत हो सकता है। देर न करें, जल्दी जाँच करवाएँ।'}
-];
-const WA='https://wa.me/919234606330?text='+encodeURIComponent('नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए (Quiz - Football Rizwanpur)');
+].map(x=>({q:x.q,options:x.o,answer:x.a,scene:x.s,explain:x.e}))};
 const $=id=>document.getElementById(id);
-const API='__NX_API__';
+const API='__NX_API__'.replace(/\/+$/,''),SLUG='__NX_SLUG__',LIVE=API.indexOf('__')!==0;
+const PLACE=(new URLSearchParams(location.search).get('p')||'').slice(0,40);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const sent={};
-function ev(kind){if(sent[kind])return;sent[kind]=1;try{if(API.indexOf('__')===0)return;const b=JSON.stringify({kind:kind,page:'/g/sehat'});if(!(navigator.sendBeacon&&navigator.sendBeacon(API+'/api/v1/public/web-event',b)))fetch(API+'/api/v1/public/web-event',{method:'POST',body:b,keepalive:true,mode:'no-cors'})}catch(e){}}
-let S={i:0,r:[],pick:null};
+function ev(kind){if(sent[kind])return;sent[kind]=1;try{if(!LIVE||(G&&G.fromApi))return;const b=JSON.stringify({kind:kind,page:'/g/'+SLUG});if(!(navigator.sendBeacon&&navigator.sendBeacon(API+'/api/v1/public/web-event',b)))fetch(API+'/api/v1/public/web-event',{method:'POST',body:b,keepalive:true,mode:'no-cors'})}catch(e){}}
+let G=null,Q=[],WA='',playId=null,startP=null;
+function post(url,o){try{const b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(url,b)))fetch(url,{method:'POST',body:b,keepalive:true})}catch(e){}}
+function newPlay(){playId=null;if(!LIVE||!G.fromApi)return;startP=fetch(API+'/api/v1/public/games/'+encodeURIComponent(SLUG)+'/plays',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({place:PLACE})}).then(r=>r.ok?r.json():null).then(d=>{playId=d&&d.id;return playId}).catch(()=>null)}
+function save(extra){if(!startP)return;startP.then(id=>{if(id)post(API+'/api/v1/public/games/plays/'+id,Object.assign({answers:Q.map((_,k)=>S.p[k]??-1)},extra||{}))})}
+let S={i:0,r:[],p:[],pick:null};
 const ball=$('ball'),keeper=$('keeper');
 function shot(goal,side){const x=side?(goal?55:-45):(goal?-55:45);keeper.style.transform='translateX('+(goal?-x*.6:x*.9)+'px)';ball.style.transform='translate('+x+'px,'+(goal?-66:-58)+'px) scale(.7)'}
 function reset(){ball.style.transform='';keeper.style.transform=''}
 function dots(){$('dots').innerHTML=Q.map((_,k)=>'<i class="'+(S.r[k]===true?'g':S.r[k]===false?'m':'')+'"></i>').join('');$('scoreTxt').textContent='गोल: '+S.r.filter(Boolean).length}
+function phone(w){const d=String(w||'').replace(/\D/g,'');const l=d.length>10?d.slice(-10):d;return l.length===10?l.slice(0,5)+' '+l.slice(5):d}
 function render(){
  dots();const c=$('card');
  if(S.i>=Q.length){
-  const n=S.r.filter(Boolean).length,t=n>=6?'किडनी चैंपियन!':n>=4?'शानदार खेल!':'प्रैक्टिस जारी रखें!';
+  const n=S.r.filter(Boolean).length,f=n/Q.length,t=f>=.85?'सेहत चैंपियन!':f>=.55?'शानदार खेल!':'प्रैक्टिस जारी रखें!';
   c.innerHTML='<div class="end"><div class="big">'+n+' / '+Q.length+'</div><h2>'+t+'</h2><p style="margin:0;color:var(--muted)">आपने '+n+' गोल किए। यह खेल अपने परिवार को भी खिलाएँ।</p>'
-  +'<a class="btn wa" href="'+WA+'">WhatsApp पर अपॉइंटमेंट लें</a><p style="margin:6px 0 0;font-weight:600">WhatsApp: 92346 06330</p>'
+  +(G.whatsApp?'<a class="btn wa" href="'+esc(WA)+'">WhatsApp पर अपॉइंटमेंट लें</a><p style="margin:6px 0 0;font-weight:600">WhatsApp: '+esc(phone(G.whatsApp))+'</p>':'')
+  +(G.askVillage&&!S.v?'<form class="vill" id="vill"><label for="vin">आप किस गाँव से हैं? <span>(ज़रूरी नहीं)</span></label><div><input id="vin" maxlength="60" autocomplete="off" placeholder="गाँव का नाम"><button type="submit">भेजें</button></div></form>':'')
+  +(S.v?'<p class="thanks">धन्यवाद!</p>':'')
   +'<button class="btn again" id="again">फिर से खेलें</button>'
-  +'<div class="doc"><strong>Dr Md Taquedis Noori</strong><br>MCh (Urology), IPGMER &amp; SSKM, Kolkata · मूत्र रोग विशेषज्ञ<br>Glisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया<br>हर शुक्रवार दोपहर 2–6 बजे, सरकार मेडिकल, किशनगंज</div></div>';
-  $('again').onclick=()=>{S={i:0,r:[],pick:null};reset();render()};ev('game_finish');c.querySelector('.wa').addEventListener('click',()=>ev('game_whatsapp'));return;
+  +(G.doctorName?'<div class="doc"><strong>'+esc(G.doctorName)+'</strong><br>'+esc(G.doctorLines).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
+  $('again').onclick=()=>{S={i:0,r:[],p:[],pick:null};reset();newPlay();render()};
+  if(!S.done){S.done=1;ev('game_finish');save({finished:true})}
+  c.querySelector('.wa')?.addEventListener('click',()=>{ev('game_whatsapp');save({whatsapp:true})});
+  $('vill')?.addEventListener('submit',e=>{e.preventDefault();const v=$('vin').value.trim();if(!v)return;S.v=1;save({village:v});render()});
+  return;
  }
- const q=Q[S.i],done=S.pick!==null,good=S.pick===q.a;
- c.innerHTML='<div class="qn">पेनल्टी '+(S.i+1)+' / '+Q.length+'</div><div class="q">'+q.q+'</div><div class="opts">'
- +q.o.map((o,k)=>'<button data-k="'+k+'" '+(done?'disabled ':'')+'class="'+(done&&k===q.a?'ok':done&&k===S.pick?'no':'')+'">'+o+'</button>').join('')+'</div>'
- +(done?'<div class="res"><div class="verdict" style="color:'+(good?'var(--ok)':'var(--no)')+'">'+(good?'गोल! सही जवाब':'गोलकीपर ने बचा लिया! सही जवाब देखें')+'</div>'+SC[q.s]+'<p>'+q.e+'</p></div><button class="next" id="next">'+(S.i===Q.length-1?'नतीजा देखें':'अगली पेनल्टी')+'</button>':'');
- c.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{ev('game_play');S.pick=+b.dataset.k;const g=S.pick===q.a;S.r[S.i]=g;shot(g,S.i%2);render();$('card').querySelector('.res')?.scrollIntoView({behavior:'smooth',block:'nearest'})});
+ const q=Q[S.i],done=S.pick!==null,good=S.pick===q.answer;
+ c.innerHTML='<div class="qn">पेनल्टी '+(S.i+1)+' / '+Q.length+'</div><div class="q">'+esc(q.q)+'</div><div class="opts">'
+ +q.options.map((o,k)=>'<button data-k="'+k+'" '+(done?'disabled ':'')+'class="'+(done&&k===q.answer?'ok':done&&k===S.pick?'no':'')+'">'+esc(o)+'</button>').join('')+'</div>'
+ +(done?'<div class="res"><div class="verdict" style="color:'+(good?'var(--ok)':'var(--no)')+'">'+(good?'गोल! सही जवाब':'गोलकीपर ने बचा लिया! सही जवाब देखें')+'</div>'+(SC[q.scene]||SC.doctor)+'<p>'+esc(q.explain)+'</p></div><button class="next" id="next">'+(S.i===Q.length-1?'नतीजा देखें':'अगली पेनल्टी')+'</button>':'');
+ c.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{ev('game_play');S.pick=+b.dataset.k;const g=S.pick===q.answer;S.r[S.i]=g;S.p[S.i]=S.pick;save();shot(g,S.i%2);render();$('card').querySelector('.res')?.scrollIntoView({behavior:'smooth',block:'nearest'})});
  if(done)$('next').onclick=()=>{S.i++;S.pick=null;reset();render();window.scrollTo({top:0,behavior:'smooth'})};
 }
-window.claude?.hot?.snapshot?.(()=>S);
-const start=d=>{if(d&&Array.isArray(d.r))S=d;render();ev('game_open')};
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+function begin(g){
+ G=g;Q=(g.questions||[]).filter(x=>x&&x.q&&Array.isArray(x.options)&&x.options.length>1);
+ document.title=g.title||document.title;$('title').textContent=g.title||'सेहत का खेल';
+ $('sub').textContent=Q.length+' आसान सवाल। सही जवाब = गोल!';
+ WA=g.whatsApp?'https://wa.me/'+String(g.whatsApp).replace(/\D/g,'')+'?text='+encodeURIComponent((g.whatsAppText||'नमस्ते, मुझे अपॉइंटमेंट चाहिए')+' (Game: '+SLUG+')'):'';
+ newPlay();render();ev('game_open');
+}
+function missing(msg){$('card').innerHTML='<div class="end"><h2>'+esc(msg)+'</h2><p style="color:var(--muted)">कृपया बाद में फिर कोशिश करें।</p></div>';$('sub').textContent=''}
+(LIVE?fetch(API+'/api/v1/public/games/'+encodeURIComponent(SLUG)).then(r=>r.ok?r.json().then(d=>(d.fromApi=true,d)):r.json().catch(()=>({})).then(d=>{throw d})):Promise.reject({}))
+ .then(begin).catch(()=>{if(SLUG==='sehat')begin(FALLBACK);else missing('यह खेल अभी उपलब्ध नहीं है।')});
 }
 </script>
 </body>

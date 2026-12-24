@@ -48,10 +48,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Date");
+
                     b.HasIndex("AgentId", "Date")
                         .IsUnique();
-
-                    b.HasIndex("Date");
 
                     b.ToTable("activity_days", "marketing");
                 });
@@ -322,11 +322,11 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId");
+
                     b.HasIndex("AgentId", "Status");
 
                     b.HasIndex("District", "Block");
-
-                    b.HasIndex("GroupId");
 
                     b.ToTable("agent_tasks", "marketing");
                 });
@@ -546,10 +546,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Date");
+
                     b.HasIndex("AgentId", "Date")
                         .IsUnique();
-
-                    b.HasIndex("Date");
 
                     b.ToTable("attendance_marks", "marketing");
                 });
@@ -808,6 +808,132 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.ToTable("brand_questions", "marketing");
                 });
 
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.BrandVideo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ApprovedVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChunksIn")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CreatedByName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FeedbackJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Lang")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PlanJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PlanVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Platforms")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PostTextJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PostedJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Rotation")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ScriptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("ShareToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("SourceBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceKey")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TranscriptJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VersionsJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("WorkStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("ShareToken");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("brand_videos", "marketing");
+                });
+
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Broadcast", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1044,10 +1170,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId");
+
                     b.HasIndex("CallId", "UserId")
                         .IsUnique();
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("call_participants", "marketing");
                 });
@@ -1096,6 +1222,65 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.HasIndex("ThreadId", "StartedAt");
 
                     b.ToTable("call_sessions", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Callback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AssignedTo")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DoneBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LateAlertAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Phone");
+
+                    b.HasIndex("Status", "DueAt");
+
+                    b.ToTable("callbacks", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.CampPatient", b =>
@@ -1742,7 +1927,6 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 1)
                         .HasColumnType("numeric(5,1)");
 
-
                     b.Property<string>("Panchayat")
                         .HasColumnType("text");
 
@@ -1780,11 +1964,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .HasPrecision(4, 1)
                         .HasColumnType("numeric(4,1)");
 
-
                     b.Property<decimal?>("WeightKg")
                         .HasPrecision(5, 1)
                         .HasColumnType("numeric(5,1)");
-
 
                     b.HasKey("Id");
 
@@ -1794,9 +1976,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Date");
 
-                    b.HasIndex("District", "Block");
-
                     b.HasIndex("Status");
+
+                    b.HasIndex("District", "Block");
 
                     b.ToTable("disease_records", "marketing");
                 });
@@ -2033,6 +2215,15 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CoverState")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CoveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CoveredBy")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2044,6 +2235,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.Property<string>("Instructions")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("NextCoverOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PlanNote")
                         .HasColumnType("text");
 
                     b.Property<string>("QuestionsJson")
@@ -2068,21 +2265,6 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CoverState")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("CoveredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CoveredBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly?>("NextCoverOn")
-                        .HasColumnType("date");
-
-                    b.Property<string>("PlanNote")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -2159,14 +2341,23 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("HoardingId")
+                        .HasColumnType("uuid");
 
                     b.Property<double>("Lat")
                         .HasColumnType("double precision");
 
                     b.Property<double>("Lng")
                         .HasColumnType("double precision");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -2183,6 +2374,15 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Removed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ReviewState")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("text");
+
                     b.Property<string>("RoadType")
                         .HasColumnType("text");
 
@@ -2198,24 +2398,6 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ContactId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("HoardingId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("MergedIntoId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ReviewState")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("ReviewedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ReviewedBy")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -2329,6 +2511,171 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.ToTable("visits", "marketing");
                 });
 
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Game", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AskVillage")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DoctorLines")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DoctorName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Published")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Questions")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Specialty")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatsApp")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("WhatsAppText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("games", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.GamePlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("game_places", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.GamePlay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Answered")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("LastAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Place")
+                        .HasColumnType("text");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Village")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("WhatsApp")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId", "Day");
+
+                    b.ToTable("game_plays", "marketing");
+                });
+
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.GoogleAdChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2362,9 +2709,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CampaignId");
-
                     b.HasIndex("At");
+
+                    b.HasIndex("CampaignId");
 
                     b.ToTable("google_ad_changes", "marketing");
                 });
@@ -2411,12 +2758,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CampaignId");
+
                     b.HasIndex("Code")
                         .IsUnique();
 
                     b.HasIndex("LeadId");
-
-                    b.HasIndex("CampaignId");
 
                     b.ToTable("google_ad_clicks", "marketing");
                 });
@@ -2580,544 +2927,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CampaignId");
+
                     b.HasIndex("GoogleLeadId")
                         .IsUnique();
 
-                    b.HasIndex("CampaignId");
-
                     b.ToTable("google_form_leads", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.HmsBooking", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int?>("Age")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("AppointmentId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("BookedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("BookedByName")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
-
-                    b.Property<string>("DoctorId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("DoctorName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("text");
-
-                    b.Property<string>("HmsStatus")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Language")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("LeadId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("PatientId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Reason")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Sex")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Time")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LeadId");
-
-                    b.HasIndex("Phone");
-
-                    b.HasIndex("Date");
-
-                    b.ToTable("hms_bookings", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.UploadedContact", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("Consent")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("LastVisitAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ListName")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Phone");
-
-                    b.HasIndex("ListName", "Phone")
-                        .IsUnique();
-
-                    b.ToTable("uploaded_contacts", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.WaBookingFlow", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int?>("Age")
-                        .HasColumnType("integer");
-
-                    b.Property<DateOnly?>("Day")
-                        .HasColumnType("date");
-
-                    b.Property<DateTime?>("DoneAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("HmsBookingId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("LeadId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Problem")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Sex")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Step")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Town")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Phone")
-                        .IsUnique();
-
-                    b.ToTable("wa_booking_flows", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchContact", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Address")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("CalledAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("District")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("HistoryJson")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Hours")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly?>("NextOn")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text");
-
-                    b.Property<string>("OwnerId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Person")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone2")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("RunId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("SourceUrl")
-                        .HasColumnType("text");
-
-                    b.Property<string>("SourcesJson")
-                        .HasColumnType("text");
-
-                    b.Property<string>("State")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Town")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("WaConsent")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Phone")
-                        .IsUnique();
-
-                    b.HasIndex("District");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("scratch_contacts", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchRun", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Added")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Districts")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("Found")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Kinds")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ProgressJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Searched")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Sources")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("Total")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("scratch_runs", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchUpload", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("By")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ByName")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("District")
-                        .HasColumnType("text");
-
-                    b.Property<string>("FileKey")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Mime")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("ReadAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ReadNote")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Records")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Size")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Town")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("scratch_uploads", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.BrandVideo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ApprovedBy")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("ApprovedVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ChunksIn")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("CreatedByName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("text");
-
-                    b.Property<string>("FeedbackJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Height")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Lang")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PlanJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("PlanVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Platforms")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PostTextJson")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PostedJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Rotation")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ScheduledAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ScriptId")
-                        .HasColumnType("uuid");
-
-                    b.Property<double>("Seconds")
-                        .HasColumnType("double precision");
-
-                    b.Property<string>("ShareToken")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<long>("SourceBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("SourceKey")
-                        .HasColumnType("text");
-
-                    b.Property<string>("SourceName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("TranscriptJson")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("VersionsJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Width")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("WorkStartedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("ShareToken");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("brand_videos", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.GoogleReview", b =>
@@ -3546,6 +3361,88 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.ToTable("health_card_uses", "marketing");
                 });
 
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.HmsBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Age")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AppointmentId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BookedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BookedByName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DoctorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DoctorName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text");
+
+                    b.Property<string>("HmsStatus")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PatientId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Sex")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Time")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("Phone");
+
+                    b.ToTable("hms_bookings", "marketing");
+                });
+
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Hoarding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3776,9 +3673,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TopicId");
-
                     b.HasIndex("LinkCode");
+
+                    b.HasIndex("TopicId");
 
                     b.ToTable("kw_actions", "marketing");
                 });
@@ -3811,46 +3708,6 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("kw_area_volumes", "marketing");
-                });
-
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwLookup", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Count")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Query")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Result")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("Key");
-
-                    b.ToTable("kw_lookups", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwKeyword", b =>
@@ -3940,6 +3797,46 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.HasIndex("TopicId");
 
                     b.ToTable("kw_keywords", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwLookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Key");
+
+                    b.ToTable("kw_lookups", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.KwTopic", b =>
@@ -4125,9 +4022,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.HasIndex("Phone")
                         .IsUnique();
 
-                    b.HasIndex("Status", "LastActivityAt");
-
                     b.HasIndex("VisitOn");
+
+                    b.HasIndex("Status", "LastActivityAt");
 
                     b.ToTable("leads", "marketing");
                 });
@@ -4202,13 +4099,13 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LeadId");
-
-                    b.HasIndex("LinkId");
+                    b.HasIndex("At");
 
                     b.HasIndex("BroadcastId");
 
-                    b.HasIndex("At");
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("LinkId");
 
                     b.ToTable("lead_touches", "marketing");
                 });
@@ -4265,9 +4162,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AgentId", "FromDate");
-
                     b.HasIndex("Status");
+
+                    b.HasIndex("AgentId", "FromDate");
 
                     b.ToTable("leave_requests", "marketing");
                 });
@@ -4372,11 +4269,11 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ForAgentId");
 
+                    b.HasIndex("ProjectId");
+
                     b.HasIndex("SpentOn");
 
                     b.HasIndex("Status");
-
-                    b.HasIndex("ProjectId");
 
                     b.HasIndex("RecurringId", "Period");
 
@@ -4741,12 +4638,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Status");
-
                     b.HasIndex("CampaignId");
 
                     b.HasIndex("MediaToken")
                         .IsUnique();
+
+                    b.HasIndex("Status");
 
                     b.ToTable("meta_ads", "marketing");
                 });
@@ -4784,9 +4681,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CampaignId", "At");
-
                     b.HasIndex("At");
+
+                    b.HasIndex("CampaignId", "At");
 
                     b.ToTable("meta_ad_changes", "marketing");
                 });
@@ -5110,11 +5007,11 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NextCallAt");
 
+                    b.HasIndex("ReferralCode");
+
                     b.HasIndex("PanchayatId", "Name");
 
                     b.HasIndex("PanchayatId", "Phone");
-
-                    b.HasIndex("ReferralCode");
 
                     b.ToTable("contacts", "marketing");
                 });
@@ -5277,9 +5174,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ContactClientId");
-
                     b.HasIndex("CashAgentId");
+
+                    b.HasIndex("ContactClientId");
 
                     b.HasIndex("ReferralClientId");
 
@@ -5457,10 +5354,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CampId");
+
                     b.HasIndex("ClientId")
                         .IsUnique();
-
-                    b.HasIndex("CampId");
 
                     b.HasIndex("ContactId");
 
@@ -5785,6 +5682,224 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("salary_slips", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CalledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("HistoryJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Hours")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("NextOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Person")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone2")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourcesJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("State")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Town")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WaConsent")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("District");
+
+                    b.HasIndex("Phone")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("scratch_contacts", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Added")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Districts")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Found")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kinds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProgressJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Searched")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sources")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("scratch_runs", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.ScratchUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ByName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("District")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Mime")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReadNote")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Records")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Town")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("scratch_uploads", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.SiteApiKey", b =>
@@ -6308,12 +6423,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Channel", "ExternalId")
-                        .IsUnique();
-
                     b.HasIndex("LastMessageAt");
 
                     b.HasIndex("LeadId");
+
+                    b.HasIndex("Channel", "ExternalId")
+                        .IsUnique();
 
                     b.ToTable("social_conversations", "marketing");
                 });
@@ -6375,12 +6490,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Status", "ScheduledAt");
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("MediaToken")
                         .IsUnique();
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex("Status", "ScheduledAt");
 
                     b.ToTable("social_hub_posts", "marketing");
                 });
@@ -6489,9 +6604,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConversationId", "CreatedAt");
-
                     b.HasIndex("ExternalId");
+
+                    b.HasIndex("ConversationId", "CreatedAt");
 
                     b.ToTable("social_messages", "marketing");
                 });
@@ -6573,10 +6688,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PostedAt");
+
                     b.HasIndex("Channel", "ExternalId")
                         .IsUnique();
-
-                    b.HasIndex("PostedAt");
 
                     b.ToTable("social_posts", "marketing");
                 });
@@ -6983,6 +7098,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AdId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("BroadcastId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasColumnType("text");
@@ -7007,6 +7128,13 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MediaId")
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -7014,40 +7142,27 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
+                    b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
-                    b.Property<Guid?>("TopicId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("OwnerId")
+                    b.Property<string>("PagePath")
                         .HasColumnType("text");
 
                     b.Property<DateOnly?>("PublishedOn")
                         .HasColumnType("date");
 
-                    b.Property<string>("MediaId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("AdId")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("BroadcastId")
+                    b.Property<Guid?>("TopicId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("PagePath")
-                        .HasColumnType("text");
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdId");
+
                     b.HasIndex("Code")
                         .IsUnique();
-
-                    b.HasIndex("AdId");
 
                     b.HasIndex("MediaId");
 
@@ -7097,14 +7212,14 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.ToTable("trajectory_points", "marketing");
                 });
 
-            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.Callback", b =>
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.UploadedContact", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("AssignedTo")
-                        .HasColumnType("text");
+                    b.Property<bool>("Consent")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -7113,47 +7228,94 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("LastVisitAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ListName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Phone");
+
+                    b.HasIndex("ListName", "Phone")
+                        .IsUnique();
+
+                    b.ToTable("uploaded_contacts", "marketing");
+                });
+
+            modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.WaBookingFlow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Age")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("Day")
+                        .HasColumnType("date");
+
                     b.Property<DateTime?>("DoneAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("DoneBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("DueAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("LateAlertAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<Guid?>("HmsBookingId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("LeadId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Outcome")
                         .HasColumnType("text");
 
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Reason")
+                    b.Property<string>("Problem")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Sex")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Step")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
+                    b.Property<string>("Town")
                         .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Phone");
+                    b.HasIndex("Phone")
+                        .IsUnique();
 
-                    b.HasIndex("Status", "DueAt");
-
-                    b.ToTable("callbacks", "marketing");
+                    b.ToTable("wa_booking_flows", "marketing");
                 });
 
             modelBuilder.Entity("SeemanchalOutreach.Domain.Entities.WaConversation", b =>
@@ -7167,6 +7329,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Labels")
+                        .HasColumnType("text");
 
                     b.Property<string>("LastDirection")
                         .HasColumnType("text");
@@ -7187,6 +7352,15 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("NotesAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NotesBy")
+                        .HasColumnType("text");
+
                     b.Property<bool>("OptOut")
                         .HasColumnType("boolean");
 
@@ -7203,18 +7377,6 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Unread")
                         .HasColumnType("integer");
-
-                    b.Property<string>("Labels")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("NotesAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("NotesBy")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -7289,13 +7451,13 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BroadcastId");
 
-                    b.HasIndex("Direction", "CreatedAt");
-
                     b.HasIndex("LeadId");
 
-                    b.HasIndex("Phone", "CreatedAt");
-
                     b.HasIndex("WaMessageId");
+
+                    b.HasIndex("Direction", "CreatedAt");
+
+                    b.HasIndex("Phone", "CreatedAt");
 
                     b.ToTable("wa_messages", "marketing");
                 });
@@ -7435,14 +7597,14 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Archived", "Status");
-
                     b.HasIndex("Number")
                         .IsUnique();
 
                     b.HasIndex("ParentId");
 
                     b.HasIndex("SprintId");
+
+                    b.HasIndex("Archived", "Status");
 
                     b.ToTable("work_cards", "marketing");
                 });
@@ -7468,10 +7630,10 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DocId");
+
                     b.HasIndex("CardId", "DocId")
                         .IsUnique();
-
-                    b.HasIndex("DocId");
 
                     b.ToTable("work_card_docs", "marketing");
                 });
@@ -7590,11 +7752,11 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Archived", "UpdatedAt");
-
                     b.HasIndex("CardId");
 
                     b.HasIndex("FolderId");
+
+                    b.HasIndex("Archived", "UpdatedAt");
 
                     b.ToTable("work_docs", "marketing");
                 });

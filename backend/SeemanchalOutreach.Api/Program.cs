@@ -313,6 +313,17 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));
+    // QR health games: one play sends about ten small requests (start, each answer, finish), and at a football
+    // match or a camp hundreds of phones can share one mobile-network address, so this allows far more.
+    options.AddPolicy("game", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 600,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+            }));
     // The field app's APK (about 75 MB, no sign-in needed so a phone can scan the QR code): a few tries per phone.
     options.AddPolicy("appdownload", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(

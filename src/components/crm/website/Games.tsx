@@ -20,7 +20,7 @@ export function GamesCard() {
   return (
     <section className="crm-card ws-card">
       <h2 className="ws-h2"><Gamepad2 size={17} aria-hidden /> QR health games</h2>
-      <p className="crm-sub" style={{ margin: 0 }}>People scan the poster and play without signing in. Counted per day only, with no names or numbers{d ? `, since ${dayText(d.from)}` : ''}.</p>
+      <p className="crm-sub" style={{ margin: 0 }}>People scan the poster and play without signing in. Counted per day only, with no names or numbers{d ? `, since ${dayText(d.from)}` : ''}. Make games, QR codes per place and full results on the <a href="/admin/games">QR health games</a> page.</p>
       <div className="crm-table-wrap"><table className="crm-table">
         <thead><tr><th>Game</th><th>Opened</th><th>Played</th><th>Finished</th><th>Tapped WhatsApp</th><th>Link</th></tr></thead>
         <tbody>{games.map((g) => (

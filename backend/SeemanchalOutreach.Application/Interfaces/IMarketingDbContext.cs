@@ -98,6 +98,9 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<SitePublish> SitePublishes { get; }
         DbSet<SiteMedia> SiteMedia { get; }
         DbSet<SiteEvent> SiteEvents { get; }
+        DbSet<Game> Games { get; }
+        DbSet<GamePlace> GamePlaces { get; }
+        DbSet<GamePlay> GamePlays { get; }
         DbSet<SiteApiKey> SiteApiKeys { get; }
         DbSet<SiteWebhookDelivery> SiteWebhookDeliveries { get; }
         DbSet<Organisation> Organisations { get; }
