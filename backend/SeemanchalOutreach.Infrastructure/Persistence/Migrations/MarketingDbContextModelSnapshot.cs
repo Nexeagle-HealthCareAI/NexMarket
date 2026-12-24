@@ -2660,6 +2660,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<int>("Score")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("Shared")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -6,7 +6,7 @@ export interface GameRow {
   opened: number; played: number; finished: number; whatsapp: number;
 }
 
-export interface Question { q: string; options: string[]; answer: number; explain: string; scene: string }
+export interface Question { q: string; options: string[]; answer: number; explain: string; scene: string; tip?: string | null }
 
 export interface GameDetail {
   id: string; slug: string; title: string; template: string; specialty: string; language: string;
@@ -19,7 +19,7 @@ export interface GameDetail {
 }
 
 export interface Results {
-  from: string; to: string; opened: number; played: number; finished: number; whatsapp: number;
+  from: string; to: string; opened: number; played: number; finished: number; whatsapp: number; shared: number;
   averageScore: number | null; questionCount: number; leads: number; arrived: number;
   byDay: { day: string; opened: number; played: number; finished: number }[];
   questions: { q: string; answered: number; right: number }[];
@@ -46,6 +46,11 @@ export const SCENES: Record<string, string> = {
   blood: 'Blood in urine, see a doctor',
   kidney: 'Two kidneys cleaning blood',
   doctor: 'Doctor sign (general)',
+};
+
+export const TEMPLATES: Record<string, string> = {
+  penalty: 'Penalty shootout (football)',
+  newyear: 'New Year health check (diyas and fireworks, resolution card)',
 };
 
 export const pct = (a: number, b: number) => (b > 0 ? Math.round((a * 100) / b) : 0);

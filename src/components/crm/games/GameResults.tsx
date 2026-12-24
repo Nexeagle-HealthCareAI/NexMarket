@@ -42,6 +42,7 @@ export function GameResults({ id, onBack, onEdit }: { id: string; onBack: () => 
             <Kpi label="Answered at least one" value={r.played} sub={`${pct(r.played, r.opened)}% of opens`} />
             <Kpi label="Finished" value={r.finished} sub={r.averageScore != null ? `average ${r.averageScore} / ${r.questionCount} goals` : undefined} />
             <Kpi label="Tapped WhatsApp" value={r.whatsapp} sub={`${pct(r.whatsapp, r.finished)}% of finishers`} />
+            <Kpi label="Sent to friends" value={r.shared} sub="tapped the share button" />
             <Kpi label="WhatsApp chats (leads)" value={r.leads} sub={`${r.arrived} came to the OPD`} />
           </div>
 
@@ -53,7 +54,7 @@ export function GameResults({ id, onBack, onEdit }: { id: string; onBack: () => 
             <div className="gm-res">
               <section className="crm-card">
                 <h2 className="gm-h2">How far people got</h2>
-                <Funnel steps={[['Opened', r.opened], ['Played', r.played], ['Finished', r.finished], ['Tapped WhatsApp', r.whatsapp], ['Chatted (lead)', r.leads], ['Came to OPD', r.arrived]]} />
+                <Funnel steps={[['Opened', r.opened], ['Played', r.played], ['Finished', r.finished], ['Sent to friends', r.shared], ['Tapped WhatsApp', r.whatsapp], ['Chatted (lead)', r.leads], ['Came to OPD', r.arrived]]} />
               </section>
               <section className="crm-card">
                 <h2 className="gm-h2">Plays by day</h2>

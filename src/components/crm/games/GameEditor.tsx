@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, Copy, D
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Modal, Pill, Skeleton, copyText, useLoader, useToast } from '@/components/crm/ui';
 import { QrCode } from '@/components/crm/QrPoster';
-import { SCENES, STATUS, blankQuestion, gameLink, type GameDetail, type Question } from './shared';
+import { SCENES, STATUS, TEMPLATES, blankQuestion, gameLink, type GameDetail, type Question } from './shared';
 
 type Draft = Pick<GameDetail, 'title' | 'slug' | 'template' | 'specialty' | 'language' | 'doctorName' | 'doctorLines' | 'whatsApp' | 'whatsAppText' | 'askVillage' | 'questions'>;
 const toDraft = (g: GameDetail): Draft => ({
@@ -68,6 +68,11 @@ export function GameEditor({ id, editable, onBack, onResults }: { id: string; ed
               <label className="crm-field">Name people see<input className="crm-input" disabled={ro} value={d.title} onChange={(e) => set('title', e.target.value)} /></label>
               <label className="crm-field">Link<input className="crm-input" disabled={ro || g.hasLiveCopy} value={d.slug} onChange={(e) => set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} />
                 <span className="crm-sub">{g.hasLiveCopy ? 'Fixed: printed QR codes use it.' : gameLink(d.slug || '…')}</span></label>
+              <label className="crm-field">Style
+                <select className="crm-select" disabled={ro} value={d.template} onChange={(e) => set('template', e.target.value)}>
+                  {Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
               <label className="crm-field">Specialty<input className="crm-input" disabled={ro} value={d.specialty} onChange={(e) => set('specialty', e.target.value)} /></label>
               <label className="crm-field">Doctor shown at the end<input className="crm-input" disabled={ro} value={d.doctorName} onChange={(e) => set('doctorName', e.target.value)} /></label>
               <label className="crm-field wide">Doctor&apos;s lines (degree, hospital, OPD days; one per line)<textarea className="crm-textarea" disabled={ro} rows={3} value={d.doctorLines} onChange={(e) => set('doctorLines', e.target.value)} /></label>
@@ -105,6 +110,9 @@ export function GameEditor({ id, editable, onBack, onResults }: { id: string; ed
                     {q.options.length < 4 && <button type="button" className="crm-btn is-ghost is-sm" onClick={() => setQ(i, { options: [...q.options, ''] })}><Plus size={13} aria-hidden /> Add an answer</button>}
                   </fieldset>
                   <label className="crm-field">Explanation shown after the answer<textarea className="crm-textarea" disabled={ro} rows={2} value={q.explain} onChange={(e) => setQ(i, { explain: e.target.value })} /></label>
+                  {d.template === 'newyear' && (
+                    <label className="crm-field">Resolution line for the end card (optional)<input className="crm-input" disabled={ro} value={q.tip ?? ''} placeholder="पेशाब देर तक नहीं रोकेंगे" onChange={(e) => setQ(i, { tip: e.target.value })} /></label>
+                  )}
                   <label className="crm-field">Drawing
                     <select className="crm-select" disabled={ro} value={q.scene} onChange={(e) => setQ(i, { scene: e.target.value })}>
                       {g.scenes.map((s) => <option key={s} value={s}>{SCENES[s] ?? s}</option>)}

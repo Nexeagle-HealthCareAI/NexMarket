@@ -89,5 +89,15 @@ namespace SeemanchalOutreach.Tests
             Assert.Equal(7, qs.Count);
             Assert.All(GameRules.Clean(qs), q => Assert.InRange(q.Answer, 0, q.Options!.Count - 1));
         }
+
+        [Fact]
+        public void The_new_year_game_has_six_questions_with_resolutions_and_no_flagged_words()
+        {
+            var qs = GameRules.Clean(JsonSerializer.Deserialize<List<GameQuestionDto>>(StarterGames.NayaSaalQuestions, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!);
+            Assert.Equal(6, qs.Count);
+            Assert.All(qs, q => { Assert.InRange(q.Answer, 0, q.Options!.Count - 1); Assert.False(string.IsNullOrWhiteSpace(q.Tip)); });
+            Assert.Empty(GameRules.Words(new Game { Title = "नए साल का सेहत चेकअप" }, qs));
+            Assert.Contains("\"tip\"", GameRules.PublishedJson(new Game { Slug = "naya-saal" }, qs));
+        }
     }
 }

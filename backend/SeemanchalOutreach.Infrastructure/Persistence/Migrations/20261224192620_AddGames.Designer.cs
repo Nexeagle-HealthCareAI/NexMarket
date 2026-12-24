@@ -12,7 +12,7 @@ using SeemanchalOutreach.Infrastructure.Persistence;
 namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(MarketingDbContext))]
-    [Migration("20261224185350_AddGames")]
+    [Migration("20261224192620_AddGames")]
     partial class AddGames
     {
         /// <inheritdoc />
@@ -2662,6 +2662,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Score")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("Shared")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");

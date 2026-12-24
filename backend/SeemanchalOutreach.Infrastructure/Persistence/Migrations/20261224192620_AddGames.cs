@@ -44,6 +44,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     QuestionCount = table.Column<int>(type: "integer", nullable: false),
                     Finished = table.Column<bool>(type: "boolean", nullable: false),
                     WhatsApp = table.Column<bool>(type: "boolean", nullable: false),
+                    Shared = table.Column<bool>(type: "boolean", nullable: false),
                     Village = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>

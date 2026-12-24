@@ -64,6 +64,8 @@ namespace SeemanchalOutreach.Domain.Entities
         public int QuestionCount { get; set; }
         public bool Finished { get; set; }
         public bool WhatsApp { get; set; }
+        /// <summary>Tapped "send to friends and family" at the end.</summary>
+        public bool Shared { get; set; }
         public string? Village { get; set; }
     }
 }

@@ -26,6 +26,8 @@ namespace SeemanchalOutreach.Api.Controllers
         public int Answer { get; set; }
         public string? Explain { get; set; }
         public string? Scene { get; set; }
+        /// <summary>A short resolution line for the New Year game's end card (optional).</summary>
+        public string? Tip { get; set; }
     }
 
     public class GameDto
@@ -49,7 +51,7 @@ namespace SeemanchalOutreach.Api.Controllers
     /// <summary>Rules for QR health games that need no database, so they can be tested.</summary>
     public static class GameRules
     {
-        public static readonly string[] Templates = { "penalty" };
+        public static readonly string[] Templates = { "penalty", "newyear" };
         public static readonly string[] Scenes = { "water", "colour", "beer", "salt", "prostate", "hold", "blood", "kidney", "doctor" };
         /// <summary>Words a medical council would object to in health promotion.</summary>
         private static readonly string[] Flagged = { "best", "guarantee", "guaranteed", "100%", "cure", "permanent", "free", "fees", "fee", "₹", "सबसे अच्छा", "गारंटी", "पक्का इलाज", "मुफ़्त", "मुफ्त", "फीस" };
@@ -78,6 +80,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 Answer = answer,
                 Explain = (q.Explain ?? "").Trim(),
                 Scene = Scenes.Contains(q.Scene) ? q.Scene : "doctor",
+                Tip = string.IsNullOrWhiteSpace(q.Tip) ? null : q.Tip.Trim(),
             };
         }).Where(q => q.Q!.Length > 0).Take(15).ToList();
 
@@ -102,7 +105,7 @@ namespace SeemanchalOutreach.Api.Controllers
         /// <summary>Words to look at again before sending (not a block): claims and prices.</summary>
         public static List<string> Words(Game g, List<GameQuestionDto> qs)
         {
-            var text = string.Join(" ", new[] { g.Title, g.DoctorLines, g.WhatsAppText }.Concat(qs.SelectMany(q => new[] { q.Q ?? "", q.Explain ?? "" }.Concat(q.Options ?? new List<string>()))));
+            var text = string.Join(" ", new[] { g.Title, g.DoctorLines, g.WhatsAppText }.Concat(qs.SelectMany(q => new[] { q.Q ?? "", q.Explain ?? "", q.Tip ?? "" }.Concat(q.Options ?? new List<string>()))));
             return Flagged.Where(w => Regex.IsMatch(text, w.All(char.IsAsciiLetter) ? $@"\b{Regex.Escape(w)}\b" : Regex.Escape(w), RegexOptions.IgnoreCase)).Distinct().ToList();
         }
 
@@ -113,7 +116,7 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             slug = g.Slug, title = g.Title, template = g.Template, language = g.Language,
             doctorName = g.DoctorName, doctorLines = g.DoctorLines, whatsApp = g.WhatsApp, whatsAppText = g.WhatsAppText, askVillage = g.AskVillage,
-            questions = qs.Select(q => new { q = q.Q, options = q.Options, answer = q.Answer, explain = q.Explain, scene = q.Scene }),
+            questions = qs.Select(q => new { q = q.Q, options = q.Options, answer = q.Answer, explain = q.Explain, scene = q.Scene, tip = q.Tip }),
         }, Plain);
 
         /// <summary>The note a WhatsApp chat from this game starts with, so the Leads inbox can tell where it came from.</summary>
@@ -137,6 +140,8 @@ namespace SeemanchalOutreach.Api.Controllers
     /// <summary>The first game, already used on posters before the Games page existed.</summary>
     public static class StarterGames
     {
+        public const string NayaSaalQuestions = """[{"q": "सर्दी में प्यास कम लगती है। तो क्या पानी भी कम पीना ठीक है?", "options": ["नहीं, सर्दी में भी भरपूर पानी पिएँ", "हाँ, सर्दी में पानी की ज़रूरत नहीं"], "answer": 0, "scene": "water", "explain": "सर्दी में भी शरीर को पानी चाहिए। कम पानी से पेशाब गाढ़ा होता है और पथरी का खतरा बढ़ता है। इतना पानी पिएँ कि पेशाब हल्का पीला रहे। किडनी या दिल की बीमारी हो तो डॉक्टर से पूछें।", "tip": "सर्दी में भी भरपूर पानी पिएँगे"}, {"q": "शादी-पार्टी के पकौड़े, अचार और नमकीन। ज़्यादा नमक से क्या हो सकता है?", "options": ["पथरी और BP का खतरा बढ़ता है", "कुछ नहीं होता", "पथरी घुल जाती है"], "answer": 0, "scene": "salt", "explain": "ज़्यादा नमक से पेशाब में कैल्शियम बढ़ता है और पथरी बन सकती है, BP भी बढ़ सकता है। अचार, पापड़ और पैकेट वाला नमकीन कम खाएँ।", "tip": "नमक, अचार और पापड़ कम खाएँगे"}, {"q": "पेशाब का कौन-सा रंग बताता है कि पानी ठीक पी रहे हैं?", "options": ["हल्का पीला", "गहरा पीला", "भूरा या लाल"], "answer": 0, "scene": "colour", "explain": "हल्का पीला रंग सही है। गहरा पीला मतलब और पानी चाहिए। भूरा या लाल रंग दिखे तो डॉक्टर को दिखाएँ।", "tip": "पेशाब के रंग से पानी का ध्यान रखेंगे"}, {"q": "मेले, सफ़र या लंबे कार्यक्रम में देर तक पेशाब रोककर रखना…", "options": ["ठीक नहीं, संक्रमण हो सकता है", "अच्छी आदत है"], "answer": 0, "scene": "hold", "explain": "देर तक रोकने से पेशाब की थैली में कीटाणु बढ़ सकते हैं और जलन व संक्रमण हो सकता है। ज़रूरत हो तब जाएँ।", "tip": "पेशाब देर तक नहीं रोकेंगे"}, {"q": "50 साल के बाद रात में 2–3 बार पेशाब के लिए उठना पड़े, तो?", "options": ["जाँच करवाएँ, इसका इलाज होता है", "बुढ़ापे में ऐसा ही होता है, कुछ न करें"], "answer": 0, "scene": "prostate", "explain": "उम्र के साथ प्रोस्टेट बढ़ सकता है और पेशाब की नली को दबाता है। इससे धार कमज़ोर होती है और बार-बार जाना पड़ता है। जाँच से इसका पता चलता है और इलाज होता है।", "tip": "घर के बुज़ुर्गों की पेशाब की तकलीफ़ पर ध्यान देंगे"}, {"q": "दर्द की गोलियाँ (पेनकिलर) रोज़ अपने आप लेते रहना किडनी के लिए…", "options": ["नुकसानदेह हो सकता है, डॉक्टर से पूछें", "बिल्कुल सुरक्षित है"], "answer": 0, "scene": "kidney", "explain": "बिना सलाह के लंबे समय तक दर्द की गोलियाँ लेने से किडनी पर बुरा असर पड़ सकता है। कोई भी दवा रोज़ लेनी हो तो डॉक्टर से पूछें।", "tip": "दर्द की गोली डॉक्टर से पूछकर ही लेंगे"}]""";
+
         public const string SehatQuestions = """[{"q": "किडनी के लिए दिन में कितना पानी पीना अच्छा है?", "options": ["इतना कि पेशाब हल्का पीला रहे", "सिर्फ़ 2–3 गिलास", "प्यास लगे तब भी कम"], "answer": 0, "explain": "आम तौर पर 8–10 गिलास पानी, गर्मी और मेहनत में और ज़्यादा। पानी ज़्यादा पिएँगे तो पेशाब हल्का होगा और पथरी बनने का खतरा घटेगा। किडनी या दिल की बीमारी हो तो डॉक्टर से पूछें।", "scene": "water"}, {"q": "पेशाब का रंग गहरा पीला है। इसका क्या मतलब है?", "options": ["पानी कम पी रहे हैं", "सब ठीक है", "इससे कोई फ़र्क नहीं"], "answer": 0, "explain": "गहरा पीला रंग बताता है कि शरीर को और पानी चाहिए। हल्का पीला रंग सही है।", "scene": "colour"}, {"q": "क्या बीयर पीने से पथरी निकल जाती है?", "options": ["हाँ", "नहीं, यह गलत बात है"], "answer": 1, "explain": "यह गलत धारणा है। शराब से शरीर का पानी घटता है। पथरी का सही इलाज जाँच के बाद डॉक्टर तय करते हैं।", "scene": "beer"}, {"q": "खाने में ज़्यादा नमक लेने से पथरी का खतरा…", "options": ["बढ़ता है", "घटता है", "कोई असर नहीं"], "answer": 0, "explain": "ज़्यादा नमक से पेशाब में कैल्शियम बढ़ता है और पथरी बन सकती है। अचार, पापड़ और पैकेट वाले नमकीन कम खाएँ।", "scene": "salt"}, {"q": "50 साल के बाद पुरुषों को रात में बार-बार पेशाब आए, तो?", "options": ["प्रोस्टेट बढ़ा हो सकता है, जाँच करवाएँ", "यह सिर्फ़ बुढ़ापा है", "कुछ करने की ज़रूरत नहीं"], "answer": 0, "explain": "उम्र के साथ प्रोस्टेट बढ़ जाता है और पेशाब की नली को दबाता है। इससे धार कमज़ोर होती है और बार-बार जाना पड़ता है। इसका इलाज होता है।", "scene": "prostate"}, {"q": "पेशाब को देर तक रोककर रखना…", "options": ["अच्छी आदत है", "ठीक नहीं, संक्रमण हो सकता है"], "answer": 1, "explain": "देर तक रोकने से पेशाब की थैली में कीटाणु बढ़ सकते हैं और जलन व संक्रमण हो सकता है। ज़रूरत हो तब जाएँ।", "scene": "hold"}, {"q": "पेशाब में खून दिखे पर दर्द न हो, तो क्या करें?", "options": ["जल्दी डॉक्टर को दिखाएँ", "दर्द नहीं तो चिंता नहीं", "कुछ दिन देखते हैं"], "answer": 0, "explain": "बिना दर्द के खून आना भी किसी बीमारी का संकेत हो सकता है। देर न करें, जल्दी जाँच करवाएँ।", "scene": "blood"}]""";
     }
 
@@ -194,7 +199,7 @@ namespace SeemanchalOutreach.Api.Controllers
                         opened = s?.opened ?? 0, played = s?.played ?? 0, finished = s?.finished ?? 0, whatsapp = s?.whatsapp ?? 0 };
                 }),
                 canReview = await CanReviewAsync(),
-                hasSehat = games.Any(g => g.Slug == "sehat"),
+                hasSehat = games.Any(g => g.Slug == "sehat"), hasNayaSaal = games.Any(g => g.Slug == "naya-saal"),
             });
         }
 
@@ -332,24 +337,38 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(new { id = p.Id, code = p.Code, name = p.Name });
         }
 
-        /// <summary>Adds the first game (सेहत का पेनल्टी शूटआउट) as it was already live on posters at /g/sehat.</summary>
+        /// <summary>
+        /// Ready-made games. "sehat" (the penalty quiz already on the football posters) is added live, as it was in use
+        /// before this page; "naya-saal" (the New Year health check) is added for the doctor's check.
+        /// </summary>
         [HttpPost("starter")]
-        public async Task<IActionResult> Starter(CancellationToken ct)
+        public async Task<IActionResult> Starter([FromQuery] string? key, CancellationToken ct)
         {
-            if (await _db.Games.AnyAsync(x => x.Slug == "sehat", ct)) return No("The first game is already here.");
+            key = string.IsNullOrWhiteSpace(key) ? "sehat" : key.Trim().ToLowerInvariant();
+            if (key is not ("sehat" or "naya-saal")) return No("Unknown ready-made game.");
+            if (await _db.Games.AnyAsync(x => x.Slug == key, ct)) return No("That game is already here.");
             var name = await MyNameAsync(ct);
             var g = new Game
             {
-                Slug = "sehat", Title = "सेहत का पेनल्टी शूटआउट", Template = "penalty", Specialty = "Urology", Language = "hi",
-                DoctorName = "Dr Md Taquedis Noori",
-                DoctorLines = "MCh (Urology), IPGMER & SSKM, Kolkata · मूत्र रोग विशेषज्ञ\nGlisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया\nहर शुक्रवार दोपहर 2–6 बजे, सरकार मेडिकल, किशनगंज",
+                Slug = key, Specialty = "Urology", Language = "hi", DoctorName = "Dr Md Taquedis Noori",
+                DoctorLines = "MCh (Urology), IPGMER & SSKM, Kolkata · मूत्र रोग विशेषज्ञ\nGlisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया",
                 WhatsApp = "919234606330", WhatsAppText = "नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए", AskVillage = true,
-                Questions = StarterGames.SehatQuestions, CreatedByName = name, UpdatedByName = name,
+                CreatedByName = name, UpdatedByName = name,
             };
+            if (key == "sehat")
+            {
+                g.Title = "सेहत का पेनल्टी शूटआउट"; g.Template = "penalty"; g.Questions = StarterGames.SehatQuestions;
+                g.DoctorLines += "\nहर शुक्रवार दोपहर 2–6 बजे, सरकार मेडिकल, किशनगंज";
+            }
+            else { g.Title = "नए साल का सेहत चेकअप"; g.Template = "newyear"; g.Questions = StarterGames.NayaSaalQuestions; }
             var qs = Qs(g);
-            g.Questions = JsonSerializer.Serialize(qs, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
-            g.Published = GameRules.PublishedJson(g, qs);
-            g.Status = "live"; g.ReviewedByName = "already live on posters before this page"; g.ReviewedAt = DateTime.UtcNow;
+            g.Questions = JsonSerializer.Serialize(qs, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
+            if (key == "sehat")
+            {
+                g.Published = GameRules.PublishedJson(g, qs);
+                g.Status = "live"; g.ReviewedByName = "already live on posters before this page"; g.ReviewedAt = DateTime.UtcNow;
+            }
+            else g.Status = "review";
             _db.Games.Add(g);
             await _db.SaveChangesAsync(ct);
             return Ok(new { id = g.Id });
@@ -390,7 +409,7 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(new
             {
                 from = from.ToString("yyyy-MM-dd"), to = today.ToString("yyyy-MM-dd"),
-                opened = plays.Count, played = plays.Count(p => p.Answered > 0), finished = finished.Count, whatsapp = plays.Count(p => p.WhatsApp),
+                opened = plays.Count, played = plays.Count(p => p.Answered > 0), finished = finished.Count, whatsapp = plays.Count(p => p.WhatsApp), shared = plays.Count(p => p.Shared),
                 averageScore = finished.Count > 0 ? Math.Round(finished.Average(p => (double)p.Score), 1) : (double?)null,
                 questionCount = qText.Count,
                 leads = leads.Count, arrived = leads.Count(s => s is "arrived" or "admitted"),
@@ -422,10 +441,10 @@ namespace SeemanchalOutreach.Api.Controllers
             var plays = await _db.GamePlays.AsNoTracking().Where(p => p.GameId == id && p.Day >= from).OrderBy(p => p.StartedAt).ToListAsync(ct);
             var places = await _db.GamePlaces.AsNoTracking().Where(p => p.GameId == id).ToListAsync(ct);
             static string Cell(string? s) => s == null ? "" : s.Contains(',') || s.Contains('"') || s.Contains('\n') ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
-            var sb = new StringBuilder("day,started_utc,place,village,answered,questions,score,finished,tapped_whatsapp,answers\n");
+            var sb = new StringBuilder("day,started_utc,place,village,answered,questions,score,finished,tapped_whatsapp,tapped_share,answers\n");
             foreach (var p in plays)
                 sb.Append(string.Join(",", p.Day.ToString("yyyy-MM-dd"), p.StartedAt.ToString("yyyy-MM-dd HH:mm"), Cell(places.FirstOrDefault(x => x.Code == p.Place)?.Name ?? p.Place ?? "Shared link"),
-                    Cell(p.Village), p.Answered, p.QuestionCount, p.Score, p.Finished ? "yes" : "no", p.WhatsApp ? "yes" : "no", Cell(p.Answers))).Append('\n');
+                    Cell(p.Village), p.Answered, p.QuestionCount, p.Score, p.Finished ? "yes" : "no", p.WhatsApp ? "yes" : "no", p.Shared ? "yes" : "no", Cell(p.Answers))).Append('\n');
             return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"{g.Slug}-plays.csv");
         }
     }
@@ -502,6 +521,7 @@ namespace SeemanchalOutreach.Api.Controllers
             }
             if (o["finished"]?.GetValue<bool>() == true && p.Answered >= keys.Length) p.Finished = true;
             if (o["whatsapp"]?.GetValue<bool>() == true) p.WhatsApp = true;
+            if (o["shared"]?.GetValue<bool>() == true) p.Shared = true;
             if (o["village"] is JsonValue vv && g.AskVillage) { var v = GameRules.Village(vv.ToString()); p.Village = v.Length > 0 ? v : null; }
             p.LastAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
