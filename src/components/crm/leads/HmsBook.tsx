@@ -6,6 +6,7 @@ import { crm } from '@/lib/sync/api-client';
 import { friendlyError, Modal, Pill, Skeleton, type Tone } from '@/components/crm/ui';
 import { practice } from '@/lib/crm/access';
 
+import { t as tx, useLang } from '@/lib/i18n';
 export interface HmsSetup {
   ready: boolean; apiUrl: string; hasKey: boolean; keyUnreadable: boolean;
   doctorId?: string | null; doctorName?: string | null; hospitalName?: string | null; isAdmin: boolean;
@@ -45,6 +46,7 @@ function stateOf(b: HmsBooking): { label: string; tone: Tone } {
 export function HmsBookings({ leadId, ping, editable, onChanged, toast }: {
   leadId: string; ping: number; editable: boolean; onChanged: () => void; toast: (m: string) => void;
 }) {
+  useLang();
   const [rows, setRows] = useState<HmsBooking[] | null>(null);
   const [moving, setMoving] = useState<HmsBooking | null>(null);
   const load = useCallback(() => {
@@ -56,7 +58,7 @@ export function HmsBookings({ leadId, ping, editable, onChanged, toast }: {
   const cancel = async (b: HmsBooking) => {
     const reason = window.prompt(`Cancel ${b.name}'s 1HMS appointment on ${nice(b.date)}? Reason (optional):`, '');
     if (reason === null) return;
-    try { await crm.post(`/api/v1/hms/bookings/${b.id}/cancel`, { reason }); toast('Cancelled in 1HMS.'); load(); onChanged(); }
+    try { await crm.post(`/api/v1/hms/bookings/${b.id}/cancel`, { reason }); toast(tx("Cancelled in 1HMS.")); load(); onChanged(); }
     catch (e) { toast(friendlyError(e)); }
   };
   const refresh = async (b: HmsBooking) => {
@@ -73,24 +75,25 @@ export function HmsBookings({ leadId, ping, editable, onChanged, toast }: {
           <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
             <CalendarCheck size={15} aria-hidden />
             <strong>1HMS · {nice(b.date)}{b.time ? `, ${niceTime(b.time)}` : ''}</strong>
-            <Pill tone={st.tone}>{st.label}</Pill>
-            <span className="crm-cell-sub">{b.reason ?? 'OPD consultation'}{b.bookedByName ? ` · by ${b.bookedByName}` : ''}{b.status === 'failed' && b.error ? ` · ${b.error}` : ''}</span>
+            <Pill tone={st.tone}>{tx(st.label)}</Pill>
+            <span className="crm-cell-sub">{b.reason ?? tx("OPD consultation")}{b.bookedByName ? ` · by ${b.bookedByName}` : ''}{b.status === 'failed' && b.error ? ` · ${b.error}` : ''}</span>
             {live && editable && (
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void refresh(b)} title="Check its state in 1HMS"><RefreshCw size={13} aria-hidden /></button>
-                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setMoving(b)}><CalendarClock size={13} aria-hidden /> Move</button>
-                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void cancel(b)}><X size={13} aria-hidden /> Cancel</button>
+                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void refresh(b)} title={tx("Check its state in 1HMS")}><RefreshCw size={13} aria-hidden /></button>
+                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setMoving(b)}><CalendarClock size={13} aria-hidden />{" "}{tx("Move")}</button>
+                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void cancel(b)}><X size={13} aria-hidden />{" "}{tx("Cancel")}</button>
               </span>
             )}
           </div>
         );
       })}
-      {moving && <MoveModal b={moving} onClose={() => setMoving(null)} onDone={() => { setMoving(null); toast('Moved in 1HMS.'); load(); onChanged(); }} />}
+      {moving && <MoveModal b={moving} onClose={() => setMoving(null)} onDone={() => { setMoving(null); toast(tx("Moved in 1HMS.")); load(); onChanged(); }} />}
     </div>
   );
 }
 
 function MoveModal({ b, onClose, onDone }: { b: HmsBooking; onClose: () => void; onDone: () => void }) {
+  useLang();
   const [date, setDate] = useState(b.date);
   const [time, setTime] = useState(b.time ?? '');
   const [busy, setBusy] = useState(false);
@@ -101,13 +104,13 @@ function MoveModal({ b, onClose, onDone }: { b: HmsBooking; onClose: () => void;
     catch (e) { setErr(friendlyError(e)); setBusy(false); }
   };
   return (
-    <Modal title={`Move ${b.name}'s appointment`} onClose={onClose}
+    <Modal title={tx("Move {a}'s appointment", { a: b.name })} onClose={onClose}
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Close</button>
-        <button type="button" className="crm-btn" disabled={busy || !date || (date === b.date && (time || null) === (b.time ?? null))} onClick={() => void save()}>Move in 1HMS</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Close")}</button>
+        <button type="button" className="crm-btn" disabled={busy || !date || (date === b.date && (time || null) === (b.time ?? null))} onClick={() => void save()}>{tx("Move in 1HMS")}</button>
       </>}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <label className="crm-field">New day<input className="crm-input" type="date" value={date} min={addDays(0)} max={addDays(60)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="crm-field">{tx("New day")}<input className="crm-input" type="date" value={date} min={addDays(0)} max={addDays(60)} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="crm-field">Time (optional)<input className="crm-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
       </div>
       {err && <p className="crm-error" role="alert" style={{ margin: 0 }}>{err}</p>}
@@ -120,6 +123,7 @@ export function HmsBookModal({ lead, onClose, onBooked }: {
   lead: { id: string; name: string; phone: string; department?: string | null };
   onClose: () => void; onBooked: (b: HmsBooking) => void;
 }) {
+  useLang();
   const [setup, setSetup] = useState<HmsSetup | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [editingSetup, setEditingSetup] = useState(false);
@@ -130,7 +134,7 @@ export function HmsBookModal({ lead, onClose, onBooked }: {
 
   if (!setup) {
     return (
-      <Modal title="Book in 1HMS" onClose={onClose}>
+      <Modal title={tx("Book in 1HMS")} onClose={onClose}>
         {err ? <p className="crm-error" role="alert">{err}</p> : <Skeleton h={120} />}
       </Modal>
     );
@@ -138,8 +142,8 @@ export function HmsBookModal({ lead, onClose, onBooked }: {
   if (!setup.ready || editingSetup) {
     if (!setup.isAdmin) {
       return (
-        <Modal title="Book in 1HMS" onClose={onClose} actions={<button type="button" className="crm-btn" onClick={onClose}>OK</button>}>
-          <p className="crm-sub" style={{ margin: 0 }}>1HMS isn&apos;t connected yet. Ask an admin to open this once and pick the doctor to book for.</p>
+        <Modal title={tx("Book in 1HMS")} onClose={onClose} actions={<button type="button" className="crm-btn" onClick={onClose}>{tx("OK")}</button>}>
+          <p className="crm-sub" style={{ margin: 0 }}>{tx("1HMS isn't connected yet. Ask an admin to open this once and pick the doctor to book for.")}</p>
         </Modal>
       );
     }
@@ -152,6 +156,7 @@ function BookForm({ lead, setup, onClose, onBooked, onSetup }: {
   lead: { id: string; name: string; phone: string; department?: string | null }; setup: HmsSetup;
   onClose: () => void; onBooked: (b: HmsBooking) => void; onSetup: () => void;
 }) {
+  useLang();
   const [name, setName] = useState(lead.name.startsWith('+') ? '' : lead.name);
   const [age, setAge] = useState('');
   const [sex, setSex] = useState('');
@@ -194,42 +199,42 @@ function BookForm({ lead, setup, onClose, onBooked, onSetup }: {
 
   const shifts = avail?.shifts?.filter((s) => s.start) ?? [];
   return (
-    <Modal title="Book in 1HMS" onClose={onClose} wide
+    <Modal title={tx("Book in 1HMS")} onClose={onClose} wide
       actions={<>
-        {setup.isAdmin && <button type="button" className="crm-btn is-secondary" style={{ marginRight: 'auto' }} onClick={onSetup}>1HMS setup</button>}
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
+        {setup.isAdmin && <button type="button" className="crm-btn is-secondary" style={{ marginRight: 'auto' }} onClick={onSetup}>{tx("1HMS setup")}</button>}
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
         {confirm
-          ? <button type="button" className="crm-btn" disabled={busy} onClick={() => void book(true)}>Book anyway</button>
-          : <button type="button" className="crm-btn" disabled={busy || name.trim().length < 2 || !date} onClick={() => void book(false)}><CalendarCheck size={15} aria-hidden /> Book appointment</button>}
+          ? <button type="button" className="crm-btn" disabled={busy} onClick={() => void book(true)}>{tx("Book anyway")}</button>
+          : <button type="button" className="crm-btn" disabled={busy || name.trim().length < 2 || !date} onClick={() => void book(false)}><CalendarCheck size={15} aria-hidden />{" "}{tx("Book appointment")}</button>}
       </>}>
       <p className="crm-sub" style={{ margin: 0 }}>
-        With {setup.doctorName ?? 'the doctor in setup'}. 1HMS keeps it as a request, sends {lead.name.startsWith('+') ? 'the patient' : name.split(' ')[0] || 'the patient'} its confirmation on SMS and WhatsApp, and the front desk confirms the slot.
+        With {setup.doctorName ?? tx("the doctor in setup")}. 1HMS keeps it as a request, sends {lead.name.startsWith('+') ? tx("the patient") : name.split(' ')[0] || tx("the patient")} its confirmation on SMS and WhatsApp, and the front desk confirms the slot.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         <label className="crm-field" style={{ gridColumn: 'span 2' }}>Patient&apos;s name (as in 1HMS)
           <input className="crm-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
         </label>
-        <label className="crm-field">Mobile<input className="crm-input" value={`+${lead.phone}`} readOnly /></label>
-        <label className="crm-field">Age<input className="crm-input" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="Years" /></label>
-        <label className="crm-field">Sex
+        <label className="crm-field">{tx("Mobile")}<input className="crm-input" value={`+${lead.phone}`} readOnly /></label>
+        <label className="crm-field">{tx("Age")}<input className="crm-input" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder={tx("Years")} /></label>
+        <label className="crm-field">{tx("Sex")}
           <select className="crm-select" value={sex} onChange={(e) => setSex(e.target.value)}>
-            <option value="">Not noted</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option>
+            <option value="">{tx("Not noted")}</option><option value="M">{tx("Male")}</option><option value="F">{tx("Female")}</option><option value="O">{tx("Other")}</option>
           </select>
         </label>
-        <label className="crm-field">Town or village<input className="crm-input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} placeholder="e.g. Purnia" /></label>
-        <label className="crm-field">Day<input className="crm-input" type="date" value={date} min={addDays(0)} max={addDays(60)} onChange={(e) => { setDate(e.target.value); setConfirm(null); }} /></label>
+        <label className="crm-field">{tx("Town or village")}<input className="crm-input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} placeholder={tx("e.g. Purnia")} /></label>
+        <label className="crm-field">{tx("Day")}<input className="crm-input" type="date" value={date} min={addDays(0)} max={addDays(60)} onChange={(e) => { setDate(e.target.value); setConfirm(null); }} /></label>
         <label className="crm-field">Time (optional)<input className="crm-input" type="time" value={time} onChange={(e) => { setTime(e.target.value); setConfirm(null); }} /></label>
-        <label className="crm-field">Messages in
+        <label className="crm-field">{tx("Messages in")}
           <select className="crm-select" value={language} onChange={(e) => setLanguage(e.target.value)}>
             {LANGS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
       </div>
       <div className="crm-sub" style={{ margin: 0 }} aria-live="polite">
-        {availErr ? `Couldn't check the OPD days: ${availErr}`
-          : !avail ? 'Checking the OPD on that day…'
-            : avail.available === false ? <span style={{ color: 'var(--bad)' }}>Not sitting on {nice(date)}{avail.reason ? ` (${avail.reason})` : ''}. Pick another day.</span>
-              : <>OPD on {nice(date)}{shifts.length ? `: ${shifts.map((s) => `${niceTime(s.start)}–${niceTime(s.end)}`).join(', ')}` : ''}</>}
+        {availErr ? tx("Couldn't check the OPD days: {a}", { a: availErr })
+          : !avail ? tx("Checking the OPD on that day…")
+            : avail.available === false ? <span style={{ color: 'var(--bad)' }}>{tx("Not sitting on {a}. Pick another day.", { a: nice(date) + (avail.reason ? ` (${avail.reason})` : '') })}</span>
+              : <>{tx("OPD on ")}{nice(date)}{shifts.length ? `: ${shifts.map((s) => `${niceTime(s.start)}–${niceTime(s.end)}`).join(', ')}` : ''}</>}
       </div>
       <div>
         <div className="crm-chips">
@@ -246,6 +251,7 @@ function BookForm({ lead, setup, onClose, onBooked, onSetup }: {
 }
 
 function HmsSetupModal({ setup, onClose, onSaved }: { setup: HmsSetup; onClose: () => void; onSaved: (s: HmsSetup) => void }) {
+  useLang();
   const [apiUrl, setApiUrl] = useState(setup.apiUrl);
   const [key, setKey] = useState('');
   const [clearKey, setClearKey] = useState(false);
@@ -276,31 +282,31 @@ function HmsSetupModal({ setup, onClose, onSaved }: { setup: HmsSetup; onClose: 
   };
 
   return (
-    <Modal title="Connect 1HMS" onClose={onClose} wide
+    <Modal title={tx("Connect 1HMS")} onClose={onClose} wide
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" disabled={busy || !pick} onClick={() => void save()}>Save</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" disabled={busy || !pick} onClick={() => void save()}>{tx("Save")}</button>
       </>}>
-      <p className="crm-sub" style={{ margin: 0 }}>NexMarket books through the 1HMS public booking API, the one Doctor Dekho uses. Pick the doctor appointments go to.</p>
-      <label className="crm-field">1HMS API address
+      <p className="crm-sub" style={{ margin: 0 }}>{tx("NexMarket books through the 1HMS public booking API, the one Doctor Dekho uses. Pick the doctor appointments go to.")}</p>
+      <label className="crm-field">{tx("1HMS API address")}
         <input className="crm-input" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} placeholder="https://1hms-api.nexeagle.com" />
       </label>
       <label className="crm-field">API key (optional, from 1HMS)
         <input className="crm-input" type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setClearKey(false); }}
-          placeholder={setup.hasKey ? (setup.keyUnreadable ? 'Saved key can\'t be read; paste it again' : 'Saved. Paste a new one to change it') : 'Leave empty if 1HMS doesn\'t ask for one'} />
+          placeholder={setup.hasKey ? (setup.keyUnreadable ? 'Saved key can\'t be read; paste it again' : tx("Saved. Paste a new one to change it")) : tx("Leave empty if 1HMS doesn't ask for one")} />
       </label>
-      {setup.hasKey && <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}><input type="checkbox" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} /> Remove the saved key</label>}
+      {setup.hasKey && <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}><input type="checkbox" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} />{" "}{tx("Remove the saved key")}</label>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
-        <label className="crm-field" style={{ flex: 1 }}>Find the doctor in 1HMS
+        <label className="crm-field" style={{ flex: 1 }}>{tx("Find the doctor in 1HMS")}
           <input className="crm-input" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void find(); }} />
         </label>
-        <button type="button" className="crm-btn is-secondary" onClick={() => void find()}><Search size={15} aria-hidden /> Find</button>
+        <button type="button" className="crm-btn is-secondary" onClick={() => void find()}><Search size={15} aria-hidden />{" "}{tx("Find")}</button>
       </div>
       {docErr && <p className="crm-error" role="alert" style={{ margin: 0 }}>{docErr}</p>}
       {!docs ? <Skeleton h={60} /> : docs.length === 0 && !docErr
-        ? <p className="crm-sub" style={{ margin: 0 }}>No doctor by that name is listed publicly in 1HMS. List him there first (doctor profile, public listing on), then search again.</p>
+        ? <p className="crm-sub" style={{ margin: 0 }}>{tx("No doctor by that name is listed publicly in 1HMS. List him there first (doctor profile, public listing on), then search again.")}</p>
         : (
-          <div role="radiogroup" aria-label="Doctor" style={{ display: 'grid', gap: 6, maxHeight: 260, overflow: 'auto' }}>
+          <div role="radiogroup" aria-label={tx("Doctor")} style={{ display: 'grid', gap: 6, maxHeight: 260, overflow: 'auto' }}>
             {docs.map((d) => (
               <label key={d.doctorId} className="crm-card" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', cursor: 'pointer' }}>
                 <input type="radio" name="hms-doc" checked={pick?.id === d.doctorId} onChange={() => setPick({ id: d.doctorId, name: d.name })} />

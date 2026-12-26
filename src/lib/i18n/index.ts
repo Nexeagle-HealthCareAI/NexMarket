@@ -44,6 +44,24 @@ export function tr(lang: Lang, en: string, vars?: Record<string, string | number
   return s;
 }
 
+/** The words for one English phrase in the current language, for use while rendering (the component calls useLang so it re-renders on a switch). */
+export function t(en: string, vars?: Record<string, string | number>): string { return tr(rendering, en, vars); }
+
+/** The language of the render in progress: English while the page is first drawn on the server and hydrated. */
+let rendering: Lang = 'en';
+
+/** Re-renders this component when the person switches language, and sets the language t() uses. */
+export function useLang(): Lang {
+  const l = useSyncExternalStore(
+    (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    () => read(),
+    () => 'en' as Lang,
+  );
+  // eslint-disable-next-line react-hooks/globals -- one language for the whole app; t() reads it during the same render
+  rendering = l;
+  return l;
+}
+
 /** The current language, and `t` for it. Re-renders when the person switches. */
 export function useT(): { lang: Lang; t: (en: string, vars?: Record<string, string | number>) => string } {
   const lang = useSyncExternalStore(
@@ -51,5 +69,7 @@ export function useT(): { lang: Lang; t: (en: string, vars?: Record<string, stri
     () => read(),
     () => 'en' as Lang,
   );
+  // eslint-disable-next-line react-hooks/globals -- as in useLang
+  rendering = lang;
   return { lang, t: (en, vars) => tr(lang, en, vars) };
 }

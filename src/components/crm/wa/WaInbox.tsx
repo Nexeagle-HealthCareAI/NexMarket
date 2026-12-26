@@ -18,6 +18,7 @@ import { useReports, WaReports } from './WaReports';
 import { byWhen, ChatNotes, labelText, labelTone, type LabelOption, type OpenCallBack } from './WaCallbacks';
 import './wa-leads.css';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface Conv {
   phone: string; name: string; status: string; unread: number; optOut: boolean; lastMessage?: string | null; lastDirection?: string | null;
   lastMessageAt: string; windowOpen: boolean; assignedTo?: string | null; assignedName?: string | null;
@@ -53,12 +54,13 @@ const LEAD_FILTERS = [
   { key: 'lead_followup', label: 'Follow-up due' }, { key: 'lead_mine', label: 'Mine' }, { key: 'leads', label: 'All leads' },
 ] as const;
 const LEAD_LABEL: Record<string, string> = { new: 'New lead', contacted: 'Contacted', appointment: 'Appointment', arrived: 'Arrived', admitted: 'Admitted', lost: 'Not interested' };
-const mins = (n: number) => (n < 60 ? `${Math.max(1, Math.round(n))} min` : `${Math.floor(n / 60)} h ${Math.round(n % 60)} min`);
+const mins = (n: number) => (n < 60 ? `${Math.max(1, Math.round(n))} min` : tx("{a} h {b} min", { a: Math.floor(n / 60), b: Math.round(n % 60) }));
 
 export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = 'inbox', initialFilter }: {
   status: WaStatus | null; selected: string | null; onSelect: (phone: string | null) => void; onChanged: () => void; toast: (m: string) => void; mode?: 'inbox' | 'leads';
   initialFilter?: string | null;
 }) {
+  useLang();
   const leadsMode = mode === 'leads';
   const [filter, setFilter] = useState<string>(leadsMode ? 'lead_reply' : initialFilter && FILTERS.some((f) => f.key === initialFilter) ? initialFilter : 'open');
   const [q, setQ] = useState('');
@@ -87,14 +89,14 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
     <>
       {error && <ErrorBox message={error} onRetry={load} />}
       <div className={`ld-shell wa-shell${selected ? ' has-sel' : ''}`}>
-        <aside className="ld-list" aria-label="Conversations">
+        <aside className="ld-list" aria-label={tx("Conversations")}>
           <div className="ld-filters">
             <label className="ch-search" style={{ margin: 0 }}>
               <Search size={16} aria-hidden />
-              <span className="crm-sr">Search conversations</span>
-              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, number or message" />
+              <span className="crm-sr">{tx("Search conversations")}</span>
+              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={tx("Name, number or message")} />
             </label>
-            <button type="button" className="crm-btn is-sm" onClick={() => setStarting(true)} title="Message someone new"><MessageSquarePlus size={15} aria-hidden /> New</button>
+            <button type="button" className="crm-btn is-sm" onClick={() => setStarting(true)} title={tx("Message someone new")}><MessageSquarePlus size={15} aria-hidden />{" "}{tx("New")}</button>
           </div>
           <div className="crm-chips wa-filters" role="tablist">
             {(leadsMode ? LEAD_FILTERS : FILTERS).map((f) => {
@@ -102,28 +104,28 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
               const on = filter === f.key || (f.key === 'broadcasts' && filter.startsWith('bc_'));
               return (
                 <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={on} onClick={() => { setFilter(f.key); setPage(1); }}>
-                  {f.key === 'broadcasts' && <Megaphone size={13} aria-hidden />}{f.label}{n ? <span className="ld-chip-n">{n}</span> : null}
+                  {f.key === 'broadcasts' && <Megaphone size={13} aria-hidden />}{tx(f.label)}{n ? <span className="ld-chip-n">{n}</span> : null}
                 </button>
               );
             })}
           </div>
           {!leadsMode && filter === 'needs_reply' && (
-            <p className="wa-bc-note">Chats waiting for an answer, longest first: they wrote last, a free reply is still possible, nobody on the desk wrote in the last 20 minutes and the booking bot isn’t asking them something. A lone “ok” or “thanks” isn’t listed.</p>
+            <p className="wa-bc-note">{tx("Chats waiting for an answer, longest first: they wrote last, a free reply is still possible, nobody on the desk wrote in the last 20 minutes and the booking bot isn’t asking them something. A lone “ok” or “thanks” isn’t listed.")}</p>
           )}
           {!leadsMode && (filter === 'broadcasts' || filter.startsWith('bc_')) && (
             <>
-              <p className="wa-bc-note">People who only got a broadcast wait here, out of Open. When someone replies, the chat moves to Open too.</p>
-              <div className="crm-chips wa-filters wa-bc-sub" role="tablist" aria-label="Broadcast replies">
+              <p className="wa-bc-note">{tx("People who only got a broadcast wait here, out of Open. When someone replies, the chat moves to Open too.")}</p>
+              <div className="crm-chips wa-filters wa-bc-sub" role="tablist" aria-label={tx("Broadcast replies")}>
                 {BC_FILTERS.map((f) => (
                   <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); }}>
-                    {f.label}{list?.counts[f.key] ? <span className="ld-chip-n">{list.counts[f.key]}</span> : null}
+                    {tx(f.label)}{list?.counts[f.key] ? <span className="ld-chip-n">{list.counts[f.key]}</span> : null}
                   </button>
                 ))}
               </div>
             </>
           )}
           {!list ? <div style={{ padding: 12 }}><Skeleton h={320} /></div> : list.items.length === 0 ? (
-            <div style={{ padding: 16 }}><Empty title={qd ? 'No conversation matches' : 'Nothing here'}><span className="crm-sub">{leadsMode ? 'Chats with leads appear here: people who wrote in, form fills, ad and camp enquiries.' : <>Messages to the {place()}&apos;s WhatsApp number appear here as they arrive.</>}</span></Empty></div>
+            <div style={{ padding: 16 }}><Empty title={qd ? tx("No conversation matches") : tx("Nothing here")}><span className="crm-sub">{leadsMode ? tx('Chats with leads appear here: people who wrote in, form fills, ad and camp enquiries.') : tx("Messages to the {a}'s WhatsApp number appear here as they arrive.", { a: tx(place()) })}</span></Empty></div>
           ) : (
             <ul className="ld-rows">
               {list.items.map((c) => (
@@ -137,15 +139,15 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
                         {c.unread > 0 && <span className="ch-badge" aria-label={`${c.unread} unread`}>{c.unread}</span>}
                       </span>
                       <span className="ld-row-tags">
-                        {c.callBackBy && <span className={`wa-cb-chip is-row${c.callBackLate ? ' is-late' : ''}`}><PhoneCall size={11} aria-hidden /> Call {byWhen(c.callBackBy)}</span>}
+                        {c.callBackBy && <span className={`wa-cb-chip is-row${c.callBackLate ? ' is-late' : ''}`}><PhoneCall size={11} aria-hidden />{tx(" Call ")}{byWhen(c.callBackBy)}</span>}
                         {c.labels?.slice(0, 3).map((l) => <Pill key={l} tone={labelTone(l)}>{labelText(l)}</Pill>)}
-                        {c.leadStatus && <Pill tone="accent">{LEAD_LABEL[c.leadStatus] ?? c.leadStatus}</Pill>}
+                        {c.leadStatus && <Pill tone="accent">{tx(LEAD_LABEL[c.leadStatus] ?? c.leadStatus)}</Pill>}
                         {leadsMode && c.leadSource && <Pill tone="neutral">{c.leadSource}</Pill>}
-                        {c.partnerName && <Pill tone="info">Partner</Pill>}
-                        {c.optOut && <Pill tone="bad">Opted out</Pill>}
-                        {c.status === 'done' && <Pill tone="neutral">Done</Pill>}
-                        {c.windowOpen && <span className="ld-src" title="WhatsApp allows free replies for 24 hours after their last message"><Clock size={11} aria-hidden /> Can reply</span>}
-                        <span className="ld-owner">{c.assignedName ?? 'Nobody yet'}</span>
+                        {c.partnerName && <Pill tone="info">{tx("Partner")}</Pill>}
+                        {c.optOut && <Pill tone="bad">{tx("Opted out")}</Pill>}
+                        {c.status === 'done' && <Pill tone="neutral">{tx("Done")}</Pill>}
+                        {c.windowOpen && <span className="ld-src" title={tx("WhatsApp allows free replies for 24 hours after their last message")}><Clock size={11} aria-hidden />{" "}{tx("Can reply")}</span>}
+                        <span className="ld-owner">{c.assignedName ?? tx("Nobody yet")}</span>
                       </span>
                     </span>
                   </button>
@@ -155,21 +157,21 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
           )}
           {list && <Pager page={page} pages={Math.max(1, Math.ceil(list.total / 30))} total={list.total} size={30} onPage={setPage} noun="conversations" compact />}
         </aside>
-        <section className={`ld-pane${leadsMode ? ' wa-lead-pane' : ''}`} aria-label="Conversation">
+        <section className={`ld-pane${leadsMode ? ' wa-lead-pane' : ''}`} aria-label={tx("Conversation")}>
           {selected ? <Conversation key={selected} phone={selected} ping={ping} status={status} onBack={() => onSelect(null)} onChanged={changed} toast={toast} withJourney={leadsMode} /> : (
             <div className="ch-empty">
               <Inbox size={22} aria-hidden />
-              <strong>Pick a conversation</strong>
-              <span>Every message to the {place()}&apos;s WhatsApp number: patients, partners and anyone else. Reply, assign it to someone, or turn it into a lead.</span>
+              <strong>{tx("Pick a conversation")}</strong>
+              <span>{tx("Every message to the {a}'s WhatsApp number: patients, partners and anyone else. Reply, assign it to someone, or turn it into a lead.", { a: tx(place()) })}</span>
             </div>
           )}
         </section>
       </div>
       {starting && (
-        <TemplateSender title="Message someone new" askPhone onClose={() => setStarting(false)}
+        <TemplateSender title={tx("Message someone new")} askPhone onClose={() => setStarting(false)}
           onSend={async (b) => {
             const r = await crm.post<{ phone: string }>('/api/v1/whatsapp/conversations', { phone: b.phone, name: b.name, template: b.template, language: b.language, values: b.values, preview: b.preview });
-            setStarting(false); toast('Sent.'); changed(); onSelect(r.phone);
+            setStarting(false); toast(tx("Sent.")); changed(); onSelect(r.phone);
           }} />
       )}
     </>
@@ -179,6 +181,7 @@ export function WaInbox({ status, selected, onSelect, onChanged, toast, mode = '
 function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourney }: {
   phone: string; ping: number; status: WaStatus | null; onBack: () => void; onChanged: () => void; toast: (m: string) => void; withJourney?: boolean;
 }) {
+  useLang();
   const [attaching, setAttaching] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const [journeyOpen, setJourneyOpen] = useState(false);
@@ -230,9 +233,9 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
         if (text.trim() && !window.confirm('Replace what you have typed with the suggested reply?')) { setHint(null); return; }
         setText(r.reply);
         setHint({ busy: false, tone: r.kind === 'emergency' ? 'bad' : r.kind === 'holding' ? 'warn' : 'ok',
-          note: r.kind === 'reply' ? 'Suggested by the assistant, from the approved replies. Check it, edit if needed, then send.' : r.why ?? undefined });
+          note: r.kind === 'reply' ? tx("Suggested by the assistant, from the approved replies. Check it, edit if needed, then send.") : r.why ?? undefined });
         setTimeout(() => document.getElementById('wa-input')?.focus(), 0);
-      } else setHint({ busy: false, tone: 'warn', note: r.why ?? 'No suggestion for this one. Please reply yourself.' });
+      } else setHint({ busy: false, tone: 'warn', note: r.why ?? tx("No suggestion for this one. Please reply yourself.") });
     } catch (e) { setHint({ busy: false, tone: 'bad', note: friendlyError(e) }); }
   };
   const patch = (body: Record<string, unknown>, ok: string) => act(() => crm.patch(`/api/v1/whatsapp/conversations/${enc}`, body), ok);
@@ -241,11 +244,11 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
   if (!d) return <div style={{ padding: 16 }}><Skeleton h={420} /></div>;
   const c = d.conversation;
   const closesIn = d.windowClosesAt ? Math.max(0, (new Date(d.windowClosesAt).getTime() - clock) / 60000) : 0;
-  const blocked = !status?.connected ? 'WhatsApp isn’t connected yet.' : status.paused ? 'Sending is paused for everyone (WhatsApp → Automation).' : c.optOut ? 'They asked not to get WhatsApp messages.' : null;
+  const blocked = !status?.connected ? tx("WhatsApp isn’t connected yet.") : status.paused ? tx("Sending is paused for everyone (WhatsApp → Automation).") : c.optOut ? tx("They asked not to get WhatsApp messages.") : null;
 
   const media: ViewItem[] = d.messages.filter((m) => m.media).map((m) => ({
     id: m.id, mime: m.media?.mime, name: m.media?.file, caption: m.text && !PLACEHOLDERS.test(m.text) ? m.text : null,
-    at: istTime.format(new Date(m.at)), from: m.direction === 'out' ? (m.byName ?? 'Sent by the desk') : c.name,
+    at: istTime.format(new Date(m.at)), from: m.direction === 'out' ? (m.byName ?? tx("Sent by the desk")) : c.name,
   }));
   const openMedia = (id: string) => { const i = media.findIndex((x) => x.id === id); if (i >= 0) setViewing(i); };
 
@@ -264,43 +267,43 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
     <div className={side ? `wa-with-journey${journeyOpen ? ' is-journey' : ''}` : undefined} style={side ? undefined : { display: 'contents' }}>
     <div className="ch-conv">
       <header className="ch-head ld-head">
-        <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label="Back to conversations"><ArrowLeft size={18} /></button>
+        <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label={tx("Back to conversations")}><ArrowLeft size={18} /></button>
         <span className={`ld-av ${d.partner ? 'src-partner' : d.lead ? 'src-whatsapp' : 'src-desk'}`} aria-hidden>{c.name.startsWith('+') ? <Phone size={16} /> : initials(c.name.replace(/\([^)]*\)/g, '').trim() || c.name)}</span>
         <span style={{ minWidth: 0, flex: 1 }}>
           <strong className="ld-name">{c.name}</strong>
-          <span className="crm-cell-sub" style={{ display: 'block' }}>{showPhone(c.phone)} · since {when(c.createdAt)}</span>
+          <span className="crm-cell-sub" style={{ display: 'block' }}>{showPhone(c.phone)}{tx(" · since ")}{when(c.createdAt)}</span>
         </span>
-        <a className="ld-head-btn" href={`tel:+${c.phone}`} title="Call"><PhoneCall size={16} aria-hidden /> <span>Call</span></a>
-        {side && <button type="button" className="ld-head-btn wa-journey-toggle" onClick={() => setJourneyOpen((v) => !v)} aria-pressed={journeyOpen}><Share2 size={16} aria-hidden /> <span>{showReports && !showJourney ? 'Reports' : showReports ? 'Reports & journey' : 'Journey'}</span></button>}
+        <a className="ld-head-btn" href={`tel:+${c.phone}`} title={tx("Call")}><PhoneCall size={16} aria-hidden /> <span>{tx("Call")}</span></a>
+        {side && <button type="button" className="ld-head-btn wa-journey-toggle" onClick={() => setJourneyOpen((v) => !v)} aria-pressed={journeyOpen}><Share2 size={16} aria-hidden /> <span>{showReports && !showJourney ? tx("Reports") : showReports ? tx("Reports & journey") : tx("Journey")}</span></button>}
         {c.status === 'open'
-          ? <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'done' }, 'Marked done.')} title="Nothing more to do"><CheckCircle2 size={16} aria-hidden /> <span>Done</span></button>
-          : <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'open' }, 'Opened again.')}><RotateCcw size={16} aria-hidden /> <span>Reopen</span></button>}
+          ? <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'done' }, 'Marked done.')} title={tx("Nothing more to do")}><CheckCircle2 size={16} aria-hidden /> <span>{tx("Done")}</span></button>
+          : <button type="button" className="ld-head-btn" disabled={busy} onClick={() => void patch({ status: 'open' }, 'Opened again.')}><RotateCcw size={16} aria-hidden /> <span>{tx("Reopen")}</span></button>}
       </header>
 
       <div className="ld-facts wa-facts">
         <div className="ld-fact-row">
           <label className="ld-fact">
-            <span>Handled by</span>
-            <select className="crm-select" value={c.assignedTo ?? ''} disabled={busy} onChange={(e) => void patch({ assignedTo: e.target.value }, e.target.value ? 'Assigned.' : 'Unassigned.')}>
-              <option value="">Nobody yet</option>
-              {people.map((p) => <option key={p.agentId} value={p.agentId}>{p.agentId === status?.me ? `Me (${p.name})` : p.name}</option>)}
+            <span>{tx("Handled by")}</span>
+            <select className="crm-select" value={c.assignedTo ?? ''} disabled={busy} onChange={(e) => void patch({ assignedTo: e.target.value }, e.target.value ? tx("Assigned.") : tx("Unassigned."))}>
+              <option value="">{tx("Nobody yet")}</option>
+              {people.map((p) => <option key={p.agentId} value={p.agentId}>{p.agentId === status?.me ? tx("Me ({a})", { a: p.name }) : p.name}</option>)}
               {c.assignedTo && !people.some((p) => p.agentId === c.assignedTo) && <option value={c.assignedTo}>{c.assignedName ?? c.assignedTo}</option>}
             </select>
           </label>
           <div className="ld-fact">
-            <span>Lead</span>
-            {d.lead ? <Link className="wa-link" href={`/admin/leads?id=${d.lead.id}`}>{LEAD_LABEL[d.lead.status] ?? d.lead.status} →</Link>
-              : <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void act(() => crm.post(`/api/v1/whatsapp/conversations/${enc}/lead`), 'Added to the Leads inbox.')}><UserPlus size={14} aria-hidden /> Make a lead</button>}
+            <span>{tx("Lead")}</span>
+            {d.lead ? <Link className="wa-link" href={`/admin/leads?id=${d.lead.id}`}>{tx(LEAD_LABEL[d.lead.status] ?? d.lead.status)} →</Link>
+              : <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void act(() => crm.post(`/api/v1/whatsapp/conversations/${enc}/lead`), 'Added to the Leads inbox.')}><UserPlus size={14} aria-hidden />{" "}{tx("Make a lead")}</button>}
           </div>
           <div className="ld-fact">
-            <span>Partner</span>
-            {d.partner ? <Link className="wa-link is-partner" href={`/admin/partners?id=${encodeURIComponent(d.partner.clientId)}`}><Users size={13} aria-hidden /> {d.partner.name}</Link> : <span className="crm-sub" style={{ lineHeight: '38px' }}>Not a partner</span>}
+            <span>{tx("Partner")}</span>
+            {d.partner ? <Link className="wa-link is-partner" href={`/admin/partners?id=${encodeURIComponent(d.partner.clientId)}`}><Users size={13} aria-hidden /> {d.partner.name}</Link> : <span className="crm-sub" style={{ lineHeight: '38px' }}>{tx("Not a partner")}</span>}
           </div>
           <div className="ld-fact">
-            <span>Messages</span>
+            <span>{tx("Messages")}</span>
             {c.optOut
-              ? <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void patch({ optOut: false }, 'They can get messages again.')}>Allow again</button>
-              : <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void patch({ optOut: true }, 'No more WhatsApp messages to them.')}><Ban size={14} aria-hidden /> Stop messages</button>}
+              ? <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void patch({ optOut: false }, 'They can get messages again.')}>{tx("Allow again")}</button>
+              : <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void patch({ optOut: true }, 'No more WhatsApp messages to them.')}><Ban size={14} aria-hidden />{" "}{tx("Stop messages")}</button>}
           </div>
         </div>
       </div>
@@ -309,7 +312,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
         onChanged={() => { void load(); onChanged(); }} toast={toast} />
 
       <div className="ch-body ld-body" role="log" aria-live="polite" ref={bodyRef}>
-        <div className="ch-secure"><Lock size={12} aria-hidden /> Messages with the {place()}&apos;s WhatsApp number. Everyone on the desk can see this conversation.</div>
+        <div className="ch-secure"><Lock size={12} aria-hidden />{' '}{tx("Messages with the {a}'s WhatsApp number. Everyone on the desk can see this conversation.", { a: tx(place()) })}</div>
         {rows.map((r, i) => 'day' in r ? <div key={`d${i}`} className="ch-day"><span>{dayLabel(r.day)}</span></div> : <Bubble key={r.id} m={r} onOpen={openMedia} />)}
       </div>
 
@@ -317,46 +320,46 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
         {blocked ? <div className="ld-closed"><span>{blocked}</span></div>
           : d.windowOpen ? (
             <>
-              <div className="ld-modes"><span className="ld-window"><Clock size={13} aria-hidden /> Reply window closes in {mins(closesIn)}</span>
-                <button type="button" className="nt-link" style={{ marginLeft: 8 }} onClick={() => setTplOpen(true)}><FileText size={13} aria-hidden /> Template</button>
+              <div className="ld-modes"><span className="ld-window"><Clock size={13} aria-hidden />{tx(" Reply window closes in ")}{mins(closesIn)}</span>
+                <button type="button" className="nt-link" style={{ marginLeft: 8 }} onClick={() => setTplOpen(true)}><FileText size={13} aria-hidden />{" "}{tx("Template")}</button>
                 <button type="button" className="nt-link" aria-pressed={bookBtn} style={bookBtn ? { background: 'var(--accent-soft)' } : undefined}
                   title="Adds the 📅 Appointment lein button under your message; tapping it starts the WhatsApp booking chat" onClick={() => setBookBtn((b) => !b)}>
-                  <CalendarCheck size={13} aria-hidden /> {bookBtn ? 'Booking button on' : 'Add booking button'}</button>
-                <button type="button" className="wa-vita-btn" disabled={hint?.busy} onClick={() => void suggestReply()}><Sparkles size={13} aria-hidden /> {hint?.busy ? 'Writing…' : 'Suggest a reply'}</button></div>
+                  <CalendarCheck size={13} aria-hidden /> {bookBtn ? tx("Booking button on") : tx("Add booking button")}</button>
+                <button type="button" className="wa-vita-btn" disabled={hint?.busy} onClick={() => void suggestReply()}><Sparkles size={13} aria-hidden /> {hint?.busy ? tx("Writing…") : tx("Suggest a reply")}</button></div>
               {hint?.note && (
                 <div className={`wa-vita-note is-${hint.tone ?? 'ok'}`} role="status">
                   <Sparkles size={14} aria-hidden /><span>{hint.note}</span>
-                  <button type="button" aria-label="Dismiss" onClick={() => setHint(null)}><X size={14} /></button>
+                  <button type="button" aria-label={tx("Dismiss")} onClick={() => setHint(null)}><X size={14} /></button>
                 </div>
               )}
               <div className="ch-compose-row">
-                <button type="button" className="ch-icon wa-attach" aria-label="Send a document or photo" title="Send a document or photo" disabled={busy} onClick={() => setAttaching(true)}><Paperclip size={18} /></button>
-                <label className="crm-sr" htmlFor="wa-input">Reply</label>
-                <textarea id="wa-input" rows={text.length > 90 || text.includes('\n') ? 4 : 1} value={text} maxLength={4000} placeholder="Reply on WhatsApp…" onChange={(e) => setText(e.target.value)}
+                <button type="button" className="ch-icon wa-attach" aria-label={tx("Send a document or photo")} title={tx("Send a document or photo")} disabled={busy} onClick={() => setAttaching(true)}><Paperclip size={18} /></button>
+                <label className="crm-sr" htmlFor="wa-input">{tx("Reply")}</label>
+                <textarea id="wa-input" rows={text.length > 90 || text.includes('\n') ? 4 : 1} value={text} maxLength={4000} placeholder={tx("Reply on WhatsApp…")} onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) void send(); } }} />
-                <button type="button" className="ch-send" aria-label="Send" disabled={!text.trim() || busy} onClick={() => void send()}><Send size={18} /></button>
+                <button type="button" className="ch-send" aria-label={tx("Send")} disabled={!text.trim() || busy} onClick={() => void send()}><Send size={18} /></button>
               </div>
             </>
           ) : (
             <div className="ld-closed">
-              <span>More than 24 hours since they last wrote, so WhatsApp only allows an approved template. When they reply, you can chat freely again.</span>
-              <button type="button" className="crm-btn is-sm" disabled={busy} onClick={() => setTplOpen(true)}><FileText size={15} aria-hidden /> Send a template</button>
+              <span>{tx("More than 24 hours since they last wrote, so WhatsApp only allows an approved template. When they reply, you can chat freely again.")}</span>
+              <button type="button" className="crm-btn is-sm" disabled={busy} onClick={() => setTplOpen(true)}><FileText size={15} aria-hidden />{" "}{tx("Send a template")}</button>
             </div>
           )}
       </footer>
-      {attaching && <DocPicker phone={c.phone} name={c.name} onClose={() => setAttaching(false)} onSent={() => { setAttaching(false); toast('Sent.'); void load(); onChanged(); }} />}
+      {attaching && <DocPicker phone={c.phone} name={c.name} onClose={() => setAttaching(false)} onSent={() => { setAttaching(false); toast(tx("Sent.")); void load(); onChanged(); }} />}
       {viewing != null && <MediaViewer items={media} start={viewing} onClose={() => setViewing(null)} />}
       {tplOpen && (
-        <TemplateSender title={`Template to ${c.name}`} defaultName={c.name.startsWith('+') ? undefined : c.name.split(' ')[0]} onClose={() => setTplOpen(false)}
+        <TemplateSender title={tx("Template to {a}", { a: c.name })} defaultName={c.name.startsWith('+') ? undefined : c.name.split(' ')[0]} onClose={() => setTplOpen(false)}
           onSend={async (b) => {
             await crm.post(`/api/v1/whatsapp/conversations/${enc}/template`, { template: b.template, language: b.language, values: b.values, preview: b.preview });
-            setTplOpen(false); toast('Sent.'); await load(); onChanged();
+            setTplOpen(false); toast(tx("Sent.")); await load(); onChanged();
           }} />
       )}
     </div>
     {side && (
       <div className="wa-side">
-        {journeyOpen && <button type="button" className="crm-btn is-secondary is-sm wa-side-back" onClick={() => setJourneyOpen(false)}><ArrowLeft size={14} aria-hidden /> Back to the chat</button>}
+        {journeyOpen && <button type="button" className="crm-btn is-secondary is-sm wa-side-back" onClick={() => setJourneyOpen(false)}><ArrowLeft size={14} aria-hidden />{" "}{tx("Back to the chat")}</button>}
         {showReports && <WaReports items={reports!} onOpen={openMedia} />}
         {showJourney && <LeadJourney key={d.lead!.id} leadId={d.lead!.id} onChanged={onChanged} toast={toast} />}
       </div>
@@ -366,6 +369,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
 }
 
 function Bubble({ m, onOpen }: { m: Msg; onOpen: (id: string) => void }) {
+  useLang();
   const out = m.direction === 'out';
   const failed = m.status === 'failed' || m.status === 'blocked';
   return (
@@ -373,13 +377,13 @@ function Bubble({ m, onOpen }: { m: Msg; onOpen: (id: string) => void }) {
       <div className="ch-bubble">
         {out && <span className="ch-sender">{m.source === 'broadcast' ? `Broadcast${m.broadcast ? `: ${m.broadcast}` : ''}` : m.byName ?? sourceLabel(m.source)}{m.template ? ` · ${m.template}` : ''}</span>}
         {m.media && <WaMedia m={m} onOpen={() => onOpen(m.id)} />}
-        {!out && !m.media && m.type !== 'text' && m.type !== 'button' && <span className="ld-media"><FileText size={13} aria-hidden /> They sent {m.type === 'image' ? 'a photo' : m.type === 'audio' ? 'a voice message' : m.type === 'document' ? 'a document' : m.type === 'location' ? 'a location' : 'something'}.{m.type === 'image' || m.type === 'audio' || m.type === 'document' ? ' It came before photos could be opened here: see it on the phone.' : ''}</span>}
+        {!out && !m.media && m.type !== 'text' && m.type !== 'button' && <span className="ld-media"><FileText size={13} aria-hidden />{' '}{tx("They sent {a}.", { a: tx(m.type === 'image' ? tx("a photo") : m.type === 'audio' ? tx("a voice message") : m.type === 'document' ? tx("a document") : m.type === 'location' ? tx("a location") : 'something') })}{m.type === 'image' || m.type === 'audio' || m.type === 'document' ? ' ' + tx('It came before photos could be opened here: see it on the phone.') : ''}</span>}
         {!(m.media && PLACEHOLDERS.test(m.text)) && <span className="ch-text">{m.text}</span>}
         <span className="ch-meta">
           {istTime.format(new Date(m.at))}
-          {out && (failed ? <span className="ch-fail" title={m.error ?? undefined}>{m.status === 'blocked' ? 'Not sent' : 'Not delivered'}{m.error ? `: ${m.error}` : ''}</span>
-            : m.status === 'read' ? <CheckCheck size={15} aria-label="Read" className="is-read" />
-              : m.status === 'delivered' ? <CheckCheck size={15} aria-label="Delivered" /> : <Check size={14} aria-label="Sent" />)}
+          {out && (failed ? <span className="ch-fail" title={m.error ?? undefined}>{m.status === 'blocked' ? tx("Not sent") : tx("Not delivered")}{m.error ? `: ${m.error}` : ''}</span>
+            : m.status === 'read' ? <CheckCheck size={15} aria-label={tx("Read")} className="is-read" />
+              : m.status === 'delivered' ? <CheckCheck size={15} aria-label={tx("Delivered")} /> : <Check size={14} aria-label={tx("Sent")} />)}
         </span>
       </div>
     </div>
@@ -394,6 +398,7 @@ export const PLACEHOLDERS = /^(📷 Photo|🎥 Video|🎤 Voice message|Sticker|
  * inbox doesn't pull every file from WhatsApp. The file comes through NexMarket from Meta and isn't stored.
  */
 export function WaMedia({ m, onOpen }: { m: Pick<Msg, 'id' | 'type' | 'text' | 'media'>; onOpen?: () => void }) {
+  useLang();
   const mime = (m.media?.mime ?? '').split(';')[0].trim();
   const kind = m.type === 'image' || mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : m.type === 'audio' || mime.startsWith('audio/') ? 'audio' : 'file';
   const [url, setUrl] = useState<string | null>(null);
@@ -411,8 +416,8 @@ export function WaMedia({ m, onOpen }: { m: Pick<Msg, 'id' | 'type' | 'text' | '
       made.current = u; setUrl(u); setState('idle');
       return u;
     } catch (e) {
-      const text = e instanceof Error && /→ 410/.test(e.message) ? 'WhatsApp no longer has this file (kept about 30 days). See it on the phone.'
-        : e instanceof Error && /→ 413/.test(e.message) ? 'Too big to open here. See it on the phone.' : 'Couldn’t open it. Try again, or see it on the phone.';
+      const text = e instanceof Error && /→ 410/.test(e.message) ? tx("WhatsApp no longer has this file (kept about 30 days). See it on the phone.")
+        : e instanceof Error && /→ 413/.test(e.message) ? tx("Too big to open here. See it on the phone.") : tx("Couldn’t open it. Try again, or see it on the phone.");
       setErr(text); setState('error');
       return null;
     }
@@ -433,24 +438,24 @@ export function WaMedia({ m, onOpen }: { m: Pick<Msg, 'id' | 'type' | 'text' | '
     const alt = m.text && !PLACEHOLDERS.test(m.text) ? m.text : 'Photo';
     if (url && onOpen) {
       return (
-        <button type="button" className="wa-media-img" onClick={onOpen} title="Open">
+        <button type="button" className="wa-media-img" onClick={onOpen} title={tx("Open")}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a private blob, not a page image */}
           <img src={url} alt={alt} />
         </button>
       );
     }
     return url
-      ? <a className="wa-media-img" href={url} target="_blank" rel="noopener noreferrer" title="Open full size">
+      ? <a className="wa-media-img" href={url} target="_blank" rel="noopener noreferrer" title={tx("Open full size")}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a private blob, not a page image */}
         <img src={url} alt={alt} /></a>
-      : <span className="wa-media-img is-loading" aria-label="Loading the photo" />;
+      : <span className="wa-media-img is-loading" aria-label={tx("Loading the photo")} />;
   }
   if (url && kind === 'video') return <video className="wa-media-video" src={url} controls preload="metadata" />;
   if (url && kind === 'audio') return <audio className="wa-media-audio" src={url} controls />;
   return (
     <button type="button" className="crm-btn is-secondary is-sm wa-media-btn" disabled={state === 'loading'} onClick={() => (onOpen && kind === 'file' ? onOpen() : void (kind === 'file' ? openFile() : load()))}>
       {kind === 'video' ? <Play size={14} aria-hidden /> : kind === 'audio' ? <Play size={14} aria-hidden /> : <Download size={14} aria-hidden />}
-      {state === 'loading' ? 'Opening…' : kind === 'video' ? 'Play video' : kind === 'audio' ? 'Play voice message' : `Open ${m.media?.file || 'document'}`}
+      {state === 'loading' ? tx("Opening…") : kind === 'video' ? tx("Play video") : kind === 'audio' ? tx("Play voice message") : tx("Open {a}", { a: m.media?.file || 'document' })}
     </button>
   );
 }

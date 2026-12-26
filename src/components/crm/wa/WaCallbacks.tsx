@@ -7,6 +7,7 @@ import { Empty, ErrorBox, friendlyError, Modal, Pill, Skeleton } from '@/compone
 import { showPhone, when } from './shared';
 import { doc, Doc } from '@/lib/crm/access';
 
+import { t as tx, useLang } from '@/lib/i18n';
 export interface LabelOption { key: string; label: string; hint: string }
 export interface OpenCallBack { id: string; dueAt: string; reason: string; late: boolean; assignedTo?: string | null; createdBy?: string | null }
 
@@ -30,6 +31,7 @@ function localIn(hours: number) {
 
 /** Puts someone on the call-back list from a chat. */
 export function CallBackForm({ phone, name, onClose, onDone }: { phone: string; name: string; onClose: () => void; onDone: (msg: string) => void }) {
+  useLang();
   const [reason, setReason] = useState('');
   const [due, setDue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,23 +40,23 @@ export function CallBackForm({ phone, name, onClose, onDone }: { phone: string; 
     setBusy(true); setErr(null);
     try {
       const r = await crm.post<{ dueAt: string; merged: boolean }>('/api/v1/callbacks', { phone, name, reason: reason.trim(), dueAt: due ? `${due}:00+05:30` : undefined });
-      onDone(r.merged ? `Added to the call back already open (${byWhen(r.dueAt)}).` : `On the call-back list, ${byWhen(r.dueAt)}.`);
+      onDone(r.merged ? tx("Added to the call back already open ({a}).", { a: byWhen(r.dueAt) }) : tx("On the call-back list, {a}.", { a: byWhen(r.dueAt) }));
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };
   return (
-    <Modal title={`Call back ${name}`} onClose={onClose}
+    <Modal title={tx("Call back {a}", { a: name })} onClose={onClose}
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" disabled={busy || !reason.trim()} onClick={() => void save()}><PhoneCall size={15} aria-hidden /> Add</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" disabled={busy || !reason.trim()} onClick={() => void save()}><PhoneCall size={15} aria-hidden />{" "}{tx("Add")}</button>
       </>}>
       <div className="wa-cb-form">
-        <label className="crm-field"><span>Why to call</span>
-          <input className="crm-input" value={reason} maxLength={300} autoFocus placeholder="e.g. Wants to know about the stone operation cost" onChange={(e) => setReason(e.target.value)} />
+        <label className="crm-field"><span>{tx("Why to call")}</span>
+          <input className="crm-input" value={reason} maxLength={300} autoFocus placeholder={tx("e.g. Wants to know about the stone operation cost")} onChange={(e) => setReason(e.target.value)} />
         </label>
         <label className="crm-field"><span>Call by (leave empty for 2 hours from now, or 10 am tomorrow after 5 pm)</span>
           <input className="crm-input" type="datetime-local" value={due} min={localIn(0)} onChange={(e) => setDue(e.target.value)} />
         </label>
-        <p className="crm-sub">Never write a test result or condition here: the reason shows on the Today page and in notifications.</p>
+        <p className="crm-sub">{tx("Never write a test result or condition here: the reason shows on the Today page and in notifications.")}</p>
         {err && <ErrorBox message={err} />}
       </div>
     </Modal>
@@ -71,6 +73,7 @@ const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0
  * confirmation with the map pin, the chat's labels and the doctor's alert. Shows what each step did.
  */
 export function BookVisitForm({ phone, name, onClose, onDone }: { phone: string; name: string; onClose: () => void; onDone: (msg: string) => void }) {
+  useLang();
   const [f, setF] = useState({ name: name.startsWith('+') ? '' : name, age: '', sex: '', date: '', time: '', place: 'purnia', reason: '', confirm: true, alertDoctor: true });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -85,41 +88,41 @@ export function BookVisitForm({ phone, name, onClose, onDone }: { phone: string;
         place: f.place, reason: f.reason.trim() || undefined, confirm: f.confirm, alertDoctor: f.alertDoctor, force,
       });
       setRes(r);
-      if (r.outcome === 'booked' && !r.steps.some((s) => s.status === 'failed')) onDone('Booked. ' + (r.steps.find((s) => s.step === 'confirmation')?.status === 'done' ? 'Confirmation sent.' : ''));
+      if (r.outcome === 'booked' && !r.steps.some((s) => s.status === 'failed')) onDone('Booked. ' + (r.steps.find((s) => s.step === 'confirmation')?.status === 'done' ? tx("Confirmation sent.") : ''));
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };
   return (
-    <Modal title={`Book a visit for ${name}`} onClose={onClose}
-      actions={res ? <button type="button" className="crm-btn" onClick={() => onDone(res.outcome === 'booked' ? 'Booked.' : res.message ?? 'Not booked.')}>Close</button> : <>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" disabled={busy || f.name.trim().length < 2 || !f.date || !friday} onClick={() => void book()}><CalendarPlus size={15} aria-hidden /> Book</button>
+    <Modal title={tx("Book a visit for {a}", { a: name })} onClose={onClose}
+      actions={res ? <button type="button" className="crm-btn" onClick={() => onDone(res.outcome === 'booked' ? tx("Booked.") : res.message ?? tx("Not booked."))}>{tx("Close")}</button> : <>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" disabled={busy || f.name.trim().length < 2 || !f.date || !friday} onClick={() => void book()}><CalendarPlus size={15} aria-hidden />{" "}{tx("Book")}</button>
       </>}>
       {res ? (
         <div className="wa-cb-form">
           {res.message && <p className={res.outcome === 'booked' ? 'crm-sub' : 'wa-book-warn'}>{res.message}</p>}
           <ul className="wa-book-steps">
             {res.steps.map((s) => (
-              <li key={s.step} className={`is-${s.status}`}><Pill tone={s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : 'neutral'}>{STEP_LABEL[s.step] ?? s.step}</Pill> <span>{s.detail}</span></li>
+              <li key={s.step} className={`is-${s.status}`}><Pill tone={s.status === 'done' ? 'ok' : s.status === 'failed' ? 'bad' : 'neutral'}>{tx(STEP_LABEL[s.step] ?? s.step)}</Pill> <span>{s.detail}</span></li>
             ))}
           </ul>
-          {res.outcome === 'needs_confirm' && <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => { setRes(null); void book(true); }}>Book anyway</button>}
+          {res.outcome === 'needs_confirm' && <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => { setRes(null); void book(true); }}>{tx("Book anyway")}</button>}
         </div>
       ) : (
         <div className="wa-cb-form">
           <div className="wa-book-grid">
-            <label className="crm-field"><span>Patient&apos;s name</span><input className="crm-input" value={f.name} maxLength={80} autoFocus onChange={(e) => set('name', e.target.value)} /></label>
-            <label className="crm-field"><span>Age</span><input className="crm-input" inputMode="numeric" value={f.age} maxLength={3} onChange={(e) => set('age', e.target.value.replace(/\D/g, ''))} /></label>
-            <label className="crm-field"><span>Male or female</span>
-              <select className="crm-select" value={f.sex} onChange={(e) => set('sex', e.target.value)}><option value="">Not given</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></label>
-            <label className="crm-field"><span>Where</span>
-              <select className="crm-select" value={f.place} onChange={(e) => set('place', e.target.value)}><option value="purnia">Purnia OPD (1HMS)</option><option value="kishanganj">Kishanganj, Fridays 2–6 pm</option></select></label>
-            <label className="crm-field"><span>Day</span><input className="crm-input" type="date" value={f.date} min={istToday()} onChange={(e) => set('date', e.target.value)} /></label>
+            <label className="crm-field"><span>{tx("Patient's name")}</span><input className="crm-input" value={f.name} maxLength={80} autoFocus onChange={(e) => set('name', e.target.value)} /></label>
+            <label className="crm-field"><span>{tx("Age")}</span><input className="crm-input" inputMode="numeric" value={f.age} maxLength={3} onChange={(e) => set('age', e.target.value.replace(/\D/g, ''))} /></label>
+            <label className="crm-field"><span>{tx("Male or female")}</span>
+              <select className="crm-select" value={f.sex} onChange={(e) => set('sex', e.target.value)}><option value="">{tx("Not given")}</option><option value="M">{tx("Male")}</option><option value="F">{tx("Female")}</option><option value="O">{tx("Other")}</option></select></label>
+            <label className="crm-field"><span>{tx("Where")}</span>
+              <select className="crm-select" value={f.place} onChange={(e) => set('place', e.target.value)}><option value="purnia">Purnia OPD (1HMS)</option><option value="kishanganj">{tx("Kishanganj, Fridays 2–6 pm")}</option></select></label>
+            <label className="crm-field"><span>{tx("Day")}</span><input className="crm-input" type="date" value={f.date} min={istToday()} onChange={(e) => set('date', e.target.value)} /></label>
             <label className="crm-field"><span>Time (optional)</span><input className="crm-input" type="time" value={f.time} onChange={(e) => set('time', e.target.value)} /></label>
           </div>
-          {!friday && <p className="wa-book-warn">{Doc()} is in Kishanganj only on Fridays.</p>}
-          <label className="crm-field"><span>Problem, in plain words (for the doctor)</span><input className="crm-input" value={f.reason} maxLength={200} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. Pathri, dard 2 hafte se" /></label>
+          {!friday && <p className="wa-book-warn">{Doc()}{tx(" is in Kishanganj only on Fridays.")}</p>}
+          <label className="crm-field"><span>Problem, in plain words (for the doctor)</span><input className="crm-input" value={f.reason} maxLength={200} onChange={(e) => set('reason', e.target.value)} placeholder={tx("e.g. Pathri, dard 2 hafte se")} /></label>
           <label className="wa-book-check"><input type="checkbox" checked={f.confirm} onChange={(e) => set('confirm', e.target.checked)} /> Send the confirmation on WhatsApp (with the address and map pin for Purnia)</label>
-          <label className="wa-book-check"><input type="checkbox" checked={f.alertDoctor} onChange={(e) => set('alertDoctor', e.target.checked)} /> Tell {doc()} about the visit</label>
+          <label className="wa-book-check"><input type="checkbox" checked={f.alertDoctor} onChange={(e) => set('alertDoctor', e.target.checked)} />{' '}{tx("Tell {a} about the visit", { a: doc() })}</label>
           {err && <ErrorBox message={err} />}
         </div>
       )}
@@ -135,6 +138,7 @@ export function ChatNotes({ phone, name, labels, notes, options, callBack, onCha
   phone: string; name: string; labels: string[]; notes?: string | null; options: LabelOption[]; callBack?: OpenCallBack | null;
   onChanged: () => void; toast: (m: string) => void;
 }) {
+  useLang();
   const enc = encodeURIComponent(phone);
   const [open, setOpen] = useState(false);
   const [line, setLine] = useState('');
@@ -154,45 +158,45 @@ export function ChatNotes({ phone, name, labels, notes, options, callBack, onCha
     <div className="wa-notes">
       <div className="wa-notes-row">
         <Tag size={14} aria-hidden className="wa-notes-ic" />
-        {labels.length === 0 && <span className="crm-sub">No labels</span>}
+        {labels.length === 0 && <span className="crm-sub">{tx("No labels")}</span>}
         {labels.map((l) => (
           <span key={l} className="wa-label" title={options.find((o) => o.key === l)?.hint}>
             <Pill tone={labelTone(l)}>{labelText(l, options)}</Pill>
-            <button type="button" aria-label={`Take off ${labelText(l, options)}`} disabled={busy} onClick={() => void patch({ removeLabels: [l] })}><X size={12} /></button>
+            <button type="button" aria-label={tx("Take off {a}", { a: labelText(l, options) })} disabled={busy} onClick={() => void patch({ removeLabels: [l] })}><X size={12} /></button>
           </span>
         ))}
         {adding ? (
           <select className="crm-select wa-label-pick" autoFocus value="" disabled={busy}
             onBlur={() => setAdding(false)}
             onChange={(e) => { const v = e.target.value; setAdding(false); if (v) void patch({ addLabels: [v] }); }}>
-            <option value="">Add a label…</option>
-            {spare.map((o) => <option key={o.key} value={o.key}>{o.label}: {o.hint}</option>)}
+            <option value="">{tx("Add a label…")}</option>
+            {spare.map((o) => <option key={o.key} value={o.key}>{tx(o.label)}: {o.hint}</option>)}
           </select>
-        ) : <button type="button" className="nt-link" disabled={busy} onClick={() => setAdding(true)}><Plus size={13} aria-hidden /> Label</button>}
+        ) : <button type="button" className="nt-link" disabled={busy} onClick={() => setAdding(true)}><Plus size={13} aria-hidden />{" "}{tx("Label")}</button>}
         <span className="wa-notes-sp" />
         {callBack ? (
           <span className={`wa-cb-chip${callBack.late ? ' is-late' : ''}`} title={callBack.reason}>
-            <PhoneCall size={13} aria-hidden /> {callBack.late ? 'Late: call back' : 'Call back'} {byWhen(callBack.dueAt)}
+            <PhoneCall size={13} aria-hidden /> {callBack.late ? tx("Late: call back") : tx("Call back")} {byWhen(callBack.dueAt)}
             <button type="button" className="nt-link" disabled={busy} onClick={() => {
               const outcome = window.prompt('Called them? Write what happened in a line (optional).');
               if (outcome === null) return;
               void run(() => crm.post(`/api/v1/callbacks/${callBack.id}/done`, { outcome }), 'Call back done.');
-            }}><CheckCircle2 size={13} aria-hidden /> Done</button>
+            }}><CheckCircle2 size={13} aria-hidden />{" "}{tx("Done")}</button>
           </span>
-        ) : <button type="button" className="nt-link" disabled={busy} onClick={() => setCalling(true)}><PhoneCall size={13} aria-hidden /> Call back</button>}
-        <button type="button" className="nt-link" disabled={busy} onClick={() => setBooking(true)}><CalendarPlus size={13} aria-hidden /> Book visit</button>
+        ) : <button type="button" className="nt-link" disabled={busy} onClick={() => setCalling(true)}><PhoneCall size={13} aria-hidden />{" "}{tx("Call back")}</button>}
+        <button type="button" className="nt-link" disabled={busy} onClick={() => setBooking(true)}><CalendarPlus size={13} aria-hidden />{" "}{tx("Book visit")}</button>
         <button type="button" className="nt-link" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <NotebookPen size={13} aria-hidden /> Notes{lines.length ? ` (${lines.length})` : ''}
+          <NotebookPen size={13} aria-hidden />{tx(" Notes")}{lines.length ? ` (${lines.length})` : ''}
         </button>
       </div>
       {open && (
         <div className="wa-notes-body">
-          {lines.length === 0 ? <p className="crm-sub">No notes yet. Add what the next person should know: what they want, a day they mentioned, who the patient is.</p>
+          {lines.length === 0 ? <p className="crm-sub">{tx("No notes yet. Add what the next person should know: what they want, a day they mentioned, who the patient is.")}</p>
             : <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           <div className="wa-notes-add">
-            <input className="crm-input" value={line} maxLength={300} placeholder="Add a line, e.g. Father is the patient, wants Friday" onChange={(e) => setLine(e.target.value)}
+            <input className="crm-input" value={line} maxLength={300} placeholder={tx("Add a line, e.g. Father is the patient, wants Friday")} onChange={(e) => setLine(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && line.trim()) { e.preventDefault(); void patch({ addNote: line.trim() }, 'Note added.').then(() => setLine('')); } }} />
-            <button type="button" className="crm-btn is-sm" disabled={busy || !line.trim()} onClick={() => void patch({ addNote: line.trim() }, 'Note added.').then(() => setLine(''))}>Add</button>
+            <button type="button" className="crm-btn is-sm" disabled={busy || !line.trim()} onClick={() => void patch({ addNote: line.trim() }, 'Note added.').then(() => setLine(''))}>{tx("Add")}</button>
           </div>
         </div>
       )}
@@ -214,6 +218,7 @@ const CB_FILTERS = [
 
 /** The call-back list: everyone the team promised to phone, soonest first. */
 export function WaCallbacks({ onOpen, toast }: { onOpen: (phone: string) => void; toast: (m: string) => void }) {
+  useLang();
   const [filter, setFilter] = useState<string>('open');
   const [res, setRes] = useState<CbRes | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -231,7 +236,7 @@ export function WaCallbacks({ onOpen, toast }: { onOpen: (phone: string) => void
     const outcome = window.prompt(how === 'done' ? `Called ${c.name}? Write what happened in a line (optional).` : `Why is the call to ${c.name} not needed? (optional)`);
     if (outcome === null) return;
     setBusy(c.id);
-    try { await crm.post(`/api/v1/callbacks/${c.id}/${how}`, { outcome }); toast(how === 'done' ? 'Done.' : 'Taken off the list.'); await load(); }
+    try { await crm.post(`/api/v1/callbacks/${c.id}/${how}`, { outcome }); toast(how === 'done' ? tx("Done.") : tx("Taken off the list.")); await load(); }
     catch (e) { toast(friendlyError(e)); } finally { setBusy(null); }
   };
 
@@ -239,41 +244,41 @@ export function WaCallbacks({ onOpen, toast }: { onOpen: (phone: string) => void
     <section className="crm-card wa-cb">
       <div className="wa-cb-head">
         <div>
-          <h2 className="crm-h">Call back</h2>
-          <p className="crm-sub">People the team promised to phone, from the WhatsApp desk or Claude&apos;s replies. Late ones are flagged to the desk.</p>
+          <h2 className="crm-h">{tx("Call back")}</h2>
+          <p className="crm-sub">{tx("People the team promised to phone, from the WhatsApp desk or Claude's replies. Late ones are flagged to the desk.")}</p>
         </div>
         <div className="crm-chips" role="tablist">
           {CB_FILTERS.map((f) => (
             <button key={f.key} type="button" role="tab" className="crm-chip" aria-selected={filter === f.key} onClick={() => setFilter(f.key)}>
-              {f.label}{f.key !== 'done' && res?.counts[f.key as keyof CbRes['counts']] ? <span className="ld-chip-n">{res.counts[f.key as keyof CbRes['counts']]}</span> : null}
+              {tx(f.label)}{f.key !== 'done' && res?.counts[f.key as keyof CbRes['counts']] ? <span className="ld-chip-n">{res.counts[f.key as keyof CbRes['counts']]}</span> : null}
             </button>
           ))}
         </div>
       </div>
       {error && <ErrorBox message={error} onRetry={load} />}
       {!res ? <Skeleton h={240} /> : res.items.length === 0 ? (
-        <Empty title={filter === 'open' ? 'Nobody to call back' : 'Nothing here'}><span className="crm-sub">When someone is told the team will call, they appear here until a call is made.</span></Empty>
+        <Empty title={filter === 'open' ? tx("Nobody to call back") : tx("Nothing here")}><span className="crm-sub">{tx("When someone is told the team will call, they appear here until a call is made.")}</span></Empty>
       ) : (
         <ul className="wa-cb-list">
           {res.items.map((c) => (
             <li key={c.id} className={c.late ? 'is-late' : undefined}>
               <div className="wa-cb-main">
                 <strong>{c.name || showPhone(c.phone)}</strong>
-                <span className="crm-cell-sub">{showPhone(c.phone)}{c.assignedName ? ` · ${c.assignedName}` : ''}{c.createdBy ? ` · added by ${c.createdBy}` : ''}</span>
+                <span className="crm-cell-sub">{showPhone(c.phone)}{c.assignedName ? ` · ${c.assignedName}` : ''}{c.createdBy ? tx(" · added by {a}", { a: c.createdBy }) : ''}</span>
                 <span className="wa-cb-reason">{c.reason}</span>
                 {c.status !== 'open' && c.outcome && <span className="crm-sub">Outcome: {c.outcome}{c.doneBy ? ` (${c.doneBy})` : ''}</span>}
               </div>
               <div className="wa-cb-when">
                 {c.status === 'open'
-                  ? <Pill tone={c.late ? 'bad' : 'warn'}>{c.late ? 'Late, was due ' : 'Due '}{byWhen(c.dueAt).replace('by ', '')}</Pill>
-                  : <Pill tone={c.status === 'done' ? 'ok' : 'neutral'}>{c.status === 'done' ? 'Called' : 'Dropped'} {c.doneAt ? when(c.doneAt) : ''}</Pill>}
+                  ? <Pill tone={c.late ? 'bad' : 'warn'}>{c.late ? tx("Late, was due ") : tx("Due ")}{byWhen(c.dueAt).replace('by ', '')}</Pill>
+                  : <Pill tone={c.status === 'done' ? 'ok' : 'neutral'}>{c.status === 'done' ? tx("Called") : tx("Dropped")} {c.doneAt ? when(c.doneAt) : ''}</Pill>}
               </div>
               <div className="wa-cb-acts">
-                <a className="crm-btn is-sm" href={`tel:+${c.phone}`}><PhoneCall size={14} aria-hidden /> Call</a>
-                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => onOpen(c.phone)}><MessageCircle size={14} aria-hidden /> Chat</button>
+                <a className="crm-btn is-sm" href={`tel:+${c.phone}`}><PhoneCall size={14} aria-hidden />{" "}{tx("Call")}</a>
+                <button type="button" className="crm-btn is-secondary is-sm" onClick={() => onOpen(c.phone)}><MessageCircle size={14} aria-hidden />{" "}{tx("Chat")}</button>
                 {c.status === 'open' && <>
-                  <button type="button" className="crm-btn is-secondary is-sm" disabled={busy === c.id} onClick={() => void close(c, 'done')}><CheckCircle2 size={14} aria-hidden /> Done</button>
-                  <button type="button" className="nt-link" disabled={busy === c.id} onClick={() => void close(c, 'cancel')}>Not needed</button>
+                  <button type="button" className="crm-btn is-secondary is-sm" disabled={busy === c.id} onClick={() => void close(c, 'done')}><CheckCircle2 size={14} aria-hidden />{" "}{tx("Done")}</button>
+                  <button type="button" className="nt-link" disabled={busy === c.id} onClick={() => void close(c, 'cancel')}>{tx("Not needed")}</button>
                 </>}
               </div>
             </li>

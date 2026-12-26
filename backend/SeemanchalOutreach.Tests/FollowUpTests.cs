@@ -70,5 +70,15 @@ namespace SeemanchalOutreach.Tests
             Assert.True(FollowUps.IsStage("estimate"));
             Assert.False(FollowUps.IsStage("maybe"));
         }
+    
+        /// <summary>Meta refuses a button with a variable, a newline, an emoji or formatting characters (nx_follow_up was refused for its 📅).</summary>
+        [Fact]
+        public void Pack_buttons_are_plain_text()
+        {
+            foreach (var (t, _) in WhatsAppTemplatesController.Pack("Glisan Akbari Hospital"))
+                foreach (var b in t.Buttons ?? new())
+                    Assert.Matches(@"^[\p{L}\p{M}\p{N} .,?!'’-]{1,25}$", b.Text ?? "");
+        }
     }
+
 }

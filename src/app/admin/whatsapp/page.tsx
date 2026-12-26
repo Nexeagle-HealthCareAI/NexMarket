@@ -17,6 +17,7 @@ import { WaBilling } from '@/components/crm/wa/WaBilling';
 import { WaCallbacks } from '@/components/crm/wa/WaCallbacks';
 import { showPhone, when, type WaStatus } from '@/components/crm/wa/shared';
 
+import { t as tx, useLang } from '@/lib/i18n';
 /** Who sees each tab: everyone on the WhatsApp page, those who can open broadcasts, those who manage WhatsApp, or only admins. */
 const TABS = [
   { key: 'inbox', label: 'Inbox', icon: Inbox, who: 'all' },
@@ -32,6 +33,7 @@ const TABS = [
 ] as const;
 
 export default function WhatsAppHubWrap() {
+  useLang();
   return (
     <Suspense fallback={<main className="crm-page"><Skeleton h={520} /></main>}>
       <WhatsAppHub />
@@ -41,6 +43,7 @@ export default function WhatsAppHubWrap() {
 
 /** Everything WhatsApp in one place: conversations, broadcasts, every message, templates, rules and setup. */
 function WhatsAppHub() {
+  useLang();
   const params = useSearchParams();
   const router = useRouter();
   const { access } = useAccess();
@@ -76,7 +79,7 @@ function WhatsAppHub() {
     try {
       await crm.post('/api/v1/whatsapp/pause', { paused: !status.paused });
       await loadStatus();
-      showToast(status.paused ? 'WhatsApp sending is back on.' : 'All WhatsApp sending is paused.');
+      showToast(status.paused ? tx("WhatsApp sending is back on.") : tx("All WhatsApp sending is paused."));
     } catch (e) { showToast(friendlyError(e)); } finally { setBusy(false); }
   };
   const bill = status?.billing;
@@ -85,18 +88,18 @@ function WhatsAppHub() {
 
   return (
     <main className={`crm-page wh-page${(tab === 'inbox' || tab === 'leads') && selected ? ' ld-page has-sel' : ''}`}>
-      <PageHead title="WhatsApp" sub={status?.displayPhone ? `${status.hospital} · ${showPhone(status.displayPhone)}` : 'Everything WhatsApp in one place: conversations, broadcasts, every message, templates, rules and setup.'}
-        badge={status ? (!status.connected ? <Pill tone="warn" dot>Not connected</Pill> : status.paused ? <Pill tone="bad" dot>Sending paused</Pill> : <Pill tone="ok" dot>Live</Pill>) : undefined}>
+      <PageHead title={tx("WhatsApp")} sub={status?.displayPhone ? `${status.hospital} · ${showPhone(status.displayPhone)}` : tx('Everything WhatsApp in one place: conversations, broadcasts, every message, templates, rules and setup.')}
+        badge={status ? (!status.connected ? <Pill tone="warn" dot>{tx("Not connected")}</Pill> : status.paused ? <Pill tone="bad" dot>{tx("Sending paused")}</Pill> : <Pill tone="ok" dot>{tx("Live")}</Pill>) : undefined}>
         <div className="wh-controls">
           {status && status.dailyLimit > 0 && (
-            <div className="wh-meter" title="Template messages (broadcasts, follow-ups) sent today against the daily limit">
-              <span><strong>{status.templatesToday}</strong> / {status.dailyLimit} templates today</span>
+            <div className="wh-meter" title={tx("Template messages (broadcasts, follow-ups) sent today against the daily limit")}>
+              <span><strong>{status.templatesToday}</strong> / {status.dailyLimit}{tx(" templates today")}</span>
               <span className="wh-meter-bar"><span style={{ width: `${used}%` }} className={used >= 90 ? 'is-high' : undefined} /></span>
             </div>
           )}
           {status?.canManage && status.connected && (
             <button type="button" className={`crm-btn ${status.paused ? '' : 'is-secondary'}`} disabled={busy} onClick={() => void togglePause()}>
-              {status.paused ? <><Play size={16} aria-hidden /> Resume sending</> : <><Pause size={16} aria-hidden /> Pause all sending</>}
+              {status.paused ? <><Play size={16} aria-hidden />{" "}{tx("Resume sending")}</> : <><Pause size={16} aria-hidden />{" "}{tx("Pause all sending")}</>}
             </button>
           )}
         </div>
@@ -106,28 +109,28 @@ function WhatsAppHub() {
         {status?.paused && (
           <div className="wh-paused">
             <Pause size={18} aria-hidden />
-            <span><strong>Nothing is going out on WhatsApp.</strong> Replies, instant replies, broadcasts and follow-ups are held{status.pausedBy ? ` (paused by ${status.pausedBy}${status.pausedAt ? `, ${when(status.pausedAt)}` : ''})` : ''}. Incoming messages still arrive.</span>
+            <span><strong>{tx("Nothing is going out on WhatsApp.")}</strong>{' '}{tx('Replies, instant replies, broadcasts and follow-ups are held{a}. Incoming messages still arrive.', { a: status.pausedBy ? ` (${tx('paused by {a}', { a: status.pausedBy + (status.pausedAt ? `, ${when(status.pausedAt)}` : '') })})` : '' })}</span>
           </div>
         )}
         {bill && billPct >= bill.alertPercent && tab !== 'billing' && (
           <div className={billPct >= 100 ? 'wh-paused' : 'ld-banner'}>
             <AlertTriangle size={18} aria-hidden />
             <span>
-              <strong>{billPct >= 100 ? 'This month’s WhatsApp budget is spent.' : `${billPct}% of this month’s WhatsApp budget is spent.`}</strong>{' '}
-              {billPct >= 100 && bill.stopAtBudget ? 'Broadcasts and follow-up templates are on hold. ' : ''}
-              <button type="button" className="wa-link" style={{ lineHeight: 'inherit' }} onClick={() => go({ tab: 'billing', c: null })}>See billing →</button>
+              <strong>{billPct >= 100 ? tx('This month’s WhatsApp budget is spent.') : tx("{a}% of this month’s WhatsApp budget is spent.", { a: billPct })}</strong>{' '}
+              {billPct >= 100 && bill.stopAtBudget ? tx('Broadcasts and follow-up templates are on hold.') + ' ' : ''}
+              <button type="button" className="wa-link" style={{ lineHeight: 'inherit' }} onClick={() => go({ tab: 'billing', c: null })}>{tx("See billing →")}</button>
             </span>
           </div>
         )}
         {status && !status.connected && tab !== 'setup' && (
-          <div className="ld-banner"><span><strong>WhatsApp isn&apos;t connected yet.</strong> {status.isAdmin ? <button type="button" className="wa-link" style={{ lineHeight: 'inherit' }} onClick={() => go({ tab: 'setup', c: null })}>Connect it in Account setup →</button> : 'An admin can connect it in the Account setup tab.'}</span></div>
+          <div className="ld-banner"><span><strong>{tx("WhatsApp isn't connected yet.")}</strong> {status.isAdmin ? <button type="button" className="wa-link" style={{ lineHeight: 'inherit' }} onClick={() => go({ tab: 'setup', c: null })}>{tx("Connect it in Account setup →")}</button> : tx('An admin can connect it in the Account setup tab.')}</span></div>
         )}
-        <nav className="crm-tabs wh-tabs" role="tablist" aria-label="WhatsApp">
+        <nav className="crm-tabs wh-tabs" role="tablist" aria-label={tx("WhatsApp")}>
           {tabs.map((t) => {
             const Icon = t.icon;
             return (
               <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => go({ tab: t.key, c: null })}>
-                <Icon size={15} aria-hidden /> {t.label}
+                <Icon size={15} aria-hidden /> {tx(t.label)}
                 {t.key === 'inbox' && status?.unread ? <span className="ld-tab-n is-hot">{status.unread}</span> : null}
               </button>
             );

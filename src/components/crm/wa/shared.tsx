@@ -5,6 +5,7 @@ import { Send } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { friendlyError, Modal, Skeleton } from '@/components/crm/ui';
 
+import { t as tx, useLang } from '@/lib/i18n';
 export interface WaButton { type: string; text: string; url?: string | null; phone?: string | null }
 export interface WaTemplate {
   id?: string | null; name: string; language: string; status: string; category: string; reason?: string | null;
@@ -26,7 +27,7 @@ export function when(iso: string) {
 }
 export function dayLabel(iso: string) {
   const d = istDay(iso), today = istDay(new Date().toISOString()), y = istDay(new Date(Date.now() - 864e5).toISOString());
-  return d === today ? 'Today' : d === y ? 'Yesterday' : new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+  return d === today ? tx("Today") : d === y ? tx("Yesterday") : new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
 }
 export const showPhone = (p: string) => (p.length === 12 && p.startsWith('91') ? `+91 ${p.slice(2, 7)} ${p.slice(7)}` : p);
 
@@ -38,10 +39,11 @@ export function fill(body: string, values: string[]) {
 export const SOURCE_LABEL: Record<string, string> = {
   in: 'Received', inbox: 'Inbox reply', lead: 'Leads inbox', auto: 'Instant reply', followup: 'Follow-up', broadcast: 'Broadcast', test: 'Test', resend: 'Sent again',
 };
-export const sourceLabel = (s: string) => (s.startsWith('rule:') ? 'Keyword reply' : SOURCE_LABEL[s] ?? s);
+export const sourceLabel = (s: string) => (s.startsWith('rule:') ? tx("Keyword reply") : SOURCE_LABEL[s] ?? s);
 
 /** How a template looks on the phone. */
 export function TemplateBubble({ t, values }: { t: Pick<WaTemplate, 'header' | 'body' | 'footer' | 'buttons'>; values?: string[] }) {
+  useLang();
   return (
     <div className="wt-bubble">
       {t.header && <strong className="wt-bubble-head">{t.header}</strong>}
@@ -59,6 +61,7 @@ export function TemplateSender({ title, onClose, onSend, askPhone, defaultName }
   title: string; onClose: () => void; askPhone?: boolean; defaultName?: string;
   onSend: (body: { template: string; language: string; values: string[]; preview: string; phone?: string; name?: string }) => Promise<void>;
 }) {
+  useLang();
   const [list, setList] = useState<WaTemplate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pick, setPick] = useState('');
@@ -92,13 +95,13 @@ export function TemplateSender({ title, onClose, onSend, askPhone, defaultName }
   return (
     <Modal title={title} onClose={onClose} wide
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" disabled={!ok || busy} onClick={() => void send()}><Send size={16} aria-hidden /> {busy ? 'Sending…' : 'Send'}</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" disabled={!ok || busy} onClick={() => void send()}><Send size={16} aria-hidden /> {busy ? tx("Sending…") : tx("Send")}</button>
       </>}>
       {askPhone && (
         <div className="ld-form">
-          <label className="crm-field">Mobile number
-            <input className="crm-input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="10 digits" autoFocus />
+          <label className="crm-field">{tx("Mobile number")}
+            <input className="crm-input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={tx("10 digits")} autoFocus />
           </label>
           <label className="crm-field">Name (optional)
             <input className="crm-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
@@ -106,28 +109,28 @@ export function TemplateSender({ title, onClose, onSend, askPhone, defaultName }
         </div>
       )}
       {!list && !error ? <Skeleton h={120} /> : (
-        <label className="crm-field">Approved template
+        <label className="crm-field">{tx("Approved template")}
           <select className="crm-select" value={pick} onChange={(e) => choose(e.target.value)}>
-            <option value="">Choose…</option>
+            <option value="">{tx("Choose…")}</option>
             {(list ?? []).map((x) => <option key={`${x.name}|${x.language}`} value={`${x.name}|${x.language}`}>{x.name} · {x.language} · {x.category.toLowerCase()}</option>)}
           </select>
         </label>
       )}
-      {list && list.length === 0 && <span className="crm-sub">No approved templates yet. Create one in WhatsApp → Templates.</span>}
+      {list && list.length === 0 && <span className="crm-sub">{tx("No approved templates yet. Create one in WhatsApp → Templates.")}</span>}
       {t && (
         <div className="wt-send">
           <div className="wt-send-fields">
             {values.map((v, i) => (
-              <label key={i} className="crm-field">Blank {`{{${i + 1}}}`}{t.examples[i] ? <span className="crm-sub" style={{ fontWeight: 400 }}> e.g. {t.examples[i]}</span> : null}
+              <label key={i} className="crm-field">{tx("Blank ")}{`{{${i + 1}}}`}{t.examples[i] ? <span className="crm-sub" style={{ fontWeight: 400 }}> e.g. {t.examples[i]}</span> : null}
                 <input className="crm-input" value={v} maxLength={500} onChange={(e) => setValues((x) => x.map((y, j) => (j === i ? e.target.value : y)))} />
               </label>
             ))}
-            {values.length === 0 && <span className="crm-sub">This template has no blanks to fill.</span>}
+            {values.length === 0 && <span className="crm-sub">{tx("This template has no blanks to fill.")}</span>}
           </div>
-          <div className="wt-send-preview"><span className="crm-sub">Preview</span><TemplateBubble t={t} values={values} /></div>
+          <div className="wt-send-preview"><span className="crm-sub">{tx("Preview")}</span><TemplateBubble t={t} values={values} /></div>
         </div>
       )}
-      {t?.category === 'MARKETING' && <span className="crm-sub" style={{ fontSize: 12 }}>Marketing templates are charged by Meta per message.</span>}
+      {t?.category === 'MARKETING' && <span className="crm-sub" style={{ fontSize: 12 }}>{tx("Marketing templates are charged by Meta per message.")}</span>}
       {error && <div className="crm-error" role="alert">{error}</div>}
     </Modal>
   );

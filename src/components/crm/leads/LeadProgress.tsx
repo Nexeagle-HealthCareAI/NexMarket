@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, Skeleton, useLoader } from '@/components/crm/ui';
 
+import { t as tx, useLang } from '@/lib/i18n';
 export interface PeriodPick { key: string; from?: string; to?: string }
 
 export const PERIODS: { key: string; label: string }[] = [
@@ -20,21 +21,22 @@ export function periodQuery(p: PeriodPick): string {
 
 /** Today, Yesterday, This week, This month, Last 30 days, or two dates. */
 export function PeriodBar({ value, onChange, label = 'Period' }: { value: PeriodPick; onChange: (p: PeriodPick) => void; label?: string }) {
+  useLang();
   const [today] = useState(() => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10));
   return (
     <div className="crm-chips lp-periods" role="group" aria-label={label}>
       {PERIODS.map((p) => (
         <button key={p.key} type="button" className="crm-chip" aria-pressed={value.key === p.key}
           onClick={() => onChange(p.key === 'custom' ? { key: 'custom', from: value.from ?? today, to: value.to ?? today } : { key: p.key })}>
-          {p.label}
+          {tx(p.label)}
         </button>
       ))}
       {value.key === 'custom' && (
         <span className="lp-dates">
-          <label className="crm-sr" htmlFor="lp-from">From</label>
+          <label className="crm-sr" htmlFor="lp-from">{tx("From")}</label>
           <input id="lp-from" type="date" className="crm-input" max={value.to ?? today} value={value.from ?? ''} onChange={(e) => onChange({ ...value, from: e.target.value })} />
           <span aria-hidden>to</span>
-          <label className="crm-sr" htmlFor="lp-to">To</label>
+          <label className="crm-sr" htmlFor="lp-to">{tx("To")}</label>
           <input id="lp-to" type="date" className="crm-input" min={value.from} max={today} value={value.to ?? ''} onChange={(e) => onChange({ ...value, to: e.target.value })} />
         </span>
       )}
@@ -60,6 +62,7 @@ const mins = (n: number | null) => (n == null ? '–' : n < 60 ? `${n} min` : n 
 const dayName = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 function Stat({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: 'ok' | 'bad' }) {
+  useLang();
   return (
     <div className={`lp-stat${tone ? ` is-${tone}` : ''}`}>
       <span className="lp-stat-label">{label}</span>
@@ -74,6 +77,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string | numb
  * where leads came from, and day by day. Numbers only; open a lead from the list to see its conversation.
  */
 export function LeadProgress({ period }: { period: PeriodPick }) {
+  useLang();
   const q = periodQuery(period);
   const { data, error, loading, reload } = useLoader(() => crm.get<Progress>(`/api/v1/leads/progress?${q}`), [q]);
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
@@ -84,42 +88,42 @@ export function LeadProgress({ period }: { period: PeriodPick }) {
   const maxDay = Math.max(1, ...d.days.map((x) => x.leads));
 
   return (
-    <section className="crm-card lp-wrap" aria-label={`Progress: ${d.period.label}`}>
+    <section className="crm-card lp-wrap" aria-label={tx("Progress: {a}", { a: d.period.label })}>
       <div className="lp-head">
         <h2 className="crm-h" style={{ margin: 0 }}>How it&apos;s going: {d.period.label}</h2>
         <span className="crm-sub">{d.period.from === d.period.to ? dayName(d.period.from) : `${dayName(d.period.from)} to ${dayName(d.period.to)}`}</span>
       </div>
 
       <div className="lp-stats">
-        <Stat label="Leads came in" value={d.leads} sub={`${d.messages.people} people wrote on WhatsApp`} />
-        <Stat label="Replied" value={pct(d.replied, d.leads)} sub={`${d.repliedInTime} within ${d.targetMinutes} min`} />
-        <Stat label="Typical first reply" value={mins(d.medianReplyMinutes)} sub={`Target: ${d.targetMinutes} min`} tone={late ? 'bad' : undefined} />
-        <Stat label="Booked" value={d.moves.appointment ?? 0} sub="Moved to appointment" />
-        <Stat label="Came to the hospital" value={(d.moves.arrived ?? 0) + (d.moves.admitted ?? 0)} sub={`${d.moves.admitted ?? 0} admitted`} tone="ok" />
-        <Stat label="Replies sent" value={d.messages.team} sub={`${d.messages.automatic} automatic`} />
-        <Stat label="Calls and notes" value={d.calls + d.notes} sub={`${d.calls} calls, ${d.notes} notes`} />
-        <Stat label="Not interested" value={d.moves.lost ?? 0} sub={d.reopened ? `${d.reopened} came back` : undefined} />
+        <Stat label={tx("Leads came in")} value={d.leads} sub={tx("{a} people wrote on WhatsApp", { a: d.messages.people })} />
+        <Stat label={tx("Replied")} value={pct(d.replied, d.leads)} sub={tx("{a} within {b} min", { a: d.repliedInTime, b: d.targetMinutes })} />
+        <Stat label={tx("Typical first reply")} value={mins(d.medianReplyMinutes)} sub={tx("Target: {a} min", { a: d.targetMinutes })} tone={late ? 'bad' : undefined} />
+        <Stat label={tx("Booked")} value={d.moves.appointment ?? 0} sub={tx("Moved to appointment")} />
+        <Stat label={tx("Came to the hospital")} value={(d.moves.arrived ?? 0) + (d.moves.admitted ?? 0)} sub={`${d.moves.admitted ?? 0} admitted`} tone="ok" />
+        <Stat label={tx("Replies sent")} value={d.messages.team} sub={`${d.messages.automatic} automatic`} />
+        <Stat label={tx("Calls and notes")} value={d.calls + d.notes} sub={tx("{a} calls, {b} notes", { a: d.calls, b: d.notes })} />
+        <Stat label={tx("Not interested")} value={d.moves.lost ?? 0} sub={d.reopened ? tx("{a} came back", { a: d.reopened }) : undefined} />
       </div>
 
       <div className="lp-now">
         <strong>Right now:</strong>
-        <span>{d.now.open} open leads</span>
-        <span className={d.now.late ? 'is-bad' : undefined}>{d.now.late} waiting over {d.targetMinutes} min</span>
-        <span className={d.now.unassigned ? 'is-warn' : undefined}>{d.now.unassigned} with nobody</span>
-        <span>{d.now.appointments} with an appointment</span>
+        <span>{d.now.open}{tx(" open leads")}</span>
+        <span className={d.now.late ? 'is-bad' : undefined}>{tx("{a} waiting over {b} min", { a: d.now.late, b: d.targetMinutes })}</span>
+        <span className={d.now.unassigned ? 'is-warn' : undefined}>{d.now.unassigned}{tx(" with nobody")}</span>
+        <span>{d.now.appointments}{tx(" with an appointment")}</span>
       </div>
 
       <div className="lp-grid">
         <div>
-          <h3 className="lp-h">Team</h3>
-          {d.team.length === 0 ? <p className="crm-sub">Nobody worked on leads in this period.</p> : (
+          <h3 className="lp-h">{tx("Team")}</h3>
+          {d.team.length === 0 ? <p className="crm-sub">{tx("Nobody worked on leads in this period.")}</p> : (
             <div className="crm-table-wrap">
               <table className="crm-table lp-table">
-                <thead><tr><th>Person</th><th className="is-num">Replies</th><th className="is-num">Calls</th><th className="is-num">Notes</th><th className="is-num">Moves</th><th className="is-num">Booked</th><th className="is-num">Came</th><th className="is-num">Open now</th><th className="is-num">Late now</th></tr></thead>
+                <thead><tr><th>{tx("Person")}</th><th className="is-num">{tx("Replies")}</th><th className="is-num">{tx("Calls")}</th><th className="is-num">{tx("Notes")}</th><th className="is-num">{tx("Moves")}</th><th className="is-num">{tx("Booked")}</th><th className="is-num">{tx("Came")}</th><th className="is-num">{tx("Open now")}</th><th className="is-num">{tx("Late now")}</th></tr></thead>
                 <tbody>
                   {d.team.map((m) => (
                     <tr key={m.agentId}>
-                      <td>{m.name}{m.leadsGiven ? <span className="crm-sub" style={{ display: 'block' }}>{m.leadsGiven} new leads given</span> : null}</td>
+                      <td>{m.name}{m.leadsGiven ? <span className="crm-sub" style={{ display: 'block' }}>{m.leadsGiven}{tx(" new leads given")}</span> : null}</td>
                       <td className="is-num" title={`${m.peopleReplied} people`}>{m.replies}</td>
                       <td className="is-num">{m.calls}</td><td className="is-num">{m.notes}</td><td className="is-num">{m.moves}</td>
                       <td className="is-num">{m.booked}</td><td className="is-num">{m.came}</td><td className="is-num">{m.openNow}</td>
@@ -132,19 +136,19 @@ export function LeadProgress({ period }: { period: PeriodPick }) {
           )}
         </div>
         <div>
-          <h3 className="lp-h">Where they came from</h3>
-          {d.bySource.length === 0 ? <p className="crm-sub">No leads in this period.</p> : (
+          <h3 className="lp-h">{tx("Where they came from")}</h3>
+          {d.bySource.length === 0 ? <p className="crm-sub">{tx("No leads in this period.")}</p> : (
             <div className="crm-table-wrap">
               <table className="crm-table lp-table">
-                <thead><tr><th>Source</th><th className="is-num">Leads</th><th className="is-num">Replied</th><th className="is-num">Booked</th><th className="is-num">Came</th></tr></thead>
-                <tbody>{d.bySource.map((s) => <tr key={s.source}><td>{s.label}</td><td className="is-num">{s.n}</td><td className="is-num">{s.replied}</td><td className="is-num">{s.booked}</td><td className="is-num">{s.came}</td></tr>)}</tbody>
+                <thead><tr><th>{tx("Source")}</th><th className="is-num">{tx("Leads")}</th><th className="is-num">{tx("Replied")}</th><th className="is-num">{tx("Booked")}</th><th className="is-num">{tx("Came")}</th></tr></thead>
+                <tbody>{d.bySource.map((s) => <tr key={s.source}><td>{tx(s.label)}</td><td className="is-num">{s.n}</td><td className="is-num">{s.replied}</td><td className="is-num">{s.booked}</td><td className="is-num">{s.came}</td></tr>)}</tbody>
               </table>
             </div>
           )}
-          <h3 className="lp-h" style={{ marginTop: 16 }}>Where this period&apos;s leads are now</h3>
+          <h3 className="lp-h" style={{ marginTop: 16 }}>{tx("Where this period's leads are now")}</h3>
           <div className="lp-funnel">
             {(['new', 'contacted', 'appointment', 'arrived', 'admitted', 'lost'] as const).map((k) => (
-              <span key={k}><strong>{d.status[k] ?? 0}</strong> {k === 'lost' ? 'not interested' : k}</span>
+              <span key={k}><strong>{d.status[k] ?? 0}</strong> {k === 'lost' ? tx("not interested") : k}</span>
             ))}
           </div>
         </div>
@@ -152,10 +156,10 @@ export function LeadProgress({ period }: { period: PeriodPick }) {
 
       {d.days.length > 1 && (
         <div>
-          <h3 className="lp-h">Day by day</h3>
+          <h3 className="lp-h">{tx("Day by day")}</h3>
           <div className="crm-table-wrap">
             <table className="crm-table lp-table">
-              <thead><tr><th>Day</th><th>Leads</th><th className="is-num">Replied</th><th className="is-num">Messages in</th><th className="is-num">Replies sent</th><th className="is-num">Booked</th><th className="is-num">Came</th></tr></thead>
+              <thead><tr><th>{tx("Day")}</th><th>{tx("Leads")}</th><th className="is-num">{tx("Replied")}</th><th className="is-num">{tx("Messages in")}</th><th className="is-num">{tx("Replies sent")}</th><th className="is-num">{tx("Booked")}</th><th className="is-num">{tx("Came")}</th></tr></thead>
               <tbody>
                 {[...d.days].reverse().map((x) => (
                   <tr key={x.day}>

@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { crm } from '@/lib/sync/api-client';
 import { friendlyError } from '@/components/crm/ui';
-import { useT } from '@/lib/i18n';
+import { useT, useLang } from '@/lib/i18n';
 
 /** "Health ID (ABHA)" in a lead's panel: the 14-digit number and the address, typed from the patient's card with their yes. */
 export function AbhaCard({ leadId, number, address, consentAt, editable, onSaved, toast }: {
   leadId: string; number?: string | null; address?: string | null; consentAt?: string | null; editable: boolean; onSaved: () => void; toast: (m: string) => void;
 }) {
+  useLang();
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [num, setNum] = useState(number ?? '');
@@ -46,7 +47,7 @@ export function AbhaCard({ leadId, number, address, consentAt, editable, onSaved
           {(live || err?.field === 'number') && <small id="ab-num-err" className="ab-err">{live ?? err?.message}</small>}
         </label>
         <label className="crm-label">{t('ABHA address')}
-          <input className="crm-input" value={addr} maxLength={40} placeholder="name@abdm" aria-invalid={err?.field === 'address'} onChange={(e) => setAddr(e.target.value)} />
+          <input className="crm-input" value={addr} maxLength={40} placeholder={"name@abdm"} aria-invalid={err?.field === 'address'} onChange={(e) => setAddr(e.target.value)} />
           {err?.field === 'address' && <small className="ab-err">{err.message}</small>}
         </label>
       </div>

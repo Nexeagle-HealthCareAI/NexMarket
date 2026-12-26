@@ -20,7 +20,7 @@ namespace SeemanchalOutreach.Api.Services
         public const string Use = "follow_up";          // the template's use (WhatsApp → Templates)
         public const string Source = "recall";
         public const string NotNowLabel = "अभी नहीं";
-        public const string PickDayLabel = "📅 दिन चुनें";
+        public const string PickDayLabel = "दिन चुनें";
 
         public static readonly (string Key, string Label)[] Stages =
         {

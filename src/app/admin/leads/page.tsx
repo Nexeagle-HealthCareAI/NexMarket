@@ -24,6 +24,7 @@ import { AbhaCard } from '@/components/crm/leads/Abha';
 import { SendToCentre } from '@/components/crm/chain/SendToCentre';
 import { useChain } from '@/lib/crm/chain';
 
+import { t as tx, useLang } from '@/lib/i18n';
 // ─── Types ───
 interface Lead {
   id: string; name: string; phone: string;
@@ -96,6 +97,7 @@ function mins(n: number) {
 const showPhone = (p: string) => (p.length === 12 && p.startsWith('91') ? `+91 ${p.slice(2, 7)} ${p.slice(7)}` : p);
 
 export default function LeadsWrap() {
+  useLang();
   return (
     <Suspense fallback={<main className="crm-page"><Skeleton h={520} /></main>}>
       <LeadsPage />
@@ -104,6 +106,7 @@ export default function LeadsWrap() {
 }
 
 function LeadsPage() {
+  useLang();
   const params = useSearchParams();
   const router = useRouter();
   const selected = params.get('id');
@@ -128,7 +131,7 @@ function LeadsPage() {
   const [onlyPeriod, setOnlyPeriod] = useState(false);
   const [showProgress, setShowProgress] = useState(false);
   const periodQs = periodQuery(period);
-  const periodLabel = period.key === 'custom' ? (summary?.period?.label ?? 'Picked dates') : PERIODS.find((p) => p.key === period.key)?.label ?? 'This month';
+  const periodLabel = period.key === 'custom' ? (summary?.period?.label ?? tx("Picked dates")) : PERIODS.find((p) => p.key === period.key)?.label ?? tx("This month");
   const [toast, showToast] = useToast();
 
   useEffect(() => { const t = setTimeout(() => setQDebounced(q.trim()), 300); return () => clearTimeout(t); }, [q]);
@@ -174,12 +177,12 @@ function LeadsPage() {
 
   return (
     <main className={`crm-page ld-page${selected ? ' has-sel' : ''}`}>
-      <PageHead title="Leads inbox" sub="Everyone who might become a patient: WhatsApp messages, partner QR codes, camps, ads and calls to the desk. Reply fast, give each lead an owner, and follow it until they arrive.">
+      <PageHead title={tx("Leads inbox")} sub={tx("Everyone who might become a patient: WhatsApp messages, partner QR codes, camps, ads and calls to the desk. Reply fast, give each lead an owner, and follow it until they arrive.")}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="crm-btn is-secondary" aria-pressed={showProgress} onClick={() => setShowProgress(!showProgress)}><BarChart3 size={16} aria-hidden /> {showProgress ? 'Hide progress' : 'Progress'}</button>
-          <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden /> Conversion</Link>
-          <button type="button" className="crm-btn is-secondary" onClick={() => setCampQr(true)}><QrCode size={16} aria-hidden /> Camp / poster QR</button>
-          {editable && <button type="button" className="crm-btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add lead</button>}
+          <button type="button" className="crm-btn is-secondary" aria-pressed={showProgress} onClick={() => setShowProgress(!showProgress)}><BarChart3 size={16} aria-hidden /> {showProgress ? tx("Hide progress") : tx("Progress")}</button>
+          <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden />{" "}{tx("Conversion")}</Link>
+          <button type="button" className="crm-btn is-secondary" onClick={() => setCampQr(true)}><QrCode size={16} aria-hidden />{" "}{tx("Camp / poster QR")}</button>
+          {editable && <button type="button" className="crm-btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{" "}{tx("Add lead")}</button>}
         </div>
       </PageHead>
 
@@ -187,30 +190,30 @@ function LeadsPage() {
       {list && !list.whatsappConfigured && (
         <div className="ld-banner">
           <MessageCircle size={18} aria-hidden />
-          <span><strong>WhatsApp isn&apos;t connected yet.</strong> Add calls, walk-ins and camp sign-ups here now. Once the {place()}&apos;s WhatsApp Business number is connected, every message to it lands here too, and you can reply from this page.
-            {access?.isAdmin ? <> <Link href="/admin/whatsapp?tab=setup" style={{ fontWeight: 700 }}>Set up WhatsApp →</Link></> : ' An admin can connect it in WhatsApp → Account setup.'}</span>
+          <span><strong>{tx("WhatsApp isn't connected yet.")}</strong>{' '}{tx("Add calls, walk-ins and camp sign-ups here now. Once the {a}'s WhatsApp Business number is connected, every message to it lands here too, and you can reply from this page.", { a: tx(place()) })}
+            {access?.isAdmin ? <> <Link href="/admin/whatsapp?tab=setup" style={{ fontWeight: 700 }}>{tx("Set up WhatsApp →")}</Link></> : tx(" An admin can connect it in WhatsApp → Account setup.")}</span>
         </div>
       )}
 
-      <PeriodBar value={period} onChange={(p) => { setPeriod(p); setPage(1); }} label="Period for the numbers" />
+      <PeriodBar value={period} onChange={(p) => { setPeriod(p); setPage(1); }} label={tx("Period for the numbers")} />
       {showProgress && <LeadProgress period={period} />}
 
       <section className="ld-kpis" aria-label={periodLabel}>
-        <Kpi label="New today" value={summary?.today} />
-        <Kpi label={`Leads: ${periodLabel.toLowerCase()}`} value={summary?.month} />
-        <Kpi label="Booked" value={summary?.booked} sub={summary && summary.month ? `${Math.round((summary.booked / summary.month) * 100)}% of leads` : undefined} />
-        <Kpi label="Arrived" value={summary?.arrived} sub={summary && summary.month ? `${Math.round((summary.arrived / summary.month) * 100)}% of leads` : undefined} tone="ok" />
-        <Kpi label="Typical first reply" value={summary ? (summary.medianReplyMinutes == null ? '–' : mins(summary.medianReplyMinutes)) : undefined}
-          sub={`Target: under ${target} min`} tone={summary?.medianReplyMinutes != null && summary.medianReplyMinutes > target ? 'bad' : undefined} />
+        <Kpi label={tx("New today")} value={summary?.today} />
+        <Kpi label={tx("Leads: {a}", { a: tx(periodLabel).toLowerCase() })} value={summary?.month} />
+        <Kpi label={tx("Booked")} value={summary?.booked} sub={summary && summary.month ? tx("{a}% of leads", { a: Math.round((summary.booked / summary.month) * 100) }) : undefined} />
+        <Kpi label={tx("Arrived")} value={summary?.arrived} sub={summary && summary.month ? tx("{a}% of leads", { a: Math.round((summary.arrived / summary.month) * 100) }) : undefined} tone="ok" />
+        <Kpi label={tx("Typical first reply")} value={summary ? (summary.medianReplyMinutes == null ? '–' : mins(summary.medianReplyMinutes)) : undefined}
+          sub={tx("Target: under {a} min", { a: target })} tone={summary?.medianReplyMinutes != null && summary.medianReplyMinutes > target ? 'bad' : undefined} />
       </section>
 
       {summary && summary.bySource.length > 0 && (
-        <div className="crm-chips ld-sources" role="group" aria-label="Filter by source">
-          <button type="button" className="crm-chip" aria-pressed={!source} onClick={() => resetPage(setSource)('')}>All sources</button>
+        <div className="crm-chips ld-sources" role="group" aria-label={tx("Filter by source")}>
+          <button type="button" className="crm-chip" aria-pressed={!source} onClick={() => resetPage(setSource)('')}>{tx("All sources")}</button>
           {summary.bySource.map((s) => (
             <button key={s.source} type="button" className="crm-chip" aria-pressed={source === s.source} onClick={() => resetPage(setSource)(source === s.source ? '' : s.source)}
-              title={`${s.n} in ${periodLabel.toLowerCase()}, ${s.arrived} arrived`}>
-              {s.label} <span className="ld-chip-n">{s.n}</span>
+              title={tx("{a} in {b}, {c} arrived", { a: s.n, b: tx(periodLabel).toLowerCase(), c: s.arrived })}>
+              {tx(s.label)} <span className="ld-chip-n">{s.n}</span>
             </button>
           ))}
         </div>
@@ -219,8 +222,8 @@ function LeadsPage() {
       {list && list.overdue > 0 && tab !== 'lost' && (
         <button type="button" className="ld-overdue" onClick={() => { setTab('new'); setPage(1); }}>
           <AlertTriangle size={17} aria-hidden />
-          <span><strong>{list.overdue} {list.overdue === 1 ? 'lead has' : 'leads have'} waited over {target} minutes</strong> without a reply. People who hear back quickly are far more likely to come.</span>
-          <span className="ld-overdue-go">Show them →</span>
+          <span><strong>{tx(list.overdue === 1 ? '{n} lead has waited over {m} minutes' : '{n} leads have waited over {m} minutes', { n: list.overdue, m: target })}</strong>{" "}{tx("without a reply. People who hear back quickly are far more likely to come.")}</span>
+          <span className="ld-overdue-go">{tx("Show them →")}</span>
         </button>
       )}
 
@@ -231,11 +234,11 @@ function LeadsPage() {
       {error && <ErrorBox message={error} onRetry={load} />}
 
       <div className={`ld-shell${selected ? ' has-sel' : ''}`}>
-        <aside className="ld-list" aria-label="Leads">
+        <aside className="ld-list" aria-label={tx("Leads")}>
           <div className="crm-tabs ld-tabs" role="tablist">
             {TABS.map((t) => (
               <button key={t.key || 'all'} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setPage(1); }}>
-                {t.label}
+                {tx(t.label)}
                 {t.key === 'open' && list ? <span className="ld-tab-n">{(list.counts.new ?? 0) + (list.counts.contacted ?? 0) + (list.counts.appointment ?? 0)}</span>
                   : t.key && list?.counts[t.key] ? <span className="ld-tab-n">{list.counts[t.key]}</span> : null}
               </button>
@@ -244,17 +247,17 @@ function LeadsPage() {
           <div className="ld-filters">
             <label className="ch-search" style={{ margin: 0, flex: 1 }}>
               <Search size={16} aria-hidden />
-              <span className="crm-sr">Search leads</span>
-              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, phone, camp or department" />
+              <span className="crm-sr">{tx("Search leads")}</span>
+              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={tx("Name, phone, camp or department")} />
             </label>
-            <button type="button" className="crm-chip" aria-pressed={mine} onClick={() => { setMine(!mine); setUnassigned(false); setPage(1); }}>Mine</button>
-            <button type="button" className="crm-chip" aria-pressed={onlyPeriod} onClick={() => { setOnlyPeriod(!onlyPeriod); setPage(1); }} title="Only leads that came in during the period above">Came {periodLabel.toLowerCase()}</button>
-            <button type="button" className="crm-chip" aria-pressed={unassigned} onClick={() => { setUnassigned(!unassigned); setMine(false); setPage(1); }}>Nobody&apos;s</button>
+            <button type="button" className="crm-chip" aria-pressed={mine} onClick={() => { setMine(!mine); setUnassigned(false); setPage(1); }}>{tx("Mine")}</button>
+            <button type="button" className="crm-chip" aria-pressed={onlyPeriod} onClick={() => { setOnlyPeriod(!onlyPeriod); setPage(1); }} title={tx("Only leads that came in during the period above")}>{tx('Came {a}', { a: tx(periodLabel).toLowerCase() })}</button>
+            <button type="button" className="crm-chip" aria-pressed={unassigned} onClick={() => { setUnassigned(!unassigned); setMine(false); setPage(1); }}>{tx("Nobody's")}</button>
           </div>
           {!list ? <div style={{ padding: 12 }}><Skeleton h={320} /></div> : list.items.length === 0 ? (
             <div style={{ padding: 16 }}>
-              <Empty title={tab === 'open' && !qDebounced && !source ? 'No open leads' : 'No leads match'}>
-                <span className="crm-sub">{list.whatsappConfigured ? 'New WhatsApp messages appear here as they arrive.' : 'Add one with “Add lead”, or share a partner’s QR code.'}</span>
+              <Empty title={tab === 'open' && !qDebounced && !source ? tx("No open leads") : tx("No leads match")}>
+                <span className="crm-sub">{list.whatsappConfigured ? tx("New WhatsApp messages appear here as they arrive.") : tx("Add one with “Add lead”, or share a partner’s QR code.")}</span>
               </Empty>
             </div>
           ) : (
@@ -276,10 +279,10 @@ function LeadsPage() {
                           {l.unread > 0 && <span className="ch-badge" aria-label={`${l.unread} unread`}>{l.unread}</span>}
                         </span>
                         <span className="ld-row-tags">
-                          <Pill tone={st.tone}>{st.label}</Pill>
+                          <Pill tone={st.tone}>{tx(st.label)}</Pill>
                           <span className="ld-src">{l.partnerName ? `via ${l.partnerName}` : l.sourceLabel}</span>
                           {waiting != null && <span className={`ld-wait${waiting > target ? ' is-late' : ''}`}><Clock size={12} aria-hidden /> {mins(waiting)}</span>}
-                          <span className="ld-owner">{l.ownerName ?? 'Nobody yet'}</span>
+                          <span className="ld-owner">{l.ownerName ?? tx("Nobody yet")}</span>
                         </span>
                       </span>
                     </button>
@@ -290,17 +293,17 @@ function LeadsPage() {
           )}
           {list && <Pager page={page} pages={Math.max(1, Math.ceil(list.total / size))} total={list.total} size={size} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} noun="leads" compact />}
         </aside>
-        <section className="ld-pane" aria-label="Lead">
+        <section className="ld-pane" aria-label={tx("Lead")}>
           {selected ? <LeadPane key={selected} id={selected} ping={ping} editable={editable} onBack={() => open(null)} onChanged={changed} toast={showToast} /> : (
             <div className="ch-empty">
               <Inbox size={22} aria-hidden />
-              <strong>Pick a lead</strong>
-              <span>See their WhatsApp messages, reply, give them an owner and move them along until they arrive at the {place()}.</span>
+              <strong>{tx("Pick a lead")}</strong>
+              <span>{tx("See their WhatsApp messages, reply, give them an owner and move them along until they arrive at the {a}.", { a: tx(place()) })}</span>
             </div>
           )}
         </section>
       </div>
-      {adding && <AddLead onClose={() => setAdding(false)} onAdded={(id, existed) => { setAdding(false); changed(); open(id); showToast(existed ? 'They were already a lead: added to theirs.' : 'Lead added.'); }} />}
+      {adding && <AddLead onClose={() => setAdding(false)} onAdded={(id, existed) => { setAdding(false); changed(); open(id); showToast(existed ? tx("They were already a lead: added to theirs.") : tx("Lead added.")); }} />}
       {campQr && <CampQr onClose={() => setCampQr(false)} />}
       {toast}
     </main>
@@ -308,6 +311,7 @@ function LeadsPage() {
 }
 
 function Kpi({ label, value, sub, tone }: { label: string; value?: number | string; sub?: string; tone?: 'ok' | 'bad' }) {
+  useLang();
   return (
     <div className={`crm-card ld-kpi${tone ? ` is-${tone}` : ''}`}>
       <span className="crm-kpi-label">{label}</span>
@@ -321,6 +325,7 @@ function Kpi({ label, value, sub, tone }: { label: string; value?: number | stri
 function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   id: string; ping: number; editable: boolean; onBack: () => void; onChanged: () => void; toast: (m: string) => void;
 }) {
+  useLang();
   const me = useAgentStore((s) => s.agentId);
   const { access } = useAccess();
   const [d, setD] = useState<Detail | null>(null);
@@ -393,7 +398,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   };
   const template = async () => {
     setBusy(true);
-    try { await crm.post(`/api/v1/leads/${id}/whatsapp/template`); await load(); onChanged(); toast('Follow-up sent.'); }
+    try { await crm.post(`/api/v1/leads/${id}/whatsapp/template`); await load(); onChanged(); toast(tx("Follow-up sent.")); }
     catch (e) { toast(friendlyError(e)); }
     finally { setBusy(false); }
   };
@@ -401,7 +406,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
     if (!d?.partner) return;
     try {
       const r = await crm.get<{ code: string; name: string; message: string; waLink: string | null; displayPhone?: string | null; hospital: string }>(`/api/v1/partners/${encodeURIComponent(d.partner.clientId)}/referral-link`);
-      setQr({ title: r.name, sub: `Referral code ${r.code}`, waLink: r.waLink, message: r.message, displayPhone: r.displayPhone, hospital: r.hospital });
+      setQr({ title: r.name, sub: tx("Referral code {a}", { a: r.code }), waLink: r.waLink, message: r.message, displayPhone: r.displayPhone, hospital: r.hospital });
     } catch (e) { toast(friendlyError(e)); }
   };
 
@@ -422,27 +427,27 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   return (
     <div className="ch-conv">
       <header className="ch-head ld-head">
-        <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label="Back to leads"><ArrowLeft size={18} /></button>
+        <button type="button" className="ch-icon ch-back" onClick={onBack} aria-label={tx("Back to leads")}><ArrowLeft size={18} /></button>
         <span className={`ld-av src-${l.source}`} aria-hidden>{l.name.startsWith('+') ? <Phone size={16} /> : initials(l.name)}</span>
         <span style={{ minWidth: 0, flex: 1 }}>
           <strong className="ld-name">{l.name}</strong>
           <span className="crm-cell-sub" style={{ display: 'block' }}>
-            {showPhone(l.phone)} · {l.sourceLabel}{l.sourceRef && !l.partnerName ? `: ${l.sourceRef}` : ''} · since {when(l.createdAt)}
+            {showPhone(l.phone)} · {tx(l.sourceLabel)}{l.sourceRef && !l.partnerName ? `: ${l.sourceRef}` : ''}{tx(" · since ")}{when(l.createdAt)}
           </span>
         </span>
-        <a className="ld-head-btn" href={`tel:+${l.phone}`} title="Call"><PhoneCall size={16} aria-hidden /> <span>Call</span></a>
-        <a className="ld-head-btn" href={`https://wa.me/${l.phone}`} target="_blank" rel="noreferrer" title="Open in WhatsApp on this computer"><MessageCircle size={16} aria-hidden /> <span>WhatsApp</span></a>
-        {editable && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setBooking(true)} title="Book an OPD appointment in 1HMS"><CalendarCheck size={16} aria-hidden /> <span>Book in 1HMS</span></button>}
-        {editable && otherCentres > 0 && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setSending(true)} title="Send this patient to another centre of the chain"><ArrowRightLeft size={16} aria-hidden /> <span>Send to centre</span></button>}
+        <a className="ld-head-btn" href={`tel:+${l.phone}`} title={tx("Call")}><PhoneCall size={16} aria-hidden /> <span>{tx("Call")}</span></a>
+        <a className="ld-head-btn" href={`https://wa.me/${l.phone}`} target="_blank" rel="noreferrer" title={tx("Open in WhatsApp on this computer")}><MessageCircle size={16} aria-hidden /> <span>{tx("WhatsApp")}</span></a>
+        {editable && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setBooking(true)} title={tx("Book an OPD appointment in 1HMS")}><CalendarCheck size={16} aria-hidden /> <span>{tx("Book in 1HMS")}</span></button>}
+        {editable && otherCentres > 0 && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setSending(true)} title={tx("Send this patient to another centre of the chain")}><ArrowRightLeft size={16} aria-hidden /> <span>{tx("Send to centre")}</span></button>}
       </header>
       <HmsBookings leadId={l.id} ping={ping + hmsPing} editable={editable} onChanged={() => { void load(); onChanged(); }} toast={toast} />
 
       <div className="ld-facts">
-        <div className="ld-steps" role="group" aria-label="Status">
+        <div className="ld-steps" role="group" aria-label={tx("Status")}>
           {LEAD_STATUSES.map((s) => (
             <button key={s.key} type="button" className={`ld-step tone-${s.tone}`} aria-pressed={l.status === s.key} disabled={!editable || busy}
-              onClick={() => (s.key === 'lost' ? setLostOpen(true) : s.key !== l.status && void patch({ status: s.key }, `Marked ${s.label.toLowerCase()}.`))}>
-              {l.status === s.key && <Check size={13} aria-hidden />}{s.label}
+              onClick={() => (s.key === 'lost' ? setLostOpen(true) : s.key !== l.status && void patch({ status: s.key }, tx("Marked {a}.", { a: s.label.toLowerCase() })))}>
+              {l.status === s.key && <Check size={13} aria-hidden />}{tx(s.label)}
             </button>
           ))}
         </div>
@@ -460,37 +465,37 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         </div>
         <div className="ld-fact-row">
           <label className="ld-fact">
-            <span>Owner</span>
-            <select className="crm-select" value={l.ownerId ?? ''} disabled={!editable || busy} onChange={(e) => void patch({ ownerId: e.target.value }, e.target.value ? 'Owner changed.' : 'Unassigned.')}>
-              <option value="">Nobody yet</option>
-              {people.map((p) => <option key={p.agentId} value={p.agentId}>{p.agentId === me ? `Me (${p.name})` : p.name}{p.open ? ` · ${p.open} open` : ''}</option>)}
+            <span>{tx("Owner")}</span>
+            <select className="crm-select" value={l.ownerId ?? ''} disabled={!editable || busy} onChange={(e) => void patch({ ownerId: e.target.value }, e.target.value ? tx("Owner changed.") : tx("Unassigned."))}>
+              <option value="">{tx("Nobody yet")}</option>
+              {people.map((p) => <option key={p.agentId} value={p.agentId}>{p.agentId === me ? tx("Me ({a})", { a: p.name }) : p.name}{p.open ? tx(" · {a} open", { a: p.open }) : ''}</option>)}
               {l.ownerId && !people.some((p) => p.agentId === l.ownerId) && <option value={l.ownerId}>{l.ownerName ?? l.ownerId}</option>}
             </select>
           </label>
           <label className="ld-fact">
-            <span>Department</span>
-            <input className="crm-input" list="ld-depts" defaultValue={l.department ?? ''} key={l.department ?? ''} disabled={!editable || busy} placeholder="e.g. Orthopaedics"
+            <span>{tx("Department")}</span>
+            <input className="crm-input" list="ld-depts" defaultValue={l.department ?? ''} key={l.department ?? ''} disabled={!editable || busy} placeholder={tx("e.g. Orthopaedics")}
               onBlur={(e) => { if (e.target.value.trim() !== (l.department ?? '')) void patch({ department: e.target.value.trim() }); }} />
             <datalist id="ld-depts">{depts.map((x) => <option key={x} value={x} />)}</datalist>
           </label>
           <div className="ld-fact">
-            <span>Partner</span>
+            <span>{tx("Partner")}</span>
             {d.partner ? (
               <span className="ld-partner">
                 <Link href={`/admin/partners?id=${encodeURIComponent(d.partner.clientId)}`}>{d.partner.name}</Link>
-                <button type="button" className="nt-link" onClick={() => void partnerQr()} title="This partner's QR code"><QrCode size={14} aria-hidden /></button>
+                <button type="button" className="nt-link" onClick={() => void partnerQr()} title={tx("This partner's QR code")}><QrCode size={14} aria-hidden /></button>
               </span>
-            ) : <span className="crm-sub">None</span>}
+            ) : <span className="crm-sub">{tx("None")}</span>}
           </div>
           <div className="ld-fact">
-            <span>First reply</span>
-            {l.firstResponseAt ? <strong>{mins((new Date(l.firstResponseAt).getTime() - new Date(l.createdAt).getTime()) / 60000)}</strong> : <span className="ld-wait is-late">Not yet</span>}
+            <span>{tx("First reply")}</span>
+            {l.firstResponseAt ? <strong>{mins((new Date(l.firstResponseAt).getTime() - new Date(l.createdAt).getTime()) / 60000)}</strong> : <span className="ld-wait is-late">{tx("Not yet")}</span>}
           </div>
         </div>
         {d.askHeard && editable && <AskHeard id={id} onSaved={(m) => { toast(m); void load(); }} />}
         {d.touches && d.touches.length > 0 && (
-          <div className="ld-touches" aria-label="Where they came from">
-            <span className="ld-touches-h">Came from</span>
+          <div className="ld-touches" aria-label={tx("Where they came from")}>
+            <span className="ld-touches-h">{tx("Came from")}</span>
             {d.touches.map((t, i) => (
               <span key={i} className={`ld-touch${t.first ? ' is-first' : ''}`} title={`${new Date(t.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}${t.ref ? ` · ${t.ref}` : ''}`}>
                 {t.first && <strong>First: </strong>}{touchLabel(t)}
@@ -498,48 +503,48 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
             ))}
           </div>
         )}
-        {d.referral && <span className="crm-sub ld-ref-note"><Check size={13} aria-hidden /> On the Referral desk as {d.partner?.name ?? 'the partner'}&apos;s patient · <Link href="/admin/referrals?tab=desk">Open desk</Link></span>}
+        {d.referral && <span className="crm-sub ld-ref-note"><Check size={13} aria-hidden />{' '}{tx("On the Referral desk as {a}'s patient", { a: d.partner?.name ?? tx('the partner') })} · <Link href="/admin/referrals?tab=desk">{tx("Open desk")}</Link></span>}
         {l.status === 'lost' && l.lostReason && <span className="crm-sub">Reason: {l.lostReason}</span>}
       </div>
 
       <div className="ch-body ld-body" role="log" aria-live="polite" ref={bodyRef}>
-        <div className="ch-secure"><Lock size={12} aria-hidden /> {l.optOut ? 'They asked not to get WhatsApp messages. Call them instead.' : d.whatsappConfigured ? `WhatsApp messages with the ${place()}’s number. Everyone on the desk sees this conversation.` : 'Notes and calls about this lead. WhatsApp messages will show here once it’s connected.'}</div>
+        <div className="ch-secure"><Lock size={12} aria-hidden /> {l.optOut ? tx("They asked not to get WhatsApp messages. Call them instead.") : d.whatsappConfigured ? tx("WhatsApp messages with the {a}’s number. Everyone on the desk sees this conversation.", { a: tx(place()) }) : tx("Notes and calls about this lead. WhatsApp messages will show here once it’s connected.")}</div>
         {rows.map((r, i) => 'day' in r ? <div key={`d${i}`} className="ch-day"><span>{dayLabelOf(r.day)}</span></div>
           : r.type === 'message' ? <WaBubble key={r.id} m={r} /> : <ActivityLine key={r.id} a={r} />)}
       </div>
 
       {editable && (
         <footer className="ch-compose ld-compose">
-          <div className="ld-modes" role="tablist" aria-label="What to add">
-            <button type="button" role="tab" aria-selected={mode === 'wa'} disabled={!waUsable} onClick={() => setMode('wa')}><MessageCircle size={14} aria-hidden /> WhatsApp</button>
-            <button type="button" role="tab" aria-selected={mode === 'call'} onClick={() => setMode('call')}><PhoneCall size={14} aria-hidden /> Log a call</button>
-            <button type="button" role="tab" aria-selected={mode === 'note'} onClick={() => setMode('note')}><StickyNote size={14} aria-hidden /> Note</button>
+          <div className="ld-modes" role="tablist" aria-label={tx("What to add")}>
+            <button type="button" role="tab" aria-selected={mode === 'wa'} disabled={!waUsable} onClick={() => setMode('wa')}><MessageCircle size={14} aria-hidden />{" "}{tx("WhatsApp")}</button>
+            <button type="button" role="tab" aria-selected={mode === 'call'} onClick={() => setMode('call')}><PhoneCall size={14} aria-hidden />{" "}{tx("Log a call")}</button>
+            <button type="button" role="tab" aria-selected={mode === 'note'} onClick={() => setMode('note')}><StickyNote size={14} aria-hidden />{" "}{tx("Note")}</button>
             {mode === 'wa' && waUsable && (
               <span className={`ld-window${d.windowOpen ? '' : ' is-closed'}`}>
-                <Clock size={13} aria-hidden /> {d.windowOpen ? `Reply window closes in ${mins(closesIn)}` : 'Reply window closed'}
+                <Clock size={13} aria-hidden /> {d.windowOpen ? tx("Reply window closes in {a}", { a: mins(closesIn) }) : tx("Reply window closed")}
               </span>
             )}
           </div>
           {mode === 'wa' && waUsable && !d.windowOpen ? (
             <div className="ld-closed">
               <span>WhatsApp only lets businesses send a free-text message within 24 hours of the person&apos;s last message. Send the approved follow-up message instead; when they reply, you can chat again.</span>
-              <button type="button" className="crm-btn is-sm" disabled={busy || !d.templateReady} onClick={() => void template()}><Send size={15} aria-hidden /> Send follow-up</button>
-              {!d.templateReady && <span className="crm-sub" style={{ fontSize: 12 }}>The follow-up template isn&apos;t approved yet.</span>}
+              <button type="button" className="crm-btn is-sm" disabled={busy || !d.templateReady} onClick={() => void template()}><Send size={15} aria-hidden />{" "}{tx("Send follow-up")}</button>
+              {!d.templateReady && <span className="crm-sub" style={{ fontSize: 12 }}>{tx("The follow-up template isn't approved yet.")}</span>}
             </div>
           ) : (
             <div className="ch-compose-row">
-              <label className="crm-sr" htmlFor="ld-input">{mode === 'wa' ? 'WhatsApp message' : mode === 'call' ? 'What happened on the call' : 'Note'}</label>
+              <label className="crm-sr" htmlFor="ld-input">{mode === 'wa' ? tx("WhatsApp message") : mode === 'call' ? tx("What happened on the call") : tx("Note")}</label>
               <textarea id="ld-input" rows={1} value={text} maxLength={mode === 'wa' ? 4000 : 2000}
-                placeholder={mode === 'wa' ? 'Reply on WhatsApp…' : mode === 'call' ? 'e.g. Spoke to her son, coming Monday for knee OPD' : 'Add a note for the desk'}
+                placeholder={mode === 'wa' ? tx("Reply on WhatsApp…") : mode === 'call' ? tx("e.g. Spoke to her son, coming Monday for knee OPD") : tx("Add a note for the desk")}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-              <button type="button" className="ch-send" aria-label={mode === 'wa' ? 'Send on WhatsApp' : 'Save'} disabled={!text.trim() || busy} onClick={() => void send()}>
+              <button type="button" className="ch-send" aria-label={mode === 'wa' ? tx("Send on WhatsApp") : tx("Save")} disabled={!text.trim() || busy} onClick={() => void send()}>
                 {mode === 'wa' ? <Send size={18} /> : <Check size={18} />}
               </button>
             </div>
           )}
           {mode === 'wa' && waUsable && d.windowOpen && (
-            <div className="ld-quick" aria-label="Quick replies">
+            <div className="ld-quick" aria-label={tx("Quick replies")}>
               {quick().map((qr2) => <button key={qr2} type="button" className="crm-chip" onClick={() => setText(qr2)}>{qr2.length > 34 ? qr2.slice(0, 34) + '…' : qr2}</button>)}
             </div>
           )}
@@ -547,7 +552,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
       )}
 
       {sending && <SendToCentre leadId={l.id} name={l.name} onClose={() => setSending(false)}
-        onSent={(to) => { setSending(false); void load(); onChanged(); toast(`Sent to ${to}. It is in their Leads inbox now.`); }} />}
+        onSent={(to) => { setSending(false); void load(); onChanged(); toast(tx("Sent to {a}. It is in their Leads inbox now.", { a: to })); }} />}
       {booking && <HmsBookModal lead={l} onClose={() => setBooking(false)}
         onBooked={(b) => { setBooking(false); setHmsPing((n) => n + 1); toast(`Booked in 1HMS for ${new Date(`${b.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}. 1HMS sends the confirmation.`); void load(); onChanged(); }} />}
       {lostOpen && <LostModal onClose={() => setLostOpen(false)} onSave={(reason) => { setLostOpen(false); void patch({ status: 'lost', lostReason: reason }, 'Marked not interested.'); }} />}
@@ -575,25 +580,26 @@ const quick = () => {
 
 function dayLabelOf(iso: string) {
   const d = istDay(iso), today = istDay(new Date().toISOString()), y = istDay(new Date(Date.now() - 864e5).toISOString());
-  return d === today ? 'Today' : d === y ? 'Yesterday' : new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+  return d === today ? tx("Today") : d === y ? tx("Yesterday") : new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
 }
 
 function WaBubble({ m }: { m: TimelineItem }) {
+  useLang();
   const mine = m.kind === 'out';
   return (
     <div className={`ch-msg${mine ? ' is-mine' : ''}${m.status === 'failed' ? ' is-failed' : ''}`}>
       <div className="ch-bubble">
-        {mine && <span className="ch-sender">{m.byName ?? 'Auto-reply'}{m.msgType === 'template' ? ' · template' : ''}</span>}
+        {mine && <span className="ch-sender">{m.byName ?? tx("Auto-reply")}{m.msgType === 'template' ? tx(" · template") : ''}</span>}
         {!mine && m.media && <WaMedia m={{ id: m.id, type: m.msgType ?? '', text: m.text, media: m.media }} />}
         {!m.media && m.msgType && m.msgType !== 'text' && m.msgType !== 'template' && m.msgType !== 'button' && !mine && (
-          <span className="ld-media"><FileText size={13} aria-hidden /> They sent {m.msgType === 'image' ? 'a photo' : m.msgType === 'audio' ? 'a voice message' : m.msgType === 'document' ? 'a document' : m.msgType === 'location' ? 'a location' : 'something'}. Open WhatsApp on the desk phone to see it.</span>
+          <span className="ld-media"><FileText size={13} aria-hidden />{' '}{tx("They sent {a}. Open WhatsApp on the desk phone to see it.", { a: tx(m.msgType === 'image' ? tx("a photo") : m.msgType === 'audio' ? tx("a voice message") : m.msgType === 'document' ? tx("a document") : m.msgType === 'location' ? tx("a location") : 'something') })}</span>
         )}
         {!(m.media && PLACEHOLDERS.test(m.text)) && <span className="ch-text">{m.text}</span>}
         <span className="ch-meta">
           {timeFmt.format(new Date(m.at))}
-          {mine && (m.status === 'failed' ? <span className="ch-fail" title={m.error ?? undefined}>Not delivered{m.error ? `: ${m.error}` : ''}</span>
-            : m.status === 'read' ? <CheckCheck size={15} aria-label="Read" className="is-read" />
-              : m.status === 'delivered' ? <CheckCheck size={15} aria-label="Delivered" /> : <Check size={14} aria-label="Sent" />)}
+          {mine && (m.status === 'failed' ? <span className="ch-fail" title={m.error ?? undefined}>{tx("Not delivered")}{m.error ? `: ${m.error}` : ''}</span>
+            : m.status === 'read' ? <CheckCheck size={15} aria-label={tx("Read")} className="is-read" />
+              : m.status === 'delivered' ? <CheckCheck size={15} aria-label={tx("Delivered")} /> : <Check size={14} aria-label={tx("Sent")} />)}
         </span>
       </div>
     </div>
@@ -601,12 +607,13 @@ function WaBubble({ m }: { m: TimelineItem }) {
 }
 
 function ActivityLine({ a }: { a: TimelineItem }) {
+  useLang();
   const isCall = a.kind === 'call', isNote = a.kind === 'note';
   if (isCall || isNote) {
     return (
       <div className={`ld-act-card${isCall ? ' is-call' : ''}`}>
         <span className="ld-act-ic" aria-hidden>{isCall ? <PhoneCall size={14} /> : <StickyNote size={14} />}</span>
-        <span className="ld-act-text"><strong>{a.byName ?? 'System'}{isCall ? ' · call' : ''}</strong> {a.text}</span>
+        <span className="ld-act-text"><strong>{a.byName ?? tx("System")}{isCall ? tx(" · call") : ''}</strong> {a.text}</span>
         <span className="ld-act-time">{timeFmt.format(new Date(a.at))}</span>
       </div>
     );
@@ -619,18 +626,19 @@ function ActivityLine({ a }: { a: TimelineItem }) {
 }
 
 function LostModal({ onClose, onSave }: { onClose: () => void; onSave: (reason: string) => void }) {
+  useLang();
   const [reason, setReason] = useState('');
   return (
-    <Modal title="Not interested" onClose={onClose}
+    <Modal title={tx("Not interested")} onClose={onClose}
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" onClick={() => onSave(reason.trim())}>Save</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" onClick={() => onSave(reason.trim())}>{tx("Save")}</button>
       </>}>
-      <p className="crm-sub" style={{ margin: 0 }}>Why? It helps the team see what to fix. If they write again later, the lead opens again by itself.</p>
+      <p className="crm-sub" style={{ margin: 0 }}>{tx("Why? It helps the team see what to fix. If they write again later, the lead opens again by itself.")}</p>
       <div className="crm-chips">
-        {LOST_REASONS.map((r) => <button key={r} type="button" className="crm-chip" aria-pressed={reason === r} onClick={() => setReason(r)}>{r}</button>)}
+        {LOST_REASONS.map((r) => <button key={r} type="button" className="crm-chip" aria-pressed={reason === r} onClick={() => setReason(r)}>{tx(r)}</button>)}
       </div>
-      <label className="crm-field">Or in your words
+      <label className="crm-field">{tx("Or in your words")}
         <input className="crm-input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} />
       </label>
     </Modal>
@@ -640,6 +648,7 @@ function LostModal({ onClose, onSave }: { onClose: () => void; onSave: (reason: 
 interface PartnerHit { clientId: string; name: string; type: string; panchayat?: string | null }
 
 function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string, existed: boolean) => void }) {
+  useLang();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [source, setSource] = useState('desk');
@@ -685,34 +694,34 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
     } catch (e) { setError(friendlyError(e)); setBusy(false); }
   };
   return (
-    <Modal title="Add a lead" onClose={onClose}
+    <Modal title={tx("Add a lead")} onClose={onClose}
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" disabled={!valid || busy} onClick={() => void save()}>{busy ? 'Adding…' : 'Add lead'}</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" disabled={!valid || busy} onClick={() => void save()}>{busy ? tx("Adding…") : tx("Add lead")}</button>
       </>}>
       <div className="ld-form">
-        <label className="crm-field">Name
+        <label className="crm-field">{tx("Name")}
           <input className="crm-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" />
         </label>
-        <label className="crm-field">Mobile number
-          <input className="crm-input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="10 digits" maxLength={16} />
+        <label className="crm-field">{tx("Mobile number")}
+          <input className="crm-input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={tx("10 digits")} maxLength={16} />
         </label>
       </div>
       <div className="crm-field">How did they reach us?
         <div className="crm-chips">
           {SOURCES.filter((s) => s.key !== 'whatsapp' && s.key !== 'partner_qr').map((s) => (
-            <button key={s.key} type="button" className="crm-chip" aria-pressed={source === s.key} onClick={() => setSource(s.key)}>{s.label}</button>
+            <button key={s.key} type="button" className="crm-chip" aria-pressed={source === s.key} onClick={() => setSource(s.key)}>{tx(s.label)}</button>
           ))}
         </div>
       </div>
       {ASK_SOURCES.has(source) && (
-        <div className="crm-field">How did they hear about us? <span className="crm-sub">Ask them: it tells us which posters, reels and people bring patients.</span>
+        <div className="crm-field">How did they hear about us? <span className="crm-sub">{tx("Ask them: it tells us which posters, reels and people bring patients.")}</span>
           <HeardPicker value={heard} onChange={setHeard} />
         </div>
       )}
       {(source === 'camp' || source === 'ad' || source === 'web' || source === 'google_ads') && (
         <label className="crm-field">{source === 'camp' ? 'Which camp?' : source === 'ad' || source === 'google_ads' ? 'Which ad?' : 'Which page or campaign?'}
-          <input className="crm-input" value={sourceRef} onChange={(e) => setSourceRef(e.target.value)} maxLength={80} placeholder={source === 'camp' ? 'e.g. Kasba, 12 Nov' : source === 'google_ads' ? 'Pick the campaign' : ''}
+          <input className="crm-input" value={sourceRef} onChange={(e) => setSourceRef(e.target.value)} maxLength={80} placeholder={source === 'camp' ? tx("e.g. Kasba, 12 Nov") : source === 'google_ads' ? tx("Pick the campaign") : ''}
             list={source === 'google_ads' ? 'ld-ad-campaigns' : undefined} />
           {source === 'google_ads' && (
             <>
@@ -729,10 +738,10 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
       <div className="crm-field">Sent by a partner? (optional)
         {partner ? (
           <span className="ld-picked">{partner.name} <span className="crm-sub">{partner.panchayat}</span>
-            <button type="button" onClick={() => setPartner(null)} aria-label="Remove partner"><X size={14} /></button></span>
+            <button type="button" onClick={() => setPartner(null)} aria-label={tx("Remove partner")}><X size={14} /></button></span>
         ) : (
           <>
-            <input className="crm-input" value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search ASHA, RMP, shop…" />
+            <input className="crm-input" value={pq} onChange={(e) => setPq(e.target.value)} placeholder={tx("Search ASHA, RMP, shop…")} />
             {pq.trim().length >= 2 && hits.length > 0 && (
               <ul className="ld-hits">
                 {hits.map((h) => <li key={h.clientId}><button type="button" onClick={() => { setPartner(h); setPq(''); setHits([]); }}>{h.name} <span className="crm-sub">{[h.type, h.panchayat].filter(Boolean).join(' · ')}</span></button></li>)}
@@ -746,11 +755,11 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
           <input className="crm-input" value={dept} onChange={(e) => setDept(e.target.value)} maxLength={80} />
         </label>
         <label className="crm-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'end', height: 44 }}>
-          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> I&apos;ll handle it
+          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{" "}{tx("I'll handle it")}
         </label>
       </div>
       <label className="crm-field">What do they need?
-        <textarea className="crm-textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. Knee pain for 2 months, wants to see the orthopaedic doctor" />
+        <textarea className="crm-textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={tx("e.g. Knee pain for 2 months, wants to see the orthopaedic doctor")} />
       </label>
       {error && <div className="crm-error" role="alert">{error}</div>}
     </Modal>
@@ -758,25 +767,26 @@ function AddLead({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
 }
 
 function CampQr({ onClose }: { onClose: () => void }) {
+  useLang();
   const [camp, setCamp] = useState('');
   const [info, setInfo] = useState<QrPosterInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const make = async () => {
     try {
       const r = await crm.get<{ message: string; waLink: string | null; displayPhone?: string | null }>(`/api/v1/leads/link${camp.trim() ? `?camp=${encodeURIComponent(camp.trim())}` : ''}`);
-      setInfo({ title: camp.trim() || orgName(), sub: camp.trim() ? 'Health camp' : undefined, waLink: r.waLink, message: r.message, displayPhone: r.displayPhone });
+      setInfo({ title: camp.trim() || orgName(), sub: camp.trim() ? tx("Health camp") : undefined, waLink: r.waLink, message: r.message, displayPhone: r.displayPhone });
     } catch (e) { setError(friendlyError(e)); }
   };
-  if (info) return <QrPosterModal info={info} onClose={onClose} intro={<p className="crm-sub" style={{ margin: 0 }}>Everyone who scans this lands in the leads inbox tagged with {camp.trim() ? `“${camp.trim()}”` : 'the poster'}.</p>} />;
+  if (info) return <QrPosterModal info={info} onClose={onClose} intro={<p className="crm-sub" style={{ margin: 0 }}>{tx("Everyone who scans this lands in the leads inbox tagged with {a}.", { a: camp.trim() ? `“${camp.trim()}”` : tx('the poster') })}</p>} />;
   return (
-    <Modal title="QR code for a camp or poster" onClose={onClose}
+    <Modal title={tx("QR code for a camp or poster")} onClose={onClose}
       actions={<>
-        <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="crm-btn" onClick={() => void make()}>Make QR code</button>
+        <button type="button" className="crm-btn is-secondary" onClick={onClose}>{tx("Cancel")}</button>
+        <button type="button" className="crm-btn" onClick={() => void make()}>{tx("Make QR code")}</button>
       </>}>
-      <p className="crm-sub" style={{ margin: 0 }}>People scan it and WhatsApp opens with a message to the {place()} already typed. For a partner&apos;s own code, open the partner and choose “WhatsApp QR”.</p>
+      <p className="crm-sub" style={{ margin: 0 }}>{tx("People scan it and WhatsApp opens with a message to the {a} already typed. For a partner's own code, open the partner and choose “WhatsApp QR”.", { a: tx(place()) })}</p>
       <label className="crm-field">Camp or poster name (optional)
-        <input className="crm-input" value={camp} onChange={(e) => setCamp(e.target.value)} maxLength={60} placeholder="e.g. Kasba camp 12 Nov" />
+        <input className="crm-input" value={camp} onChange={(e) => setCamp(e.target.value)} maxLength={60} placeholder={tx("e.g. Kasba camp 12 Nov")} />
       </label>
       {error && <div className="crm-error" role="alert">{error}</div>}
     </Modal>
@@ -796,23 +806,24 @@ const ASK_SOURCES = new Set(['desk', 'walk_in', 'missed_call']);
 interface Heard { key: string; code: string; detail: string }
 
 function HeardPicker({ value, onChange }: { value: Heard; onChange: (h: Heard) => void }) {
+  useLang();
   return (
     <>
       <div className="crm-chips" role="group" aria-label="How did they hear about us?">
         {HEARD.map((h) => (
-          <button key={h.key} type="button" className="crm-chip" aria-pressed={value.key === h.key} onClick={() => onChange({ ...value, key: value.key === h.key ? '' : h.key })}>{h.label}</button>
+          <button key={h.key} type="button" className="crm-chip" aria-pressed={value.key === h.key} onClick={() => onChange({ ...value, key: value.key === h.key ? '' : h.key })}>{tx(h.label)}</button>
         ))}
       </div>
       {value.key && (
         <div className="ld-form" style={{ marginTop: 8 }}>
           {HEARD_CODE.has(value.key) && (
             <label className="crm-field">Code they saw (optional)
-              <input className="crm-input" value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value.toUpperCase() })} maxLength={16} placeholder="e.g. HRD-KASBA" autoComplete="off" />
+              <input className="crm-input" value={value.code} onChange={(e) => onChange({ ...value, code: e.target.value.toUpperCase() })} maxLength={16} placeholder={tx("e.g. HRD-KASBA")} autoComplete="off" />
             </label>
           )}
           <label className="crm-field">{value.key === 'friend' || value.key === 'patient' || value.key === 'doctor' ? 'Who? (optional)' : 'Where? (optional)'}
             <input className="crm-input" value={value.detail} onChange={(e) => onChange({ ...value, detail: e.target.value })} maxLength={120}
-              placeholder={value.key === 'hoarding' || value.key === 'poster' ? 'e.g. Kasba bus stand' : value.key === 'doctor' ? 'e.g. Dr. Alam, Araria' : ''} />
+              placeholder={value.key === 'hoarding' || value.key === 'poster' ? tx("e.g. Kasba bus stand") : value.key === 'doctor' ? tx("e.g. Dr. Alam, Araria") : ''} />
           </label>
         </div>
       )}
@@ -822,6 +833,7 @@ function HeardPicker({ value, onChange }: { value: Heard; onChange: (h: Heard) =
 
 /** In a phoned-in or walk-in lead: one tap to record where they heard of the hospital. */
 function AskHeard({ id, onSaved }: { id: string; onSaved: (m: string) => void }) {
+  useLang();
   const [h, setH] = useState<Heard>({ key: '', code: '', detail: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -829,14 +841,14 @@ function AskHeard({ id, onSaved }: { id: string; onSaved: (m: string) => void })
     setBusy(true); setError(null);
     try {
       const r = await crm.post<{ linked: boolean }>(`/api/v1/leads/${id}/heard`, { heard: h.key, code: h.code.trim() || null, detail: h.detail.trim() || null });
-      onSaved(r.linked ? 'Saved, and matched to the code they saw' : 'Saved');
+      onSaved(r.linked ? tx("Saved, and matched to the code they saw") : tx("Saved"));
     } catch (e) { setError(friendlyError(e)); setBusy(false); }
   };
   return (
     <div className="ld-ask" role="group" aria-labelledby={`ld-ask-${id}`}>
       <strong id={`ld-ask-${id}`}>Ask them: how did you hear about us?</strong>
       <HeardPicker value={h} onChange={setH} />
-      {h.key && <button type="button" className="crm-btn is-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save answer'}</button>}
+      {h.key && <button type="button" className="crm-btn is-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void save()}>{busy ? tx("Saving…") : tx("Save answer")}</button>}
       {error && <div className="crm-error" role="alert">{error}</div>}
     </div>
   );
@@ -848,5 +860,5 @@ function touchLabel(t: { channel: string; kind: string; content?: string | null;
   const what = t.kind === 'asked'
     ? [t.heard ?? t.ref, t.content ? `${t.content}${t.code ? ` (${t.code})` : ''}` : null, t.detail].filter(Boolean).join(' · ')
     : t.content ? `${t.content}${t.code ? ` (${t.code})` : ''}` : t.broadcast ?? t.detail ?? t.ref ?? '';
-  return `${TOUCH_CHANNEL[t.channel] ?? t.channel} · ${TOUCH_KIND[t.kind] ?? t.kind}${what ? `: ${what}` : ''}`;
+  return `${tx(TOUCH_CHANNEL[t.channel] ?? t.channel)} · ${tx(TOUCH_KIND[t.kind] ?? t.kind)}${what ? `: ${what}` : ''}`;
 }

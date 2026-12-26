@@ -348,7 +348,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     // and a new day moves the same 1HMS booking.
                     Name = "nx_missed_visit", Category = "UTILITY",
                     Body = "नमस्ते {{1}}, {{2}} को {{3}} के साथ आपका अपॉइंटमेंट था, पर आप नहीं आ पाए। कोई बात नहीं, नया दिन तय करने के लिए नीचे बटन दबाएँ या इसी नंबर पर दिन लिखकर भेजें। - " + h,
-                    Buttons = new() { new WaTemplateButton { Type = "QUICK_REPLY", Text = "📅 नया दिन चुनें" } },
+                    Buttons = new() { new WaTemplateButton { Type = "QUICK_REPLY", Text = "नया दिन चुनें" } },
                     Examples = new() { "रीना", "शनिवार, 20 दिसंबर", "डॉ. अहमद" },
                 }, "missed_visit"),
                 (new WaTemplateDto
@@ -373,7 +373,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     Body = "नमस्ते {{1}}, {{2}} ने आपको {{3}} के आस-पास फ़ॉलो-अप विज़िट के लिए बुलाया था। कौन-सा दिन ठीक रहेगा? नीचे बटन दबाकर दिन चुनें या इसी नंबर पर लिख दें। - " + h,
                     Buttons = new()
                     {
-                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "📅 दिन चुनें" },
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "दिन चुनें" },
                         new WaTemplateButton { Type = "QUICK_REPLY", Text = "अभी नहीं" },
                     },
                     Examples = new() { "रीना", "डॉ. अहमद", "शनिवार, 9 जनवरी" },

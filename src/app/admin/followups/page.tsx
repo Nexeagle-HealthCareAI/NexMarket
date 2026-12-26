@@ -8,6 +8,7 @@ import { canEdit, useAccess } from '@/lib/crm/access';
 import { Empty, ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { niceDay, STAGES, stageLabel, type FollowUpLead } from '@/components/crm/leads/FollowUp';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface FollowUpsRes {
   today: string; recallOn: boolean; templateReady: boolean;
   overdue: FollowUpLead[]; thisWeek: FollowUpLead[]; later: FollowUpLead[]; booked: FollowUpLead[];
@@ -26,6 +27,7 @@ const daysLate = (day: string, today: string) => Math.round((new Date(`${today}T
  * by step. NexMarket sends the recall message two days before the date; this list says who to ring.
  */
 export default function FollowUpsPage() {
+  useLang();
   const { access } = useAccess();
   const editable = canEdit(access, 'desk') || canEdit(access, 'whatsapp');
   const [box, setBox] = useState<Box>('overdue');
@@ -48,54 +50,54 @@ export default function FollowUpsPage() {
   return (
     <main className="crm-page fu-page">
       {toast}
-      <PageHead title="Follow-ups" sub="Patients who should come back, and patients deciding on an operation. The recall message goes two days before the date; this list tells you who to ring." />
+      <PageHead title={tx("Follow-ups")} sub={tx("Patients who should come back, and patients deciding on an operation. The recall message goes two days before the date; this list tells you who to ring.")} />
 
       {data && (
         <div className="fb-bar">
           <span />
           <div className="fb-switch">
             <span className={data.recallOn && data.templateReady ? 'fb-state is-on' : 'fb-state'}>
-              {!data.templateReady ? 'Waiting for the WhatsApp template' : data.recallOn ? 'Recall goes two days before, 6 to 9 pm' : 'Recall switched off'}
+              {!data.templateReady ? tx("Waiting for the WhatsApp template") : data.recallOn ? tx("Recall goes two days before, 6 to 9 pm") : tx("Recall switched off")}
             </span>
-            {access?.isAdmin && <button type="button" className="crm-btn is-secondary is-sm" onClick={toggle}>{data.recallOn ? 'Switch off' : 'Switch on'}</button>}
+            {access?.isAdmin && <button type="button" className="crm-btn is-secondary is-sm" onClick={toggle}>{data.recallOn ? tx("Switch off") : tx("Switch on")}</button>}
           </div>
         </div>
       )}
       {data && !data.templateReady && (
-        <div className="fb-note">The recall needs the template <b>nx_follow_up</b>. An admin adds it once in <Link href="/admin/whatsapp?tab=templates">WhatsApp › Templates</Link> with the “NexEagle templates” button.</div>
+        <div className="fb-note">{tx("The recall needs the template")}{" "}<b>nx_follow_up</b>. An admin adds it once in <Link href="/admin/whatsapp?tab=templates">{tx("WhatsApp › Templates")}</Link>{" "}{tx("with the “NexEagle templates” button.")}</div>
       )}
 
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Skeleton h={360} /> : data && (
         <>
           <section className="crm-card fu-list" aria-labelledby="fu-back-h">
             <div className="fu-list-head">
-              <h2 id="fu-back-h">Come back</h2>
-              <div className="fb-periods" role="tablist" aria-label="When">
+              <h2 id="fu-back-h">{tx("Come back")}</h2>
+              <div className="fb-periods" role="tablist" aria-label={tx("When")}>
                 {BOXES.map((b) => (
                   <button key={b.key} type="button" role="tab" className={`crm-chip is-soft${b.key === 'overdue' && data.overdue.length ? ' fu-late-chip' : ''}`}
-                    aria-selected={shown === b.key} onClick={() => setBox(b.key)}>{b.label} · {data[b.key].length}</button>
+                    aria-selected={shown === b.key} onClick={() => setBox(b.key)}>{tx(b.label)} · {data[b.key].length}</button>
                 ))}
               </div>
             </div>
             {data[shown].length === 0 ? (
-              <Empty title="Nobody here">Set a follow-up from a lead&apos;s panel after the visit: In 2 weeks, In 1 month, or a day.</Empty>
+              <Empty title={tx("Nobody here")}>{tx("Set a follow-up from a lead's panel after the visit: In 2 weeks, In 1 month, or a day.")}</Empty>
             ) : (
               <ul className="fb-list">
                 {data[shown].map((l) => {
                   const late = l.followUpOn ? daysLate(l.followUpOn, data.today) : 0;
                   return (
                     <li key={l.id}>
-                      <div className="fb-who"><Link href={`/admin/leads?id=${l.id}`}>{named(l)}</Link><span>{l.ownerName ? `Owner: ${l.ownerName}` : 'No owner yet'}</span></div>
+                      <div className="fb-who"><Link href={`/admin/leads?id=${l.id}`}>{named(l)}</Link><span>{l.ownerName ? tx("Owner: {a}", { a: l.ownerName }) : tx("No owner yet")}</span></div>
                       <div className="fb-who">
-                        <span className="fu-reason">{l.followUpReason || 'Follow-up visit'}</span>
+                        <span className="fu-reason">{l.followUpReason || tx("Follow-up visit")}</span>
                         <span className={late > 0 && shown !== 'booked' ? 'fu-late' : 'fu-soon'}>
-                          {shown === 'booked' && l.visitOn ? `Booked for ${niceDay(l.visitOn)}` : late > 0 ? `${late} day${late === 1 ? '' : 's'} overdue` : late === 0 ? 'Due today' : `Due ${niceDay(l.followUpOn!)}`}
+                          {shown === 'booked' && l.visitOn ? tx("Booked for {a}", { a: niceDay(l.visitOn) }) : late > 0 ? tx("{a} day{b} overdue", { a: late, b: late === 1 ? '' : 's' }) : late === 0 ? tx("Due today") : tx("Due {a}", { a: niceDay(l.followUpOn!) })}
                         </span>
                       </div>
-                      <span className="fu-msg">{l.recallSentAt ? 'Recall sent' : shown === 'booked' ? '' : 'Recall not sent yet'}</span>
+                      <span className="fu-msg">{l.recallSentAt ? tx("Recall sent") : shown === 'booked' ? '' : tx("Recall not sent yet")}</span>
                       <span className="fu-acts">
-                        <a className="crm-btn is-secondary is-sm" href={`tel:+${l.phone}`}><PhoneCall size={15} aria-hidden="true" /> Call</a>
-                        <Link className="crm-btn is-sm" href={`/admin/leads?id=${l.id}`}>Book</Link>
+                        <a className="crm-btn is-secondary is-sm" href={`tel:+${l.phone}`}><PhoneCall size={15} aria-hidden="true" />{" "}{tx("Call")}</a>
+                        <Link className="crm-btn is-sm" href={`/admin/leads?id=${l.id}`}>{tx("Book")}</Link>
                       </span>
                     </li>
                   );
@@ -105,23 +107,23 @@ export default function FollowUpsPage() {
           </section>
 
           <section className="crm-card" aria-labelledby="fu-op-h">
-            <h2 id="fu-op-h" className="fu-h">Deciding on an operation</h2>
-            <p className="fb-muted">Move a patient along with the step menu. A card waiting more than 7 days turns orange so someone calls.</p>
+            <h2 id="fu-op-h" className="fu-h">{tx("Deciding on an operation")}</h2>
+            <p className="fb-muted">{tx("Move a patient along with the step menu. A card waiting more than 7 days turns orange so someone calls.")}</p>
             <div className="fu-board">
               {data.stages.map((s) => (
                 <div key={s.key} className="fu-col">
-                  <div className="fu-col-head"><span>{s.label}</span><span>{s.leads.length}</span></div>
-                  {s.leads.length === 0 && <span className="fu-none">Nobody</span>}
+                  <div className="fu-col-head"><span>{tx(s.label)}</span><span>{s.leads.length}</span></div>
+                  {s.leads.length === 0 && <span className="fu-none">{tx("Nobody")}</span>}
                   {s.leads.map((l) => {
                     const waited = daysSince(l.surgeryStageAt);
                     return (
                       <div key={l.id} className={waited > 7 ? 'fu-card is-late' : 'fu-card'}>
                         <Link href={`/admin/leads?id=${l.id}`} className="fu-card-name">{named(l)}</Link>
                         {l.surgeryWhat && <span className="fu-card-what">{l.surgeryWhat}</span>}
-                        <span className="fu-card-age">{waited === 0 ? 'Today' : `${waited} day${waited === 1 ? '' : 's'}`}{waited > 7 ? ', call' : ''}</span>
+                        <span className="fu-card-age">{waited === 0 ? tx("Today") : `${waited} day${waited === 1 ? '' : 's'}`}{waited > 7 ? tx(", call") : ''}</span>
                         {editable && (
-                          <select className="crm-select fu-step" value={s.key} disabled={busy === l.id} onChange={(e) => void move(l, e.target.value)} aria-label={`Step for ${named(l)}`}>
-                            {STAGES.map((st) => <option key={st.key} value={st.key}>{st.label}</option>)}
+                          <select className="crm-select fu-step" value={s.key} disabled={busy === l.id} onChange={(e) => void move(l, e.target.value)} aria-label={tx("Step for {a}", { a: named(l) })}>
+                            {STAGES.map((st) => <option key={st.key} value={st.key}>{tx(st.label)}</option>)}
                           </select>
                         )}
                       </div>
