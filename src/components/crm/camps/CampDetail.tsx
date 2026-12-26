@@ -22,9 +22,11 @@ import {
 } from './shared';
 import { place } from '@/lib/crm/access';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface PatientsRes { items: CampPatient[]; total: number; counts: Record<string, number>; referred: number; byAgents?: number; bySource?: Record<string, number> }
 
 export function CampDetail({ id, options, canEdit, onBack, toast }: { id: string; options: CampOptions | null; canEdit: boolean; onBack: () => void; toast: (m: string) => void }) {
+  useLang();
   const [tab, setTab] = usePageTab(['people', 'disease', 'plan'] as const, 'people', 'view');
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,40 +45,40 @@ export function CampDetail({ id, options, canEdit, onBack, toast }: { id: string
 
   return (
     <div className="cp-detail">
-      <button type="button" className="crm-btn is-secondary is-sm" style={{ alignSelf: 'flex-start' }} onClick={onBack}><ArrowLeft size={16} aria-hidden /> All camps</button>
+      <button type="button" className="crm-btn is-secondary is-sm" style={{ alignSelf: 'flex-start' }} onClick={onBack}><ArrowLeft size={16} aria-hidden />{" "}{tx("All camps")}</button>
       <header className="crm-card cp-hero">
         <div className="cp-hero-main">
-          <span className="cp-hero-kicker">{c.typeLabel} camp · code <strong>{c.code}</strong></span>
+          <span className="cp-hero-kicker">{tx("{a} camp", { a: tx(c.typeLabel) })} · {tx("code")} <strong>{c.code}</strong></span>
           <h2 className="cp-hero-title">{c.title}</h2>
           <span className="cp-hero-meta">
             <span><CalendarDays size={15} aria-hidden /> {campDate(c.date)}, {c.startTime}–{c.endTime}</span>
-            <span><MapPin size={15} aria-hidden /> {[c.venue, c.block, c.district].filter(Boolean).join(', ') || 'Place not set'}</span>
+            <span><MapPin size={15} aria-hidden /> {[c.venue, c.block, c.district].filter(Boolean).join(', ') || tx("Place not set")}</span>
             {c.doctors.length > 0 && <span><Stethoscope size={15} aria-hidden /> {c.doctors.join(', ')}</span>}
             {d.host && <span><Users size={15} aria-hidden /> with <Link href={`/admin/partners?id=${encodeURIComponent(d.host.clientId)}`}>{d.host.name}</Link></span>}
           </span>
         </div>
         <div className="cp-hero-side">
-          <Pill tone={st.tone} dot>{st.label}</Pill>
-          {c.status !== 'done' && c.status !== 'cancelled' && <span className={`cp-countdown${left <= 3 ? ' is-soon' : ''}`}>{left > 1 ? `in ${left} days` : left === 1 ? 'tomorrow' : left === 0 ? 'today' : `${-left} days ago`}</span>}
+          <Pill tone={st.tone} dot>{tx(st.label)}</Pill>
+          {c.status !== 'done' && c.status !== 'cancelled' && <span className={`cp-countdown${left <= 3 ? ' is-soon' : ''}`}>{left > 1 ? tx("in {a} days", { a: left }) : left === 1 ? 'tomorrow' : left === 0 ? 'today' : tx("{a} days ago", { a: -left })}</span>}
           <div className="crm-chips">
-            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setQr(true)}><QrCode size={15} aria-hidden /> Booking QR</button>
-            <Link className="crm-btn is-secondary is-sm" href="/admin/whatsapp?tab=broadcasts"><Megaphone size={15} aria-hidden /> Invite partners</Link>
-            {canEdit && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setEditing(true)}><Pencil size={15} aria-hidden /> Edit</button>}
+            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setQr(true)}><QrCode size={15} aria-hidden />{" "}{tx("Booking QR")}</button>
+            <Link className="crm-btn is-secondary is-sm" href="/admin/whatsapp?tab=broadcasts"><Megaphone size={15} aria-hidden />{" "}{tx("Invite partners")}</Link>
+            {canEdit && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setEditing(true)}><Pencil size={15} aria-hidden />{" "}{tx("Edit")}</button>}
           </div>
         </div>
       </header>
 
-      <section className="ld-kpis" aria-label="Camp numbers">
-        <Kpi label="Booked / registered" value={s.booked} sub={`${pct(s.booked, c.capacity)}% of ${c.capacity} slots · ${s.prebooked} pre-booked${s.byAgents ? ` · ${s.byAgents} by field agents` : ''}`} />
-        <Kpi label="Seen" value={s.attended} sub={`Target ${c.targetRegistrations}${s.noShow ? ` · ${s.noShow} didn't come` : ''}`} tone={s.attended >= c.targetRegistrations && s.attended > 0 ? 'ok' : undefined} />
-        <Kpi label={`Sent to ${place()}`} value={s.referred} sub={`Target ${c.targetReferrals} · ${pct(s.referred, s.attended)}% of seen`} />
-        <Kpi label={`Came to ${place()}`} value={s.arrived} sub={`${pct(s.arrived, s.referred)}% of referred`} tone={s.arrived > 0 ? 'ok' : undefined} />
-        <Kpi label="Spent" value={rupees(c.spent)} sub={s.costPerArrival ? `${rupees(s.costPerArrival)} per ${place()} visit` : c.budget ? `Budget ${rupees(c.budget)}` : undefined} />
+      <section className="ld-kpis" aria-label={tx("Camp numbers")}>
+        <Kpi label={tx("Booked / registered")} value={s.booked} sub={`${pct(s.booked, c.capacity)}% of ${c.capacity} slots · ${s.prebooked} pre-booked${s.byAgents ? ` · ${s.byAgents} by field agents` : ''}`} />
+        <Kpi label={tx("Seen")} value={s.attended} sub={`Target ${c.targetRegistrations}${s.noShow ? ` · ${s.noShow} didn't come` : ''}`} tone={s.attended >= c.targetRegistrations && s.attended > 0 ? 'ok' : undefined} />
+        <Kpi label={tx("Sent to {a}", { a: tx(place()) })} value={s.referred} sub={tx("Target {a} · {b}% of seen", { a: c.targetReferrals, b: pct(s.referred, s.attended) })} />
+        <Kpi label={tx("Came to {a}", { a: tx(place()) })} value={s.arrived} sub={tx("{a}% of referred", { a: pct(s.arrived, s.referred) })} tone={s.arrived > 0 ? 'ok' : undefined} />
+        <Kpi label={tx("Spent")} value={rupees(c.spent)} sub={s.costPerArrival ? tx("{a} per {b} visit", { a: rupees(s.costPerArrival), b: place() }) : c.budget ? tx("Budget {a}", { a: rupees(c.budget) }) : undefined} />
       </section>
 
       <CampMoney campId={c.id} campTitle={c.title} campDate={c.date} campBudget={c.budget} project={d.project} canEdit={canEdit} onChanged={() => void load()} toast={toast} />
 
-      <PageTabs label="Camp views" value={tab} onChange={setTab} tabs={[
+      <PageTabs label={tx("Camp views")} value={tab} onChange={setTab} tabs={[
         { key: 'people', label: 'Bookings & check-ups', icon: Users, count: s.booked },
         { key: 'disease', label: 'Disease data', icon: Activity, count: d.conditions.reduce((a, x) => a + x.n, 0) || undefined },
         { key: 'plan', label: 'Marketing plan', icon: ClipboardList, count: d.checklist.filter((i) => !i.done).length },
@@ -86,14 +88,15 @@ export function CampDetail({ id, options, canEdit, onBack, toast }: { id: string
       {tab === 'disease' && <CampDisease d={d} options={options} canEdit={canEdit} toast={toast} />}
       {tab === 'plan' && <Checklist campId={id} items={d.checklist} canEdit={canEdit} onSaved={load} toast={toast} />}
 
-      {editing && <CampForm camp={c} options={options} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); toast('Camp saved.'); void load(); }} />}
+      {editing && <CampForm camp={c} options={options} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); toast(tx("Camp saved.")); void load(); }} />}
       {qr && <QrPosterModal onClose={() => setQr(false)} info={{ title: c.title, sub: `${campDate(c.date)} · ${[c.venue, c.block].filter(Boolean).join(', ')}`, waLink: d.link.waLink, message: d.link.message, webLink: typeof window !== 'undefined' ? `${window.location.origin}/c/${c.code}` : null, displayPhone: d.link.displayPhone, hospital: d.link.hospital }}
-        intro={<p className="crm-sub" style={{ margin: 0 }}>Put this poster up at the PHC, shops and the school. People who scan it open a booking page on their phone, fill a short form and get their token number on the screen. They show under People straight away.</p>} />}
+        intro={<p className="crm-sub" style={{ margin: 0 }}>{tx("Put this poster up at the PHC, shops and the school. People who scan it open a booking page on their phone, fill a short form and get their token number on the screen. They show under People straight away.")}</p>} />}
     </div>
   );
 }
 
 function Kpi({ label, value, sub, tone }: { label: string; value: number | string; sub?: string; tone?: 'ok' | 'bad' }) {
+  useLang();
   return (
     <div className={`crm-card ld-kpi${tone ? ` is-${tone}` : ''}`}>
       <span className="crm-kpi-label">{label}</span>
@@ -104,6 +107,7 @@ function Kpi({ label, value, sub, tone }: { label: string; value: number | strin
 }
 
 function Checklist({ campId, items, canEdit, onSaved, toast }: { campId: string; items: ChecklistItem[]; canEdit: boolean; onSaved: () => void; toast: (m: string) => void }) {
+  useLang();
   const [list, setList] = useState(items);
   const [adding, setAdding] = useState<{ phase: ChecklistItem['phase']; text: string } | null>(null);
   const save = async (next: ChecklistItem[], msg?: string) => {
@@ -115,13 +119,13 @@ function Checklist({ campId, items, canEdit, onSaved, toast }: { campId: string;
   return (
     <div className="cp-plan">
       <div className="cp-progress"><span style={{ width: `${pct(done, list.length)}%` }} /></div>
-      <span className="crm-sub" style={{ marginTop: -6 }}>{done} of {list.length} done. The steps that bring people in and turn them into {place()} visits.</span>
+      <span className="crm-sub" style={{ marginTop: -6 }}>{tx("{a} of {b} done. The steps that bring people in and turn them into {c} visits.", { a: done, b: list.length, c: tx(place()) })}</span>
       <div className="cp-phases">
         {PHASES.map((ph) => {
           const rows = list.filter((i) => i.phase === ph.key);
           return (
             <section key={ph.key} className="crm-card cp-phase">
-              <div className="cp-phase-head"><strong>{ph.label}</strong><span className="crm-sub">{ph.hint}</span></div>
+              <div className="cp-phase-head"><strong>{tx(ph.label)}</strong><span className="crm-sub">{ph.hint}</span></div>
               <ul>
                 {rows.map((i) => (
                   <li key={i.id} className={i.done ? 'is-done' : undefined}>
@@ -129,16 +133,16 @@ function Checklist({ campId, items, canEdit, onSaved, toast }: { campId: string;
                       <input type="checkbox" checked={i.done} disabled={!canEdit} onChange={() => void save(list.map((x) => (x.id === i.id ? { ...x, done: !x.done } : x)))} />
                       <span>{i.text}</span>
                     </label>
-                    {canEdit && <button type="button" className="cp-x" aria-label="Remove step" onClick={() => void save(list.filter((x) => x.id !== i.id), 'Step removed.')}>×</button>}
+                    {canEdit && <button type="button" className="cp-x" aria-label={tx("Remove step")} onClick={() => void save(list.filter((x) => x.id !== i.id), 'Step removed.')}>×</button>}
                   </li>
                 ))}
               </ul>
               {canEdit && (adding?.phase === ph.key ? (
                 <form className="cp-add" onSubmit={(e) => { e.preventDefault(); if (adding.text.trim()) { void save([...list, { id: Math.random().toString(36).slice(2, 10), phase: ph.key, text: adding.text.trim(), done: false }], 'Step added.'); setAdding(null); } }}>
-                  <input className="crm-input" autoFocus value={adding.text} maxLength={300} onChange={(e) => setAdding({ ...adding, text: e.target.value })} placeholder="A step for this camp" />
-                  <button type="submit" className="crm-btn is-sm">Add</button>
+                  <input className="crm-input" autoFocus value={adding.text} maxLength={300} onChange={(e) => setAdding({ ...adding, text: e.target.value })} placeholder={tx("A step for this camp")} />
+                  <button type="submit" className="crm-btn is-sm">{tx("Add")}</button>
                 </form>
-              ) : <button type="button" className="nt-link" onClick={() => setAdding({ phase: ph.key, text: '' })}><Plus size={13} aria-hidden /> Add a step</button>)}
+              ) : <button type="button" className="nt-link" onClick={() => setAdding({ phase: ph.key, text: '' })}><Plus size={13} aria-hidden />{" "}{tx("Add a step")}</button>)}
             </section>
           );
         })}
@@ -147,11 +151,12 @@ function Checklist({ campId, items, canEdit, onSaved, toast }: { campId: string;
   );
 }
 
-const FILTERS = [{ key: '', label: 'Everyone' }, { key: 'booked', label: 'Waiting' }, { key: 'attended', label: 'Arrived / seen' }, { key: 'no_show', label: "Didn't come" }, { key: 'referred', label: `To ${place()}` }] as const;
+const FILTERS = [{ key: '', label: 'Everyone' }, { key: 'booked', label: 'Waiting' }, { key: 'attended', label: 'Arrived / seen' }, { key: 'no_show', label: "Didn't come" }, { key: 'referred', label: tx("To {a}", { a: tx(place()) }) }] as const;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; options: CampOptions | null; canEdit: boolean; onChanged: () => void; toast: (m: string) => void }) {
+  useLang();
   const [filter, setFilter] = useState('');
   const [via, setVia] = useState('');
   const [q, setQ] = useState('');
@@ -170,7 +175,7 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
     setRemoveBusy(true);
     try {
       await crm.del(`/api/v1/camps/patients/${removing.id}`);
-      toast(`Deleted ${removing.name} (token ${removing.token}) from the camp`);
+      toast(tx("Deleted {a} (token {b}) from the camp", { a: removing.name, b: removing.token }));
       setRemoving(null); await load(); onChanged();
     } catch (e) { toast(friendlyError(e)); } finally { setRemoveBusy(false); }
   };
@@ -207,49 +212,49 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
       {canEdit && camp.camp.status !== 'cancelled' && (
         <div className="cq-desk">
           <button type="button" className={`crm-btn cq-big${onDay ? ' is-secondary' : ''}`} onClick={() => setForm({ mode: 'book' })}>
-            <CalendarDays size={20} aria-hidden /><span><strong>Book a person</strong><em>Name, mobile, age · takes seconds</em></span>
+            <CalendarDays size={20} aria-hidden /><span><strong>{tx("Book a person")}</strong><em>{tx("Name, mobile, age · takes seconds")}</em></span>
           </button>
           <button type="button" className={`crm-btn cq-big${onDay ? '' : ' is-secondary'}`} onClick={() => setForm({ mode: 'register' })}>
-            <UserPlus size={20} aria-hidden /><span><strong>Walk-in</strong><em>Register and check up at once</em></span>
+            <UserPlus size={20} aria-hidden /><span><strong>{tx("Walk-in")}</strong><em>{tx("Register and check up at once")}</em></span>
           </button>
         </div>
       )}
       <label className="ch-search" style={{ margin: 0 }}>
-        <Search size={16} aria-hidden /><span className="crm-sr">Search people</span>
-        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Name, mobile, panchayat or token" />
+        <Search size={16} aria-hidden /><span className="crm-sr">{tx("Search people")}</span>
+        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={tx("Name, mobile, panchayat or token")} />
       </label>
-      <div className="crm-chips" role="group" aria-label="Where they are">
-        {FILTERS.map((f) => <button key={f.key} type="button" className="crm-chip" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); }}>{f.label}<span className="ld-chip-n">{count(f.key)}</span></button>)}
+      <div className="crm-chips" role="group" aria-label={tx("Where they are")}>
+        {FILTERS.map((f) => <button key={f.key} type="button" className="crm-chip" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); }}>{tx(f.label)}<span className="ld-chip-n">{count(f.key)}</span></button>)}
       </div>
       {/* How people booked: QR code, field agents, WhatsApp, partners, the desk, walk-ins. */}
       {channels.length > 0 && (
-        <div className="cp-vias" role="group" aria-label="How they booked">
-          <span className="cp-vias-title">Booked by</span>
-          <button type="button" className="crm-chip" aria-pressed={via === ''} onClick={() => { setVia(''); setPage(1); }}>Any way<span className="ld-chip-n">{viaCount('')}</span></button>
+        <div className="cp-vias" role="group" aria-label={tx("How they booked")}>
+          <span className="cp-vias-title">{tx("Booked by")}</span>
+          <button type="button" className="crm-chip" aria-pressed={via === ''} onClick={() => { setVia(''); setPage(1); }}>{tx("Any way")}<span className="ld-chip-n">{viaCount('')}</span></button>
           {channels.map((c) => {
             const Icon = c.icon;
             return (
               <button key={c.key} type="button" className={`crm-chip cp-via-chip is-${c.tone}`} aria-pressed={via === c.key} onClick={() => { setVia(via === c.key ? '' : c.key); setPage(1); }}>
-                <Icon size={14} aria-hidden />{c.label}<span className="ld-chip-n">{viaCount(c.key)}</span>
+                <Icon size={14} aria-hidden />{tx(c.label)}<span className="ld-chip-n">{viaCount(c.key)}</span>
               </button>
             );
           })}
         </div>
       )}
       {via === 'agent' && (camp.agents?.length ?? 0) > 0 && (
-        <div className="cp-agents" aria-label="Field agents">
+        <div className="cp-agents" aria-label={tx("Field agents")}>
           {camp.agents!.map((a) => (
-            <span key={a.agentId} className="cp-agent"><strong>{a.name}</strong> {a.booked} booked{onDay ? ` · ${a.came} came` : ''}</span>
+            <span key={a.agentId} className="cp-agent"><strong>{a.name}</strong> {a.booked} booked{onDay ? tx(" · {a} came", { a: a.came }) : ''}</span>
           ))}
         </div>
       )}
       {error && <ErrorBox message={error} onRetry={load} />}
       {!data ? <Skeleton h={300} /> : data.items.length === 0 ? (
-        <Empty title={filter || via || qd ? 'Nobody matches' : 'Nobody booked yet'}><span className="crm-sub">Share the booking QR, or book people in from calls and partner visits.</span></Empty>
+        <Empty title={filter || via || qd ? tx("Nobody matches") : tx("Nobody booked yet")}><span className="crm-sub">{tx("Share the booking QR, or book people in from calls and partner visits.")}</span></Empty>
       ) : (
         <div className="crm-table-wrap">
           <table className="crm-table cp-table">
-            <thead><tr><th>#</th><th>Person</th><th>Booked by</th><th>Came with</th><th>Readings</th><th>Found</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>#</th><th>{tx("Person")}</th><th>{tx("Booked by")}</th><th>{tx("Came with")}</th><th>{tx("Readings")}</th><th>{tx("Found")}</th><th>{tx("Status")}</th><th aria-label={tx("Actions")} /></tr></thead>
             <tbody>
               {data.items.map((p) => {
                 const ps = PATIENT_STATUS[p.status] ?? PATIENT_STATUS.booked;
@@ -264,34 +269,34 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
                     <td className="cp-cell-text">{p.complaint ?? <span className="crm-cell-sub">—</span>}</td>
                     <td><div className="cp-cell-vitals">
                       {p.bpSystolic ? <span className={p.flags.includes('hypertension') ? 'is-high' : undefined}>BP {p.bpSystolic}/{p.bpDiastolic ?? '–'}</span> : null}
-                      {p.sugar ? <span className={p.flags.includes('diabetes') ? 'is-high' : undefined}>Sugar {p.sugar}{p.sugarKind === 'fasting' ? ' (fasting)' : p.sugarKind === 'pp' ? ' (after food)' : ''}</span> : null}
+                      {p.sugar ? <span className={p.flags.includes('diabetes') ? 'is-high' : undefined}>{tx("Sugar")} {p.sugar}{p.sugarKind === 'fasting' ? ' (fasting)' : p.sugarKind === 'pp' ? ' (after food)' : ''}</span> : null}
                       {p.spo2 ? <span className={p.flags.includes('asthma_copd') ? 'is-high' : undefined}>SpO2 {p.spo2}%</span> : null}
-                      {p.pulse ? <span>Pulse {p.pulse}</span> : null}
+                      {p.pulse ? <span>{tx("Pulse")} {p.pulse}</span> : null}
                       {p.tempF ? <span className={p.tempF >= 100.4 ? 'is-high' : undefined}>{p.tempF}°F</span> : null}
                       {!p.bpSystolic && !p.sugar && !p.spo2 && !p.pulse && !p.tempF && <span className="crm-cell-sub">—</span>}
                     </div></td>
                     <td className="cp-cell-text">
                       {p.conditions.length ? p.conditions.map(condLabel).join(', ') : <span className="crm-cell-sub">—</span>}
-                      {p.referToHospital && <span className="wl-sub"><Pill tone={p.urgent ? 'bad' : 'accent'}>{p.urgent ? 'Urgent · ' : ''}{p.department ?? 'Hospital'}</Pill>
-                        {p.leadId && <Link className="wa-link" style={{ lineHeight: 1.6, marginLeft: 6, fontSize: 12 }} href={`/admin/leads?id=${p.leadId}`}>{p.leadStatus === 'arrived' || p.leadStatus === 'admitted' ? 'Came\u00a0✓' : 'Follow-up\u00a0→'}</Link>}</span>}
+                      {p.referToHospital && <span className="wl-sub"><Pill tone={p.urgent ? 'bad' : 'accent'}>{p.urgent ? tx("Urgent · ") : ''}{p.department ?? tx("Hospital")}</Pill>
+                        {p.leadId && <Link className="wa-link" style={{ lineHeight: 1.6, marginLeft: 6, fontSize: 12 }} href={`/admin/leads?id=${p.leadId}`}>{p.leadStatus === 'arrived' || p.leadStatus === 'admitted' ? tx("Came\\u00a0✓") : tx("Follow-up\\u00a0→")}</Link>}</span>}
                     </td>
                     <td>
-                      <Pill tone={ps.tone}>{p.status === 'attended' && !p.conditions.length && !p.advice ? 'Arrived' : ps.label}</Pill>
+                      <Pill tone={ps.tone}>{p.status === 'attended' && !p.conditions.length && !p.advice ? tx("Arrived") : ps.label}</Pill>
                       {p.status !== 'booked' && (p.statusBy || p.arrivedAt) && (
                         <span className="crm-cell-sub wl-sub">{[p.status === 'attended' && p.arrivedAt ? time(p.arrivedAt) : null, p.statusBy ? `by ${p.statusBy}${p.statusVia === 'app' ? ' (app)' : ''}` : null].filter(Boolean).join(' · ')}</span>
                       )}
                     </td>
                     <td><div className="cp-actions">
                       {canEdit && <>
-                        <button type="button" className={`crm-btn is-sm${p.status === 'attended' ? ' is-secondary' : ''}`} onClick={() => setForm({ mode: 'screen', p })}><Stethoscope size={14} aria-hidden /> {p.status === 'attended' ? 'Check-up' : 'Check up'}</button>
-                        {p.status === 'booked' && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void mark(p, 'attended')}><CheckCircle2 size={14} aria-hidden /> Arrived</button>}
-                        {p.status === 'booked' && (live || camp.camp.status === 'done') && <button type="button" className="nt-link is-muted" onClick={() => void mark(p, 'no_show')}>Didn&apos;t come</button>}
+                        <button type="button" className={`crm-btn is-sm${p.status === 'attended' ? ' is-secondary' : ''}`} onClick={() => setForm({ mode: 'screen', p })}><Stethoscope size={14} aria-hidden /> {p.status === 'attended' ? tx("Check-up") : tx("Check up")}</button>
+                        {p.status === 'booked' && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void mark(p, 'attended')}><CheckCircle2 size={14} aria-hidden />{" "}{tx("Arrived")}</button>}
+                        {p.status === 'booked' && (live || camp.camp.status === 'done') && <button type="button" className="nt-link is-muted" onClick={() => void mark(p, 'no_show')}>{tx("Didn't come")}</button>}
                         {(p.status === 'no_show' || (p.status === 'attended' && !p.conditions.length && !p.advice && !p.healthCard)) && live && (
-                          <button type="button" className="nt-link is-muted" title="Marked by mistake: back to waiting" onClick={() => void mark(p, 'booked')}>Undo</button>
+                          <button type="button" className="nt-link is-muted" title={tx("Marked by mistake: back to waiting")} onClick={() => void mark(p, 'booked')}>{tx("Undo")}</button>
                         )}
                       </>}
                       {isAdmin && (
-                        <button type="button" className="cp-del" onClick={() => setRemoving(p)} aria-label={`Delete ${p.name} from the camp`} title="Delete from the camp (admin)">
+                        <button type="button" className="cp-del" onClick={() => setRemoving(p)} aria-label={tx("Delete {a} from the camp", { a: p.name })} title="Delete from the camp (admin)">
                           <Trash2 size={15} aria-hidden />
                         </button>
                       )}
@@ -307,13 +312,13 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
       {removing && (
         <Modal title="Delete from the camp?" onClose={() => !removeBusy && setRemoving(null)}
           actions={<>
-            <button type="button" className="crm-btn is-secondary" onClick={() => setRemoving(null)} disabled={removeBusy}>Keep</button>
-            <button type="button" className="crm-btn is-danger" onClick={() => void remove()} disabled={removeBusy}><Trash2 size={15} aria-hidden /> {removeBusy ? 'Deleting…' : 'Delete'}</button>
+            <button type="button" className="crm-btn is-secondary" onClick={() => setRemoving(null)} disabled={removeBusy}>{tx("Keep")}</button>
+            <button type="button" className="crm-btn is-danger" onClick={() => void remove()} disabled={removeBusy}><Trash2 size={15} aria-hidden /> {removeBusy ? tx("Deleting…") : tx("Delete")}</button>
           </>}>
           <p style={{ margin: 0 }}>
             <strong>{removing.name}</strong> (token {removing.token}{removing.village ? `, ${removing.village}` : ''}) and everything recorded for them at this camp — complaint, readings, check-up — will be deleted. This can&apos;t be undone.
           </p>
-          <p className="crm-sub" style={{ margin: '10px 0 0' }}>The activity log keeps who deleted it.</p>
+          <p className="crm-sub" style={{ margin: '10px 0 0' }}>{tx("The activity log keeps who deleted it.")}</p>
         </Modal>
       )}
       {form && <PatientForm campId={camp.camp.id} patient={form.p} mode={form.mode} options={options} departments={depts.length ? depts : camp.camp.departments} villages={villages}

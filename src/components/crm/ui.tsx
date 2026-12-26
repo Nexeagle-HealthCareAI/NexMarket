@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { hasOpd } from '@/lib/crm/access';
+import { t as tx } from '@/lib/i18n';
 
 // ─── Formatting ─────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ export const CONTACT_TYPES: { value: string; label: string }[] = [
 
 export function contactTypeLabel(v?: string | null): string {
   if (!v) return '';
-  return CONTACT_TYPES.find((t) => t.value === v)?.label ?? v.replace(/_/g, ' ');
+  return tx(CONTACT_TYPES.find((t) => t.value === v)?.label ?? v.replace(/_/g, ' '));
 }
 
 export function initials(name?: string | null): string {

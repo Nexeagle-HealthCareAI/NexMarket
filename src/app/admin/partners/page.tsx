@@ -10,6 +10,7 @@ import { canEdit, useAccess, place } from '@/lib/crm/access';
 import { Empty, ErrorBox, contactTypeLabel, fmt, friendlyError, initials, Modal, PageHead, Pill, Skeleton, useLoader, useToast, type Tone } from '@/components/crm/ui';
 import { Pager } from '@/components/crm/Pager';
 
+import { t as tx, useLang } from '@/lib/i18n';
 type Tab = 'all' | 'follow' | 'champ' | 'escalated' | 'dup';
 type Priority = 'very_high' | 'high' | 'normal' | 'low';
 type FollowState = 'overdue' | 'today' | 'soon' | 'later' | 'none';
@@ -102,6 +103,7 @@ function rangeDates(r: Range, from: string, to: string): [string, string] | null
 }
 
 export default function PartnersPageWrap() {
+  useLang();
   return (
     <Suspense fallback={<main className="crm-page"><Skeleton h={120} /></main>}>
       <PartnersPage />
@@ -110,6 +112,7 @@ export default function PartnersPageWrap() {
 }
 
 function PartnersPage() {
+  useLang();
   const params = useSearchParams();
   const router = useRouter();
   const { access } = useAccess();
@@ -172,13 +175,13 @@ function PartnersPage() {
 
   return (
     <main className="crm-page">
-      <PageHead title="Partners" sub="Doctors, ASHAs, chemists and RMPs who send patients. Priority and notes come from agents in the field and from the call desk." />
+      <PageHead title={tx("Partners")} sub={tx("Doctors, ASHAs, chemists and RMPs who send patients. Priority and notes come from agents in the field and from the call desk.")} />
 
-      <div className="crm-tabs" role="tablist" aria-label="Partner views">
+      <div className="crm-tabs" role="tablist" aria-label={tx("Partner views")}>
         {TABS.filter((t) => t.key !== 'escalated' || tab === 'escalated' || (counts?.escalated ?? 0) > 0).map((t) => (
           <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={tab === t.key}
             onClick={() => { go({ tab: t.key, id: null }); resetPage(); }}>
-            {t.label}
+            {tx(t.label)}
             {counts && <span className="pt-count" data-tone={(t.key === 'dup' || t.key === 'escalated') && counts[t.key] > 0 ? 'warn' : undefined}>{counts[t.key].toLocaleString('en-IN')}</span>}
           </button>
         ))}
@@ -191,53 +194,53 @@ function PartnersPage() {
           <div className="crm-chips" style={{ alignItems: 'center' }}>
             <label className="crm-search" style={{ flex: '1 1 260px' }}>
               <Search size={16} aria-hidden color="var(--text-2)" />
-              <span className="crm-sr">Search partners</span>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, phone or panchayat" style={{ border: 0, outline: 0, flex: 1, font: 'inherit', fontSize: 14, background: 'transparent' }} />
+              <span className="crm-sr">{tx("Search partners")}</span>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tx("Name, phone or panchayat")} style={{ border: 0, outline: 0, flex: 1, font: 'inherit', fontSize: 14, background: 'transparent' }} />
             </label>
-            <div className="pt-seg" role="group" aria-label="Priority">
-              <button type="button" aria-pressed={priority === ''} onClick={() => { setPriority(''); resetPage(); }}>Any</button>
+            <div className="pt-seg" role="group" aria-label={tx("Priority")}>
+              <button type="button" aria-pressed={priority === ''} onClick={() => { setPriority(''); resetPage(); }}>{tx("Any")}</button>
               {PRIORITY_KEYS.map((k) => (
-                <button key={k} type="button" aria-pressed={priority === k} onClick={() => { setPriority(k); resetPage(); }}>{PRIORITY[k].label}</button>
+                <button key={k} type="button" aria-pressed={priority === k} onClick={() => { setPriority(k); resetPage(); }}>{tx(PRIORITY[k].label)}</button>
               ))}
             </div>
-            <label className="crm-sr" htmlFor="pt-block">Block</label>
+            <label className="crm-sr" htmlFor="pt-block">{tx("Block")}</label>
             <select id="pt-block" className="crm-select" style={{ width: 'auto' }} value={block} onChange={(e) => { setBlock(e.target.value); resetPage(); }}>
-              <option value="">All blocks</option>
+              <option value="">{tx("All blocks")}</option>
               {filters.data?.blocks.map((b) => <option key={`${b.district}-${b.block}`} value={b.block}>{b.block} ({b.district})</option>)}
             </select>
-            <label className="crm-sr" htmlFor="pt-type">Type</label>
+            <label className="crm-sr" htmlFor="pt-type">{tx("Type")}</label>
             <select id="pt-type" className="crm-select" style={{ width: 'auto' }} value={type} onChange={(e) => { setType(e.target.value); resetPage(); }}>
-              <option value="">All types</option>
+              <option value="">{tx("All types")}</option>
               {filters.data?.types.map((t) => <option key={t.type} value={t.type}>{contactTypeLabel(t.type)} ({t.count})</option>)}
             </select>
-            <label className="crm-sr" htmlFor="pt-agent">Agent</label>
+            <label className="crm-sr" htmlFor="pt-agent">{tx("Agent")}</label>
             <select id="pt-agent" className="crm-select" style={{ width: 'auto' }} value={agentId} onChange={(e) => { setAgentId(e.target.value); resetPage(); }}>
-              <option value="">All agents</option>
+              <option value="">{tx("All agents")}</option>
               {filters.data?.agents.map((a) => <option key={a.agentId} value={a.agentId}>{a.name}</option>)}
             </select>
           </div>
 
-          <div className="pt-dates" role="group" aria-label="Date">
+          <div className="pt-dates" role="group" aria-label={tx("Date")}>
             <CalendarDays size={16} aria-hidden color="var(--text-2)" />
-            <label className="crm-sr" htmlFor="pt-dateby">Date of</label>
+            <label className="crm-sr" htmlFor="pt-dateby">{tx("Date of")}</label>
             <select id="pt-dateby" className="crm-select" style={{ width: 'auto', height: 36 }} value={dateBy} onChange={(e) => { setDateBy(e.target.value as 'added' | 'visited'); resetPage(); }}>
-              <option value="added">Added</option>
-              <option value="visited">Added or visited</option>
+              <option value="added">{tx("Added")}</option>
+              <option value="visited">{tx("Added or visited")}</option>
             </select>
-            <div className="pt-seg" role="group" aria-label="Date range">
+            <div className="pt-seg" role="group" aria-label={tx("Date range")}>
               {RANGES.map((r) => (
                 <button key={r.k} type="button" aria-pressed={range === r.k} onClick={() => {
                   setRange(r.k); resetPage();
                   if (r.k === 'custom' && !from && !to) { setFrom(istDaysAgo(6)); setTo(istToday()); }
-                }}>{r.l}</button>
+                }}>{tx(r.l)}</button>
               ))}
             </div>
             {range === 'custom' && (
               <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <label className="crm-sr" htmlFor="pt-from">From</label>
+                <label className="crm-sr" htmlFor="pt-from">{tx("From")}</label>
                 <input id="pt-from" type="date" className="crm-input" style={{ width: 160, height: 36 }} value={from} max={to || istToday()} onChange={(e) => { setFrom(e.target.value); resetPage(); }} />
                 <span className="crm-sub">to</span>
-                <label className="crm-sr" htmlFor="pt-to">To</label>
+                <label className="crm-sr" htmlFor="pt-to">{tx("To")}</label>
                 <input id="pt-to" type="date" className="crm-input" style={{ width: 160, height: 36 }} value={to} min={from || undefined} max={istToday()} onChange={(e) => { setTo(e.target.value); resetPage(); }} />
               </span>
             )}
@@ -246,16 +249,16 @@ function PartnersPage() {
           {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
 
           <div className={`crm-row pt-split${selected ? ' has-sel' : ''}`}>
-            <section className="crm-card grow-3 pt-list" aria-label="Partner list" style={{ padding: 0, overflow: 'hidden' }}>
+            <section className="crm-card grow-3 pt-list" aria-label={tx("Partner list")} style={{ padding: 0, overflow: 'hidden' }}>
               {!list.data ? <div style={{ padding: 20 }}><Skeleton h={320} /></div> : rows.length === 0 ? (
-                <Empty title={tab === 'follow' ? 'No follow-ups due' : tab === 'champ' ? 'No champions yet' : tab === 'escalated' ? 'No open escalations' : 'No partners match'}>
-                  {tab === 'champ' ? 'Mark a partner as champion from their profile.' : 'Try clearing a filter.'}
+                <Empty title={tab === 'follow' ? tx("No follow-ups due") : tab === 'champ' ? tx("No champions yet") : tab === 'escalated' ? tx("No open escalations") : tx("No partners match")}>
+                  {tab === 'champ' ? tx("Mark a partner as champion from their profile.") : tx("Try clearing a filter.")}
                 </Empty>
               ) : (
                 <>
                   <div className="crm-table-wrap">
                     <table className="crm-table">
-                      <thead><tr><th>Partner</th><th>Priority</th><th>Met</th><th>Next follow-up</th><th style={{ textAlign: 'right' }}>Refs 90d</th></tr></thead>
+                      <thead><tr><th>{tx("Partner")}</th><th>{tx("Priority")}</th><th>{tx("Met")}</th><th>{tx("Next follow-up")}</th><th style={{ textAlign: 'right' }}>{tx("Refs 90d")}</th></tr></thead>
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.clientId} className={`pt-tr${r.clientId === selected ? ' is-sel' : ''}`} onClick={() => go({ id: r.clientId })}>
@@ -266,14 +269,14 @@ function PartnersPage() {
                                   <button type="button" className="pt-name" onClick={(e) => { e.stopPropagation(); go({ id: r.clientId }); }}>
                                     {r.name}
                                   </button>
-                                  {r.champion && <span className="pt-champ">Champion</span>}
-                                  {r.escalated && <span className="pt-champ" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>Escalated</span>}
+                                  {r.champion && <span className="pt-champ">{tx("Champion")}</span>}
+                                  {r.escalated && <span className="pt-champ" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>{tx("Escalated")}</span>}
                                   <div className="crm-cell-sub">{[contactTypeLabel(r.type), [r.panchayat, r.block].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
                                   <div className="crm-cell-sub">Agent: {r.agentName}</div>
                                 </span>
                               </span>
                             </td>
-                            <td><Pill tone={PRIORITY[r.priority].tone}>{PRIORITY[r.priority].label}</Pill></td>
+                            <td><Pill tone={PRIORITY[r.priority].tone}>{tx(PRIORITY[r.priority].label)}</Pill></td>
                             <td style={{ whiteSpace: 'nowrap' }}>
                               <strong>{r.timesMet ?? 1}×</strong>
                               <div className="crm-cell-sub">{r.lastMetAt && r.timesMet && r.timesMet > 1 ? `last ${fmt.date(r.lastMetAt)}` : r.addedAt ? `added ${fmt.date(r.addedAt)}` : ''}</div>
@@ -290,13 +293,13 @@ function PartnersPage() {
               )}
             </section>
 
-            <aside className="crm-card grow-2 pt-panel" aria-label="Partner profile" style={{ flexBasis: 400 }}>
+            <aside className="crm-card grow-2 pt-panel" aria-label={tx("Partner profile")} style={{ flexBasis: 400 }}>
               {selected ? (
                 <Profile key={selected} id={selected} editable={editable} showToast={showToast}
                   onBack={() => go({ id: null })}
                   onChange={(patch) => { updateRow(selected, patch); if ('followState' in patch || 'champion' in patch || 'escalated' in patch || 'name' in patch) void list.reload(); }} />
               ) : (
-                <Empty title="Pick a partner">Their notes, follow-up, survey answers and patients show here.</Empty>
+                <Empty title={tx("Pick a partner")}>{tx("Their notes, follow-up, survey answers and patients show here.")}</Empty>
               )}
             </aside>
           </div>
@@ -310,6 +313,7 @@ function PartnersPage() {
 function Profile({ id, editable, showToast, onBack, onChange }: {
   id: string; editable: boolean; showToast: (m: string) => void; onBack: () => void; onChange: (patch: Partial<Row>) => void;
 }) {
+  useLang();
   const d = useLoader(() => crm.get<Detail>(`/api/v1/partners/${encodeURIComponent(id)}`), [id]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -338,13 +342,13 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
     setPicking(false);
     onChange({ followUpDate: res.followUpDate, followState: res.followState });
     await d.reload();
-    showToast(done ? 'Follow-up marked done.' : `Follow-up set for ${fmt.date(res.followUpDate)}.`);
+    showToast(done ? tx("Follow-up marked done.") : tx("Follow-up set for {a}.", { a: fmt.date(res.followUpDate) }));
   });
   const toggleChampion = () => run('champ', async () => {
     await crm.put(`/api/v1/geo/contacts/${encodeURIComponent(id)}/champion`, { champion: !c.champion });
     d.setData({ ...c, champion: !c.champion });
     onChange({ champion: !c.champion });
-    showToast(c.champion ? 'No longer a champion.' : `${c.name} is now a champion for ${c.panchayat ?? 'their panchayat'}.`);
+    showToast(c.champion ? tx("No longer a champion.") : tx("{a} is now a champion for {b}.", { a: c.name, b: c.panchayat ?? tx("their panchayat") }));
   });
   const saveNote = () => run('note', async () => {
     await crm.post(`/api/v1/partners/${encodeURIComponent(id)}/notes`, { text: note });
@@ -353,11 +357,11 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
   });
 
   const resolve = () => run('esc', async () => {
-    await crm.put(`/api/v1/admin/contacts/${encodeURIComponent(id)}`, { agentEscalationResolved: true, agentEscalationResolution: reply.trim() || 'Resolved from CRM' });
+    await crm.put(`/api/v1/admin/contacts/${encodeURIComponent(id)}`, { agentEscalationResolved: true, agentEscalationResolution: reply.trim() || "Resolved from CRM" });
     setReply('');
     onChange({ escalated: false });
     await d.reload();
-    showToast('Escalation closed. The agent sees your reply in the app.');
+    showToast(tx("Escalation closed. The agent sees your reply in the app."));
   });
   const saveEdit = () => run('edit', async () => {
     if (!edit) return;
@@ -368,40 +372,40 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
     setEdit(null);
     onChange({ name: edit.name.trim(), phone });
     await d.reload();
-    showToast('Details saved.');
+    showToast(tx("Details saved."));
   });
 
   const waPhone = c.phone ? c.phone.replace(/\D/g, '').slice(-10) : '';
   // This partner's own WhatsApp QR code: patients who scan it reach the leads inbox already credited to them.
   const openQr = () => run('qr', async () => {
     const r = await crm.get<{ code: string; name: string; message: string; waLink: string | null; displayPhone?: string | null; hospital: string; leads: number; arrived: number }>(`/api/v1/partners/${encodeURIComponent(id)}/referral-link`);
-    setQr({ title: r.name, sub: `Referral code ${r.code}`, waLink: r.waLink, message: r.message, displayPhone: r.displayPhone, hospital: r.hospital, leads: r.leads, arrived: r.arrived });
+    setQr({ title: r.name, sub: tx("Referral code {a}", { a: r.code }), waLink: r.waLink, message: r.message, displayPhone: r.displayPhone, hospital: r.hospital, leads: r.leads, arrived: r.arrived });
   });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <button type="button" className="crm-btn is-secondary is-sm pt-back" onClick={onBack}><ArrowLeft size={16} aria-hidden /> All partners</button>
+      <button type="button" className="crm-btn is-secondary is-sm pt-back" onClick={onBack}><ArrowLeft size={16} aria-hidden />{" "}{tx("All partners")}</button>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <span className="crm-initials" style={{ width: 52, height: 52, fontSize: 18 }}>{initials(c.name)}</span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: 20, fontWeight: 800 }}>{c.name}</h2>
-            {c.champion && <span className="pt-champ">Champion</span>}
+            {c.champion && <span className="pt-champ">{tx("Champion")}</span>}
           </span>
           <span className="crm-sub" style={{ fontSize: 13 }}>{[contactTypeLabel(c.type), c.profession, c.panchayat, c.block].filter(Boolean).join(' · ')}</span>
-          <span className="crm-sub" style={{ fontSize: 13 }}>{c.phone ?? 'No phone'}{c.phoneInvalid ? ' (marked wrong number)' : ''} · added by {c.agentName} on {fmt.date(c.createdAt)}</span>
+          <span className="crm-sub" style={{ fontSize: 13 }}>{c.phone ?? tx("No phone")}{c.phoneInvalid ? ' (marked wrong number)' : ''}{tx(" · added by {a} on {b}", { a: c.agentName, b: fmt.date(c.createdAt) })}</span>
         </span>
       </div>
 
       {c.escalation && !c.escalation.resolved && (
         <div className="crm-note" style={{ background: 'var(--bad-soft)', color: 'var(--bad)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <strong>Escalated by {c.agentName}</strong>
-          <span style={{ color: 'var(--text)', fontSize: 14 }}>{c.escalation.note || 'No note given.'}</span>
+          <strong>{tx("Escalated by {a}", { a: c.agentName })}</strong>
+          <span style={{ color: 'var(--text)', fontSize: 14 }}>{c.escalation.note || tx("No note given.")}</span>
           {editable && (
             <>
-              <label className="crm-sr" htmlFor="esc-reply">Reply to the agent</label>
-              <textarea id="esc-reply" className="crm-textarea" rows={2} style={{ minHeight: 60 }} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="What was done? The agent sees this." />
-              <button type="button" className="crm-btn is-sm" style={{ alignSelf: 'flex-end' }} disabled={busy === 'esc'} onClick={resolve}>Close escalation</button>
+              <label className="crm-sr" htmlFor="esc-reply">{tx("Reply to the agent")}</label>
+              <textarea id="esc-reply" className="crm-textarea" rows={2} style={{ minHeight: 60 }} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={tx("What was done? The agent sees this.")} />
+              <button type="button" className="crm-btn is-sm" style={{ alignSelf: 'flex-end' }} disabled={busy === 'esc'} onClick={resolve}>{tx("Close escalation")}</button>
             </>
           )}
         </div>
@@ -411,71 +415,71 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
       )}
 
       <div className="crm-chips">
-        {c.phone && <a href={`tel:${c.phone}`} className="crm-btn is-ok" style={{ color: '#fff' }}><Phone size={16} aria-hidden /> Call</a>}
-        {waPhone.length === 10 && !c.whatsappOptOut && <a href={`https://wa.me/91${waPhone}`} target="_blank" rel="noreferrer" className="crm-btn is-secondary"><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
+        {c.phone && <a href={`tel:${c.phone}`} className="crm-btn is-ok" style={{ color: '#fff' }}><Phone size={16} aria-hidden />{" "}{tx("Call")}</a>}
+        {waPhone.length === 10 && !c.whatsappOptOut && <a href={`https://wa.me/91${waPhone}`} target="_blank" rel="noreferrer" className="crm-btn is-secondary"><MessageCircle size={16} aria-hidden />{" "}{tx("WhatsApp")}</a>}
         {editable && (
           <button type="button" className="crm-btn is-secondary" aria-pressed={c.champion} disabled={busy === 'champ'} onClick={toggleChampion}>
-            <Star size={16} aria-hidden fill={c.champion ? 'currentColor' : 'none'} /> {c.champion ? 'Champion' : 'Mark as champion'}
+            <Star size={16} aria-hidden fill={c.champion ? "currentColor" : 'none'} /> {c.champion ? tx("Champion") : tx("Mark as champion")}
           </button>
         )}
-        {editable && <button type="button" className="crm-btn is-secondary" onClick={() => setEdit({ name: c.name, phone: c.phone ?? '' })}>Edit details</button>}
-        <button type="button" className="crm-btn is-secondary" disabled={busy === 'qr'} onClick={openQr}><QrCode size={16} aria-hidden /> WhatsApp QR</button>
+        {editable && <button type="button" className="crm-btn is-secondary" onClick={() => setEdit({ name: c.name, phone: c.phone ?? '' })}>{tx("Edit details")}</button>}
+        <button type="button" className="crm-btn is-secondary" disabled={busy === 'qr'} onClick={openQr}><QrCode size={16} aria-hidden />{" "}{tx("WhatsApp QR")}</button>
       </div>
       {qr && (
         <QrPosterModal info={qr} onClose={() => setQr(null)} intro={
           <p className="crm-sub" style={{ margin: 0 }}>
-            Give {c.name} this poster or link. Patients who scan it message the {place()} on WhatsApp and land in the Leads inbox already credited to {c.name}
-            {qr.leads > 0 ? <> · <strong>{qr.leads}</strong> {qr.leads === 1 ? 'lead' : 'leads'} so far, <strong>{qr.arrived}</strong> arrived.</> : '.'}
+            {tx("Give {a} this poster or link. Patients who scan it message the {b} on WhatsApp and land in the Leads inbox already credited to {a}", { a: c.name, b: tx(place()) })}
+            {qr.leads > 0 ? <> · {tx(qr.leads === 1 ? "{a} lead so far, {b} arrived." : "{a} leads so far, {b} arrived.", { a: qr.leads, b: qr.arrived })}</> : '.'}
           </p>
         } />
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }} id="prio-l">Priority</span>
+        <span style={{ fontSize: 13, fontWeight: 600 }} id="prio-l">{tx("Priority")}</span>
         <div className="pt-prio" role="radiogroup" aria-labelledby="prio-l">
           {PRIORITY_KEYS.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={c.priority === k} data-tone={PRIORITY[k].tone}
-              disabled={!editable || busy === 'prio'} onClick={() => c.priority !== k && setPriority(k)}>{PRIORITY[k].label}</button>
+              disabled={!editable || busy === 'prio'} onClick={() => c.priority !== k && setPriority(k)}>{tx(PRIORITY[k].label)}</button>
           ))}
         </div>
       </div>
 
       <div className="pt-follow" data-state={c.followState}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 150px' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>Next follow-up</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>{tx("Next follow-up")}</span>
           <strong style={{ fontSize: 15, color: followColor(c.followState) }}>
-            {c.followState === 'none' ? 'Not set' : `${fmt.date(c.followUpDate)}${c.followState === 'overdue' ? ' · overdue' : c.followState === 'today' ? ' · today' : ''}`}
+            {c.followState === 'none' ? tx("Not set") : `${fmt.date(c.followUpDate)}${c.followState === 'overdue' ? tx(" · overdue") : c.followState === 'today' ? tx(" · today") : ''}`}
           </strong>
         </span>
         {editable && !picking && (
           <span style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="crm-btn is-secondary is-sm" onClick={() => { setDate(c.followUpDate ? new Date(new Date(c.followUpDate).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) : istToday()); setPicking(true); }}>
-              {c.followState === 'none' ? 'Set date' : 'Change date'}
+              {c.followState === 'none' ? tx("Set date") : tx("Change date")}
             </button>
-            {c.followState !== 'none' && <button type="button" className="crm-btn is-ok is-sm" disabled={busy === 'follow'} onClick={() => saveFollow(true)}>Mark done</button>}
+            {c.followState !== 'none' && <button type="button" className="crm-btn is-ok is-sm" disabled={busy === 'follow'} onClick={() => saveFollow(true)}>{tx("Mark done")}</button>}
           </span>
         )}
         {picking && (
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label className="crm-sr" htmlFor="fu-date">Follow-up date</label>
+            <label className="crm-sr" htmlFor="fu-date">{tx("Follow-up date")}</label>
             <input id="fu-date" type="date" className="crm-input" style={{ width: 170, height: 38 }} min={istToday()} value={date} onChange={(e) => setDate(e.target.value)} />
-            <button type="button" className="crm-btn is-sm" disabled={!date || busy === 'follow'} onClick={() => saveFollow(false)}>Save</button>
-            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicking(false)}>Cancel</button>
+            <button type="button" className="crm-btn is-sm" disabled={!date || busy === 'follow'} onClick={() => saveFollow(false)}>{tx("Save")}</button>
+            <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPicking(false)}>{tx("Cancel")}</button>
           </span>
         )}
       </div>
 
       <div className="pt-stats">
-        <span><span>Referrals 90d</span><strong>{c.stats.referrals90}</strong></span>
-        <span><span>Admitted 90d</span><strong>{c.stats.admitted90}</strong></span>
-        <span><span>Times met</span><strong>{c.timesMet ?? 1}</strong></span>
+        <span><span>{tx("Referrals 90d")}</span><strong>{c.stats.referrals90}</strong></span>
+        <span><span>{tx("Admitted 90d")}</span><strong>{c.stats.admitted90}</strong></span>
+        <span><span>{tx("Times met")}</span><strong>{c.timesMet ?? 1}</strong></span>
       </div>
 
       {c.visits && c.visits.length > 0 && (
         <section aria-labelledby="visits-h" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <h3 id="visits-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>Visits</h3>
-            <span className="crm-cell-sub">Met {c.timesMet ?? c.visits.length} time{(c.timesMet ?? c.visits.length) === 1 ? '' : 's'}</span>
+            <h3 id="visits-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>{tx("Visits")}</h3>
+            <span className="crm-cell-sub">{tx((c.timesMet ?? c.visits.length) === 1 ? "Met once" : "Met {a} times", { a: c.timesMet ?? c.visits.length })}</span>
           </span>
           <ol className="pt-visits">
             {c.visits.map((v, i) => (
@@ -483,7 +487,7 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
                 <span className="pt-visit-dot" aria-hidden />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 14 }}>{v.kind === 'added' ? 'First met · added' : v.kind === 'revisit' ? 'Revisit' : 'Visit'}</strong>
+                    <strong style={{ fontSize: 14 }}>{v.kind === 'added' ? tx("First met · added") : v.kind === 'revisit' ? tx("Revisit") : tx("Visit")}</strong>
                     <span className="crm-cell-sub">{fmt.dateTime(v.at)} · {v.by}</span>
                   </span>
                   {v.text && <span style={{ fontSize: 13, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{v.text}</span>}
@@ -491,7 +495,7 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
                     <a className="crm-cell-sub" href={`https://www.google.com/maps?q=${v.lat},${v.lng}`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
                       <MapPin size={12} aria-hidden /> {v.lat.toFixed(5)}, {v.lng.toFixed(5)}
                     </a>
-                  ) : <span className="crm-cell-sub">No location recorded</span>}
+                  ) : <span className="crm-cell-sub">{tx("No location recorded")}</span>}
                 </span>
               </li>
             ))}
@@ -502,7 +506,7 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
       {c.chat && c.chat.length > 0 && (
         <section aria-labelledby="chat-h" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <h3 id="chat-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>Shared in chat</h3>
+            <h3 id="chat-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>{tx("Shared in chat")}</h3>
             <span className="crm-cell-sub">{c.chat.filter((m) => m.file).length} file{c.chat.filter((m) => m.file).length === 1 ? '' : 's'} · {c.chat.length} message{c.chat.length === 1 ? '' : 's'} tagged</span>
           </span>
           <ul className="pt-chat">
@@ -515,8 +519,8 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
                   <span className="crm-cell-sub">{m.by}{m.fromOffice ? ' (office)' : ''} · {fmt.dateTime(m.at)}</span>
                 </span>
                 <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  {m.file && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void openChatFile(m.file!.url, m.file!.mime, m.file!.name)}>Open</button>}
-                  <Link className="crm-btn is-secondary is-sm" href={`/admin/chat?t=${m.threadId}`}>In chat</Link>
+                  {m.file && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void openChatFile(m.file!.url, m.file!.mime, m.file!.name)}>{tx("Open")}</button>}
+                  <Link className="crm-btn is-secondary is-sm" href={`/admin/chat?t=${m.threadId}`}>{tx("In chat")}</Link>
                 </span>
               </li>
             ))}
@@ -526,19 +530,19 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
 
       <section aria-labelledby="notes-h" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <h3 id="notes-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>Notes &amp; history</h3>
-          <span className="crm-cell-sub">from the app and the call desk</span>
+          <h3 id="notes-h" style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>{tx("Notes & history")}</h3>
+          <span className="crm-cell-sub">{tx("from the app and the call desk")}</span>
         </span>
         {editable && (
           <>
-            <label className="crm-sr" htmlFor="pt-note">Add a note</label>
-            <textarea id="pt-note" className="crm-textarea" rows={2} style={{ minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note for the team… The field agent sees it in the app." />
+            <label className="crm-sr" htmlFor="pt-note">{tx("Add a note")}</label>
+            <textarea id="pt-note" className="crm-textarea" rows={2} style={{ minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx("Add a note for the team… The field agent sees it in the app.")} />
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="crm-btn is-sm" disabled={!note.trim() || busy === 'note'} onClick={saveNote}>Save note</button>
+              <button type="button" className="crm-btn is-sm" disabled={!note.trim() || busy === 'note'} onClick={saveNote}>{tx("Save note")}</button>
             </div>
           </>
         )}
-        {c.timeline.length === 0 ? <span className="crm-cell-sub">Nothing yet.</span> : (
+        {c.timeline.length === 0 ? <span className="crm-cell-sub">{tx("Nothing yet.")}</span> : (
           <ul className="crm-list">
             {c.timeline.map((t, i) => {
               const m = KIND_META[t.kind];
@@ -547,10 +551,10 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
                   <span aria-hidden style={{ width: 30, height: 30, borderRadius: 999, background: m.bg, color: m.fg, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{m.letter}</span>
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                     <span style={{ fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.text}</span>
-                    <span className="crm-cell-sub">{m.label} · {t.by} · {fmt.dateTime(t.at)}{t.kind === 'note' || t.kind === 'visit' || t.kind === 'revisit' || t.kind === 'chat' ? (t.fromApp ? ' · from app' : ' · from CRM') : ''}{t.editedAt ? ` · edited ${fmt.dateTime(t.editedAt)}` : ''}</span>
+                    <span className="crm-cell-sub">{tx(m.label)} · {t.by} · {fmt.dateTime(t.at)}{t.kind === 'note' || t.kind === 'visit' || t.kind === 'revisit' || t.kind === 'chat' ? (t.fromApp ? tx(" · from app") : tx(" · from CRM")) : ''}{t.editedAt ? tx(" · edited {a}", { a: fmt.dateTime(t.editedAt) }) : ''}</span>
                     {t.editedAt && t.originalText && (
                       <details className="pt-orig">
-                        <summary>First wording</summary>
+                        <summary>{tx("First wording")}</summary>
                         <span style={{ whiteSpace: 'pre-wrap' }}>{t.originalText}</span>
                       </details>
                     )}
@@ -563,27 +567,27 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
       </section>
 
       <section aria-labelledby="sv-h" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <h3 id="sv-h" style={{ fontSize: 16, fontWeight: 800 }}>Survey answers</h3>
+        <h3 id="sv-h" style={{ fontSize: 16, fontWeight: 800 }}>{tx("Survey answers")}</h3>
         {!c.survey.done ? (
-          <span className="crm-cell-sub">{c.survey.skipped ? 'The agent skipped the survey for this partner.' : 'No survey yet.'}</span>
+          <span className="crm-cell-sub">{c.survey.skipped ? tx("The agent skipped the survey for this partner.") : tx("No survey yet.")}</span>
         ) : (
           <>
             {c.survey.answers.map((a) => (
               <div key={a.question} className="pt-sv"><span>{a.question}</span><strong>{a.answer}</strong></div>
             ))}
-            <span className="crm-cell-sub">Answered {fmt.date(c.survey.at)}</span>
+            <span className="crm-cell-sub">{tx("Answered {a}", { a: fmt.date(c.survey.at) })}</span>
           </>
         )}
       </section>
 
       <section aria-labelledby="rf-h" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h3 id="rf-h" style={{ fontSize: 16, fontWeight: 800 }}>Patients sent ({c.stats.referralsAll})</h3>
-        {c.referrals.length === 0 ? <span className="crm-cell-sub">No patients yet.</span> : (
+        {c.referrals.length === 0 ? <span className="crm-cell-sub">{tx("No patients yet.")}</span> : (
           <ul className="crm-list">
             {c.referrals.map((r) => (
               <li key={r.clientId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' }}>
                 <span style={{ flex: 1, minWidth: 0 }}><span style={{ fontWeight: 600, fontSize: 14 }}>{r.patientName}</span><div className="crm-cell-sub">{[r.department, fmt.date(r.createdAt)].filter(Boolean).join(' · ')}</div></span>
-                <Pill tone={r.status === 'admitted' || r.status === 'discharged' || r.status === 'procedure' ? 'ok' : r.status === 'lost' || r.status === 'cancelled' ? 'bad' : 'neutral'}>{r.label}</Pill>
+                <Pill tone={r.status === 'admitted' || r.status === 'discharged' || r.status === 'procedure' ? 'ok' : r.status === 'lost' || r.status === 'cancelled' ? 'bad' : 'neutral'}>{tx(r.label)}</Pill>
               </li>
             ))}
           </ul>
@@ -591,15 +595,15 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
       </section>
 
       {edit && (
-        <Modal title="Edit partner" onClose={() => setEdit(null)} actions={<>
-          <button type="button" className="crm-btn is-secondary" onClick={() => setEdit(null)}>Cancel</button>
-          <button type="button" className="crm-btn" disabled={busy === 'edit'} onClick={saveEdit}>Save</button>
+        <Modal title={tx("Edit partner")} onClose={() => setEdit(null)} actions={<>
+          <button type="button" className="crm-btn is-secondary" onClick={() => setEdit(null)}>{tx("Cancel")}</button>
+          <button type="button" className="crm-btn" disabled={busy === 'edit'} onClick={saveEdit}>{tx("Save")}</button>
         </>}>
-          <label className="crm-field">Name
+          <label className="crm-field">{tx("Name")}
             <input className="crm-input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
           </label>
-          <label className="crm-field">Phone
-            <input className="crm-input" inputMode="numeric" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder="10-digit mobile number" />
+          <label className="crm-field">{tx("Phone")}
+            <input className="crm-input" inputMode="numeric" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder={tx("10-digit mobile number")} />
           </label>
         </Modal>
       )}
@@ -610,12 +614,13 @@ function Profile({ id, editable, showToast, onBack, onChange }: {
 function Duplicates({ data, error, reload, editable, showToast }: {
   data: DupRes | null | undefined; error: string | null; reload: () => void; editable: boolean; showToast: (m: string) => void;
 }) {
+  useLang();
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (id: string, action: 'merge' | 'dismiss') => {
     setBusy(id);
     try {
       await crm.post(`/api/v1/duplicates/${encodeURIComponent(id)}/${action}`);
-      showToast(action === 'merge' ? 'Merged. The second record is hidden from lists.' : 'Kept as two different people.');
+      showToast(action === 'merge' ? tx("Merged. The second record is hidden from lists.") : tx("Kept as two different people."));
       reload();
     } catch (e) {
       showToast(friendlyError(e));
@@ -625,7 +630,7 @@ function Duplicates({ data, error, reload, editable, showToast }: {
   };
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Skeleton h={240} />;
-  if (data.items.length === 0) return <section className="crm-card"><Empty title="No possible duplicates">When an agent adds someone with the same phone or a very similar name, they show up here.</Empty></section>;
+  if (data.items.length === 0) return <section className="crm-card"><Empty title={tx("No possible duplicates")}>{tx("When an agent adds someone with the same phone or a very similar name, they show up here.")}</Empty></section>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="crm-note" style={{ background: 'var(--warn-soft)', color: 'var(--warn-ink)' }}>
@@ -637,23 +642,23 @@ function Duplicates({ data, error, reload, editable, showToast }: {
         return (
           <section key={p.id} className="crm-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
-              <strong style={{ flex: 1 }}>{inBatch ? 'Added twice in one sync' : samePhone ? 'Same phone number' : 'Similar name'}</strong>
-              <span className="crm-cell-sub">Found {fmt.date(p.recordB.createdAt)}</span>
+              <strong style={{ flex: 1 }}>{inBatch ? tx("Added twice in one sync") : samePhone ? tx("Same phone number") : tx("Similar name")}</strong>
+              <span className="crm-cell-sub">{tx("Found {a}", { a: fmt.date(p.recordB.createdAt) })}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
               {(inBatch ? [p.recordB] : [p.recordA, p.recordB]).map((r, i) => (
                 <div key={r.clientId + i} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <span className="crm-cell-sub" style={{ fontWeight: 600 }}>{i === 0 && !inBatch ? 'Keep' : 'Possible copy'}</span>
+                  <span className="crm-cell-sub" style={{ fontWeight: 600 }}>{i === 0 && !inBatch ? tx("Keep") : tx("Possible copy")}</span>
                   <strong style={{ fontSize: 15 }}>{r.name}</strong>
-                  <span className="crm-sub" style={{ fontSize: 13 }}>{contactTypeLabel(r.role)} · {r.phone ?? 'No phone'}</span>
+                  <span className="crm-sub" style={{ fontSize: 13 }}>{contactTypeLabel(r.role)} · {r.phone ?? tx("No phone")}</span>
                   <span className="crm-sub" style={{ fontSize: 13 }}>{r.panchayatName} · by {r.agentName} · {fmt.date(r.createdAt)}</span>
                 </div>
               ))}
             </div>
             {editable && (
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                <button type="button" className="crm-btn is-secondary" disabled={busy === p.id} onClick={() => act(p.id, 'dismiss')}>Not the same person</button>
-                <button type="button" className="crm-btn" disabled={busy === p.id} onClick={() => act(p.id, 'merge')}>Merge into first</button>
+                <button type="button" className="crm-btn is-secondary" disabled={busy === p.id} onClick={() => act(p.id, 'dismiss')}>{tx("Not the same person")}</button>
+                <button type="button" className="crm-btn" disabled={busy === p.id} onClick={() => act(p.id, 'merge')}>{tx("Merge into first")}</button>
               </div>
             )}
           </section>

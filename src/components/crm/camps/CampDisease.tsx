@@ -7,6 +7,7 @@ import { ErrorBox, friendlyError, Skeleton } from '@/components/crm/ui';
 import { pct, type CampDetail, type CampOptions } from './shared';
 import { place } from '@/lib/crm/access';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface Res {
   total: number; fromPeople: number; fromSheets: number;
   byDisease: { key: string; code?: string | null; label: string; fromPeople: number; fromSheets: number; total: number; women: number; men: number }[];
@@ -26,6 +27,7 @@ const errText = (e: unknown) => {
  * paper, tap a disease to count it: pick who the counts are for (women/men, age group) or leave them as everyone, and save.
  */
 export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; options: CampOptions | null; canEdit: boolean; toast: (m: string) => void }) {
+  useLang();
   const [res, setRes] = useState<Res | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -49,7 +51,7 @@ export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; opt
   const bump = (code: string, by: number) => setCounts((m) => ({ ...m, [code]: Math.max(0, Math.min(9999, (m[code] ?? 0) + by)) }));
 
   const save = async () => {
-    if (totalNow === 0) { toast('Tap a disease to count it first.'); return; }
+    if (totalNow === 0) { toast(tx("Tap a disease to count it first.")); return; }
     setBusy(true);
     const base = { date: c.date, age, sex, district: c.district ?? '', block: c.block ?? '', panchayat: '' };
     const rows = [
@@ -60,16 +62,16 @@ export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; opt
       const r = await crm.post<{ batchId: string; summary: { cases: number } }>('/api/v1/camps/disease/rows', { rows, source: 'grid', campId: c.id });
       setLast({ batchId: r.batchId, cases: r.summary.cases });
       setCounts({}); setOther({ name: '', n: '' });
-      toast(`${r.summary.cases} added to the disease data.`);
+      toast(tx("{a} added to the disease data.", { a: r.summary.cases }));
       await load();
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const undo = async () => {
     if (!last) return;
-    try { await crm.post(`/api/v1/camps/disease/batches/${last.batchId}/remove`, {}); toast('Taken back out.'); setLast(null); await load(); } catch (e) { toast(errText(e)); }
+    try { await crm.post(`/api/v1/camps/disease/batches/${last.batchId}/remove`, {}); toast(tx("Taken back out.")); setLast(null); await load(); } catch (e) { toast(errText(e)); }
   };
   const removeRow = async (id: string) => {
-    try { await crm.post(`/api/v1/camps/disease/rows/${id}/remove`, {}); toast('Removed.'); await load(); } catch (e) { toast(errText(e)); }
+    try { await crm.post(`/api/v1/camps/disease/rows/${id}/remove`, {}); toast(tx("Removed.")); await load(); } catch (e) { toast(errText(e)); }
   };
 
   if (err && !res) return <ErrorBox message={err} onRetry={load} />;
@@ -80,16 +82,16 @@ export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; opt
     <div className="cd-wrap">
       <section className="crm-card cd-sum">
         <div className="cd-head">
-          <h3 className="crm-h2">Disease data from this camp</h3>
-          <span className="crm-sub">{res.total} in all · {res.fromPeople} from people checked here{res.fromSheets ? ` · ${res.fromSheets} counted from sheets` : ''}</span>
+          <h3 className="crm-h2">{tx("Disease data from this camp")}</h3>
+          <span className="crm-sub">{tx("{a} in all · {b} from people checked here", { a: res.total, b: res.fromPeople })}{res.fromSheets ? tx(" · {a} counted from sheets", { a: res.fromSheets }) : ''}</span>
         </div>
         {res.byDisease.length === 0 ? (
-          <p className="crm-sub" style={{ margin: 0 }}>Nothing yet. Tick “Disease found” when checking a person, or count from the camp’s sheets below.</p>
+          <p className="crm-sub" style={{ margin: 0 }}>{tx("Nothing yet. Tick “Disease found” when checking a person, or count from the camp’s sheets below.")}</p>
         ) : (
           <ul className="cd-bars">
             {res.byDisease.map((x) => (
               <li key={x.key}>
-                <span className="cd-bar-l">{x.label}</span>
+                <span className="cd-bar-l">{tx(x.label)}</span>
                 <span className="cd-bar" aria-hidden>
                   <span className="is-people" style={{ width: `${pct(x.fromPeople, max)}%` }} />
                   <span className="is-sheets" style={{ width: `${pct(x.fromSheets, max)}%` }} />
@@ -100,37 +102,37 @@ export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; opt
             ))}
           </ul>
         )}
-        {res.byDisease.length > 0 && <p className="cd-legend"><i className="is-people" aria-hidden /> People checked <i className="is-sheets" aria-hidden /> From sheets</p>}
+        {res.byDisease.length > 0 && <p className="cd-legend"><i className="is-people" aria-hidden />{" "}{tx("People checked")}{" "}<i className="is-sheets" aria-hidden />{" "}{tx("From sheets")}</p>}
         <div className="cd-who">
-          <span><span>Seen</span><strong>{s.attended}</strong></span>
-          <span><span>Women</span><strong>{s.women}</strong></span>
-          <span><span>Men</span><strong>{s.men}</strong></span>
-          <span><span>Over 60</span><strong>{s.over60}</strong></span>
-          <span><span>Children</span><strong>{s.children}</strong></span>
-          <span><span>High BP</span><strong>{s.highBp}</strong></span>
-          <span><span>High sugar</span><strong>{s.highSugar}</strong></span>
-          <span><span>Sent to {place()}</span><strong>{s.referred}</strong></span>
+          <span><span>{tx("Seen")}</span><strong>{s.attended}</strong></span>
+          <span><span>{tx("Women")}</span><strong>{s.women}</strong></span>
+          <span><span>{tx("Men")}</span><strong>{s.men}</strong></span>
+          <span><span>{tx("Over 60")}</span><strong>{s.over60}</strong></span>
+          <span><span>{tx("Children")}</span><strong>{s.children}</strong></span>
+          <span><span>{tx("High BP")}</span><strong>{s.highBp}</strong></span>
+          <span><span>{tx("High sugar")}</span><strong>{s.highSugar}</strong></span>
+          <span><span>{tx("Sent to the {a}", { a: tx(place()) })}</span><strong>{s.referred}</strong></span>
         </div>
       </section>
 
       {canEdit && (
         <section className="crm-card cd-add">
           <div className="cd-head">
-            <h3 className="crm-h2">Count from the camp’s sheets</h3>
-            <span className="crm-sub">For people not entered one by one. No names: just how many had each disease.</span>
+            <h3 className="crm-h2">{tx("Count from the camp’s sheets")}</h3>
+            <span className="crm-sub">{tx("For people not entered one by one. No names: just how many had each disease.")}</span>
           </div>
           {!res.canAdd ? <p className="ms-warn" style={{ margin: 0 }}>{res.why}</p> : (
             <>
               <div className="cd-for">
-                <div className="cq-seg" role="radiogroup" aria-label="Who these counts are for">
+                <div className="cq-seg" role="radiogroup" aria-label={tx("Who these counts are for")}>
                   {[['', 'Everyone'], ['F', 'Women'], ['M', 'Men']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={sex === k} onClick={() => setSex(k)}>{l}</button>)}
                 </div>
-                <select className="crm-select" aria-label="Age group" value={age} onChange={(e) => setAge(e.target.value)}>
-                  <option value="">All ages</option>
-                  {res.ageBands.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
+                <select className="crm-select" aria-label={tx("Age group")} value={age} onChange={(e) => setAge(e.target.value)}>
+                  <option value="">{tx("All ages")}</option>
+                  {res.ageBands.map((a) => <option key={a.key} value={a.key}>{tx(a.label)}</option>)}
                 </select>
                 <div className="crm-chips cp-lang">
-                  <button type="button" className="crm-chip" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
+                  <button type="button" className="crm-chip" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>{tx("English")}</button>
                   <button type="button" className="crm-chip" aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिंदी</button>
                 </div>
               </div>
@@ -139,38 +141,38 @@ export function CampDisease({ d, options, canEdit, toast }: { d: CampDetail; opt
                   const n = counts[x.code] ?? 0;
                   return (
                     <div key={x.code} className={`cd-cell${n > 0 ? ' is-on' : ''}`}>
-                      <button type="button" className="cd-tap" onClick={() => bump(x.code, 1)} aria-label={`Add one ${x.en}`}>{lang === 'hi' ? x.hi : x.en}</button>
+                      <button type="button" className="cd-tap" onClick={() => bump(x.code, 1)} aria-label={tx("Add one {a}", { a: x.en })}>{lang === 'hi' ? x.hi : x.en}</button>
                       <span className="cd-step">
-                        <button type="button" aria-label={`One less ${x.en}`} disabled={n === 0} onClick={() => bump(x.code, -1)}><Minus size={14} aria-hidden /></button>
+                        <button type="button" aria-label={tx("One less {a}", { a: x.en })} disabled={n === 0} onClick={() => bump(x.code, -1)}><Minus size={14} aria-hidden /></button>
                         <input inputMode="numeric" aria-label={`${x.en} count`} value={n || ''} placeholder="0"
                           onChange={(e) => { const v = Number(e.target.value.replace(/\D/g, '').slice(0, 4)) || 0; setCounts((m) => ({ ...m, [x.code]: v })); }} />
-                        <button type="button" aria-label={`One more ${x.en}`} onClick={() => bump(x.code, 1)}><Plus size={14} aria-hidden /></button>
+                        <button type="button" aria-label={tx("One more {a}", { a: x.en })} onClick={() => bump(x.code, 1)}><Plus size={14} aria-hidden /></button>
                       </span>
                     </div>
                   );
                 })}
                 <div className={`cd-cell cd-other${other.name.trim() && otherN ? ' is-on' : ''}`}>
-                  <input className="crm-input" value={other.name} maxLength={80} onChange={(e) => setOther((o) => ({ ...o, name: e.target.value }))} placeholder="Other disease" />
-                  <input className="crm-input cd-other-n" inputMode="numeric" value={other.n} onChange={(e) => setOther((o) => ({ ...o, n: e.target.value.replace(/\D/g, '').slice(0, 4) }))} placeholder="0" aria-label="How many" />
+                  <input className="crm-input" value={other.name} maxLength={80} onChange={(e) => setOther((o) => ({ ...o, name: e.target.value }))} placeholder={tx("Other disease")} />
+                  <input className="crm-input cd-other-n" inputMode="numeric" value={other.n} onChange={(e) => setOther((o) => ({ ...o, n: e.target.value.replace(/\D/g, '').slice(0, 4) }))} placeholder="0" aria-label={tx("How many")} />
                 </div>
               </div>
               <div className="cd-foot">
-                <span className="crm-sub">{totalNow ? `${totalNow} to add${sex ? ` · ${sex === 'F' ? 'women' : 'men'}` : ''}${age ? ` · ${res.ageBands.find((a) => a.key === age)?.label}` : ''} · dated ${c.date.split('-').reverse().join('/')}` : 'Tap a disease to count it.'}</span>
-                {picked.length > 0 && <button type="button" className="crm-btn is-ghost is-sm" onClick={() => setCounts({})}>Clear</button>}
-                <button type="button" className="crm-btn" disabled={busy || totalNow === 0} onClick={() => void save()}>{busy ? 'Saving…' : `Add ${totalNow || ''} to disease data`}</button>
+                <span className="crm-sub">{totalNow ? `${totalNow} to add${sex ? ` · ${sex === 'F' ? 'women' : 'men'}` : ''}${age ? ` · ${res.ageBands.find((a) => a.key === age)?.label}` : ''} · dated ${c.date.split('-').reverse().join('/')}` : tx("Tap a disease to count it.")}</span>
+                {picked.length > 0 && <button type="button" className="crm-btn is-ghost is-sm" onClick={() => setCounts({})}>{tx("Clear")}</button>}
+                <button type="button" className="crm-btn" disabled={busy || totalNow === 0} onClick={() => void save()}>{busy ? tx("Saving…") : tx("Add {a} to disease data", { a: totalNow || '' })}</button>
               </div>
-              {last && <p className="cd-undo" role="status">Added {last.cases}. <button type="button" className="wa-link" onClick={() => void undo()}><Undo2 size={13} aria-hidden /> Undo</button></p>}
+              {last && <p className="cd-undo" role="status">{tx("Added {a}.", { a: last.cases })} <button type="button" className="wa-link" onClick={() => void undo()}><Undo2 size={13} aria-hidden />{" "}{tx("Undo")}</button></p>}
             </>
           )}
 
           {res.sheets.length > 0 && (
             <details className="cd-entries">
-              <summary>{res.sheets.length} count{res.sheets.length === 1 ? '' : 's'} added from sheets</summary>
+              <summary>{tx("{a} counts added from sheets", { a: res.sheets.length })}</summary>
               <ul>
                 {res.sheets.map((r) => (
                   <li key={r.id}>
-                    <span><strong>{r.count} × {r.disease}</strong><span className="crm-cell-sub"> · {r.sex === 'F' ? 'Women' : r.sex === 'M' ? 'Men' : 'Everyone'} · {r.ageBand === 'unknown' ? 'All ages' : r.age} · {r.by}</span></span>
-                    <button type="button" className="crm-btn is-ghost is-sm" aria-label={`Remove ${r.count} ${r.disease}`} onClick={() => void removeRow(r.id)}><Trash2 size={14} aria-hidden /></button>
+                    <span><strong>{r.count} × {r.disease}</strong><span className="crm-cell-sub"> · {r.sex === 'F' ? tx("Women") : r.sex === 'M' ? tx("Men") : tx("Everyone")} · {r.ageBand === 'unknown' ? tx("All ages") : r.age} · {r.by}</span></span>
+                    <button type="button" className="crm-btn is-ghost is-sm" aria-label={tx("Remove {a} {b}", { a: r.count, b: r.disease })} onClick={() => void removeRow(r.id)}><Trash2 size={14} aria-hidden /></button>
                   </li>
                 ))}
               </ul>

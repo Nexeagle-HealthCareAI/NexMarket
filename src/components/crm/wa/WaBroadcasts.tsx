@@ -342,7 +342,7 @@ export function WaBroadcasts() {
                       <span className="wb-card-top"><Icon size={18} aria-hidden />{on && <Check size={16} className="wb-tick" aria-hidden />}</span>
                       <strong>{tx(g.name)}</strong>
                       <span>{tx(g.sub)}</span>
-                      <em>{on ? `${audience?.byGroup[g.key] ?? 0} people` : tx("Tap to add")}</em>
+                      <em>{on ? tx("{a} people", { a: audience?.byGroup[g.key] ?? 0 }) : tx("Tap to add")}</em>
                     </button>
                   );
                 })}
@@ -604,7 +604,7 @@ export function WaBroadcasts() {
                 </div>
               </div>
               <p className="crm-sub wb-side-note">
-                {ready ? '[Name] becomes each person’s name.' : tx("Blanks set to “their name” show each person’s first name (Reena here).")} Anyone who replies STOP is removed automatically; replies arrive in the WhatsApp inbox.
+                {ready ? tx('[Name] becomes each person’s name.') : tx("Blanks set to “their name” show each person’s first name (Reena here).")} {tx('Anyone who replies STOP is removed automatically; replies arrive in the WhatsApp inbox.')}
               </p>
             </div>
           </aside>

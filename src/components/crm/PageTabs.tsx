@@ -2,6 +2,7 @@
 
 import type { ComponentType, ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { t as tx, useLang } from '@/lib/i18n';
 
 export interface PageTab<K extends string = string> {
   key: K;
@@ -36,6 +37,7 @@ export function usePageTab<K extends string>(keys: readonly K[], fallback: K, pa
 export function PageTabs<K extends string>({ tabs, value, onChange, label, children }: {
   tabs: PageTab<K>[]; value: K; onChange: (k: K) => void; label: string; children?: ReactNode;
 }) {
+  useLang();
   return (
     <div className="pg-tabs-row">
       <nav className="crm-tabs pg-tabs" role="tablist" aria-label={label}>
@@ -44,7 +46,7 @@ export function PageTabs<K extends string>({ tabs, value, onChange, label, child
           return (
             <button key={t.key} type="button" role="tab" className="crm-tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}>
               {Icon && <Icon size={15} aria-hidden />}
-              {t.label}
+              {tx(t.label)}
               {t.count ? <span className={`ld-tab-n${t.hot ? ' is-hot' : ''}`}>{t.count.toLocaleString('en-IN')}</span> : null}
             </button>
           );
