@@ -39,7 +39,7 @@ export default function NotificationListener() {
     channel.onmessage = (event) => {
       const { title, body } = event.data;
       if (Notification.permission === 'granted') {
-        new Notification(title, { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' });
+        new Notification(title, { body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png' });
       }
     };
 
