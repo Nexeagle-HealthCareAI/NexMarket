@@ -540,6 +540,59 @@ namespace SeemanchalOutreach.Api.Controllers
             });
         }
 
+        /// <summary>Answers to the evening feedback question: counts, the unhappy ones to call first, and what people wrote after.</summary>
+        [HttpGet("feedback")]
+        public async Task<IActionResult> Feedback([FromQuery] int days = 7, [FromServices] WhatsAppOutbox? outbox = null, CancellationToken ct = default)
+        {
+            days = Math.Clamp(days, 1, 90);
+            var since = DateTime.UtcNow.AddDays(-days);
+            var asked = await _db.WaMessages.AsNoTracking().CountAsync(m => m.Direction == "out" && m.Source == VisitFeedback.Source && m.CreatedAt >= since && m.Status != "failed" && m.Status != "blocked", ct);
+            var acts = await _db.LeadActivities.AsNoTracking().Where(a => a.Kind == VisitFeedback.Kind && a.CreatedAt >= since)
+                .OrderByDescending(a => a.CreatedAt).Take(500).Select(a => new { a.LeadId, a.Text, a.CreatedAt }).ToListAsync(ct);
+            static string KeyOf(string t) => t.Contains(": bad") ? "bad" : t.Contains(": okay") ? "okay" : "good";
+            var ids = acts.Select(a => a.LeadId).Distinct().ToList();
+            var leads = await _db.Leads.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => new { l.Id, l.Name, l.Phone }).ToListAsync(ct);
+            var phones = leads.Select(l => l.Phone).ToList();
+            // What they wrote in the day after answering (their own words, not the button).
+            var words = await _db.WaMessages.AsNoTracking()
+                .Where(m => m.Direction == "in" && m.Type == "text" && m.CreatedAt >= since && phones.Contains(m.Phone))
+                .Select(m => new { m.Phone, m.Text, m.CreatedAt }).ToListAsync(ct);
+            var open = await _db.Callbacks.AsNoTracking().Where(c => phones.Contains(c.Phone) && c.Status == "open").Select(c => c.Phone).ToListAsync(ct);
+            var rows = acts.Select(a =>
+            {
+                var l = leads.FirstOrDefault(x => x.Id == a.LeadId);
+                var key = KeyOf(a.Text);
+                var said = l == null ? null : words.Where(w => w.Phone == l.Phone && w.CreatedAt > a.CreatedAt && w.CreatedAt < a.CreatedAt.AddDays(1) && VisitFeedback.AnswerOf(w.Text) == null)
+                    .OrderBy(w => w.CreatedAt).Select(w => w.Text).FirstOrDefault();
+                return new
+                {
+                    leadId = a.LeadId, name = l?.Name, phone = l?.Phone, answer = key, label = VisitFeedback.Label(key), at = a.CreatedAt,
+                    said, callbackOpen = l != null && open.Contains(l.Phone),
+                };
+            }).ToList();
+            var cfgReady = outbox != null && outbox.Config.Template(VisitFeedback.Use) != null;
+            return Ok(new
+            {
+                days, asked, answered = rows.Count,
+                good = rows.Count(r => r.answer == "good"), okay = rows.Count(r => r.answer == "okay"), bad = rows.Count(r => r.answer == "bad"),
+                on = !string.Equals(_settings.Get(VisitFeedback.Setting), "off", StringComparison.OrdinalIgnoreCase),
+                templateReady = cfgReady,
+                callFirst = rows.Where(r => r.answer == "bad"),
+                answers = rows.Where(r => r.answer != "bad").Take(100),
+            });
+        }
+
+        public class FeedbackSettingDto { public bool On { get; set; } }
+
+        /// <summary>Switches the evening feedback question on or off for this centre.</summary>
+        [HttpPost("feedback/settings")]
+        public async Task<IActionResult> FeedbackSetting([FromBody] FeedbackSettingDto dto, CancellationToken ct)
+        {
+            if (!User.IsAdmin()) return StatusCode(403, new { message = "Only an admin can switch this." });
+            await _settings.SetAsync(new Dictionary<string, string?> { [VisitFeedback.Setting] = dto.On ? "on" : "off" }, Array.Empty<string>(), User.AgentIdOf() ?? "admin", ct);
+            return Ok(new { on = dto.On });
+        }
+
         [HttpPost("{id:guid}/notes")]
         public async Task<IActionResult> AddNote(Guid id, [FromBody] LeadNoteDto dto, CancellationToken ct)
         {

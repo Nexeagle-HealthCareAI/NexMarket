@@ -307,10 +307,12 @@ namespace SeemanchalOutreach.Api.Controllers
         private string? _doctorWrote;
         private readonly DoctorAlertFlusher _flusher;
         private readonly WaBookingBot _booking;
+        private readonly VisitFeedbackReplies _feedback;
 
-        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, VoiceNotes voiceNotes, DoctorAlertFlusher flusher, WaBookingBot booking)
+        public WhatsAppWebhookController(IMarketingDbContext db, IConfiguration config, ILiveEvents live, IPermissionService perms, INotifier notifier, IWhatsAppSender wa, IAppSettings settings, WhatsAppOutbox outbox, VoiceNotes voiceNotes, DoctorAlertFlusher flusher, WaBookingBot booking, VisitFeedbackReplies feedback)
         {
             _booking = booking;
+            _feedback = feedback;
             _flusher = flusher;
             _voiceNotes = voiceNotes;
             _settings = settings;
@@ -500,6 +502,8 @@ namespace SeemanchalOutreach.Api.Controllers
             var phoneKey = LeadInbox.NormalizePhone(from) ?? from;
             var bookingTurn = !fromDoctor && !isStop && _outbox.BookingBotOn
                 && (WaBookingBot.IsBookingReply(replyId) || (type is "text" or "button" && await _booking.ActiveAsync(phoneKey, ct)));
+            // An answer to the evening feedback question ("अच्छा रहा / ठीक था / अच्छा नहीं"): no instant greeting, the reply comes below.
+            var feedbackTurn = !fromDoctor && !isStop && !bookingTurn && await _feedback.IsAnswerAsync(phoneKey, type, text, ct);
             if (fromDoctor) _doctorWrote = doctorPhone;
             var res = await LeadInbox.IngestAsync(_db, _perms, _notifier, _outbox, new LeadInbox.Inbound
             {
@@ -508,9 +512,10 @@ namespace SeemanchalOutreach.Api.Controllers
                 WaMessageId = m.TryGetProperty("id", out var mid) ? mid.GetString() : null, AdRef = adRef,
                 AdId = ReferralPart(m, "source_id"), AdUrl = ReferralPart(m, "source_url"), AdClickId = ReferralPart(m, "ctwa_clid"),
                 MediaId = MediaPart(m, "id"), MediaMime = MediaPart(m, "mime_type"), MediaFile = MediaPart(m, "filename"),
-                ReplyId = replyId, NoAutoReply = bookingTurn,
+                ReplyId = replyId, NoAutoReply = bookingTurn || feedbackTurn,
             }, ct);
             var bookingHandled = bookingTurn && await _booking.HandleAsync(phoneKey, replyId, type, text, profileName, res.Lead, ct);
+            if (feedbackTurn) await _feedback.HandleAsync(phoneKey, text, res.Lead, ct);
 
             // A reply within 7 days of a broadcast credits the broadcast. A lead that came with nothing else to go on
             // ("whatsapp") takes it as its source.

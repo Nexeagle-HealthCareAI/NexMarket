@@ -69,6 +69,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { label: 'Leads', icon: UserPlus, phone: true, badge: 'leads', tabs: [
         { href: '/admin/leads', label: 'Inbox', page: 'leads' },
+        { href: '/admin/feedback', label: 'Feedback', page: 'leads' },
         { href: '/admin/contacts', label: 'All contacts', page: 'leads' },
         { href: '/admin/lead-sources', label: 'Lead sources', page: 'leads' },
       ] },

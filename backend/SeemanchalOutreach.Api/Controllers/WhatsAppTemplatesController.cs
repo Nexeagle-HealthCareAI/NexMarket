@@ -353,6 +353,20 @@ namespace SeemanchalOutreach.Api.Controllers
                 }, "missed_visit"),
                 (new WaTemplateDto
                 {
+                    // The evening after a visit, to everyone who came. Every answer gets the review link alike (Google's rules);
+                    // "अच्छा नहीं" also puts them on the call-back list.
+                    Name = "nx_visit_feedback", Category = "UTILITY",
+                    Body = "नमस्ते {{1}}, आज " + h + " आने के लिए धन्यवाद। आपका अनुभव कैसा रहा? नीचे एक बटन दबाकर बताएँ।",
+                    Buttons = new()
+                    {
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "अच्छा रहा" },
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "ठीक था" },
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "अच्छा नहीं" },
+                    },
+                    Examples = new() { "रीना" },
+                }, "visit_feedback"),
+                (new WaTemplateDto
+                {
                     Name = "nx_referral_update", Category = "UTILITY",
                     Body = "नमस्ते {{1}}, आपके द्वारा भेजे गए मरीज़ {{2}} की स्थिति: {{3}}। भरोसे के लिए धन्यवाद, " + h + "।",
                     Examples = new() { "सुनीता जी", "राम कुमार", "भर्ती हो गए हैं" },

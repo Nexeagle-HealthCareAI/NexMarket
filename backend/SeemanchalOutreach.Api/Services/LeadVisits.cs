@@ -196,7 +196,7 @@ namespace SeemanchalOutreach.Api.Services
         }
     }
 
-    /// <summary>Every 10 minutes, sends the evening-before and same-morning WhatsApp reminders for each organisation.</summary>
+    /// <summary>Every 10 minutes: the evening-before and same-morning WhatsApp reminders, the missed-visit message and the evening feedback question, for each organisation.</summary>
     public class VisitReminders : BackgroundService
     {
         private readonly IServiceScopeFactory _scopes;
@@ -219,6 +219,14 @@ namespace SeemanchalOutreach.Api.Services
                             var sp = scope.ServiceProvider;
                             var n = await LeadVisits.MissedSweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), sp.GetRequiredService<HmsService>(), stoppingToken);
                             if (n > 0) _logger.LogInformation("Sent {Count} missed-visit messages", n);
+                        });
+                    if (mins >= 19 * 60 && mins < 21 * 60)
+                        await _orgs.ForEachAsync(async _ =>
+                        {
+                            using var scope = _scopes.CreateScope();
+                            var sp = scope.ServiceProvider;
+                            var n = await VisitFeedback.SweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), sp.GetRequiredService<HmsService>(), stoppingToken);
+                            if (n > 0) _logger.LogInformation("Sent {Count} visit feedback questions", n);
                         });
                     if ((mins >= 7 * 60 + 30 && mins < 11 * 60) || (mins >= 18 * 60 && mins < 21 * 60))
                         await _orgs.ForEachAsync(async _ =>
