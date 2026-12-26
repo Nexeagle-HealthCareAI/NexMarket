@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 
+import { t as tx, useLang } from '@/lib/i18n';
 /** One photo, PDF, video or voice note from a chat, opened through NexMarket. */
 export interface ViewItem { id: string; mime?: string | null; name?: string | null; caption?: string | null; at?: string | null; from?: string | null; src?: string }
 
@@ -14,6 +15,7 @@ const kindOf = (mime: string) => (mime.startsWith('image/') ? 'image' : mime ===
  * other attachments one tap away. Nothing is saved on the computer unless "Download" is pressed.
  */
 export function MediaViewer({ items, start, onClose }: { items: ViewItem[]; start: number; onClose: () => void }) {
+  useLang();
   const [i, setI] = useState(Math.min(Math.max(0, start), items.length - 1));
   const [url, setUrl] = useState<string | null>(null);
   const [mime, setMime] = useState<string>('');
@@ -45,14 +47,14 @@ export function MediaViewer({ items, start, onClose }: { items: ViewItem[]; star
       cache.current.set(it.id, { url: u, mime: m });
       setUrl(u); setMime(m);
     } catch (e) {
-      setErr(e instanceof Error && /→ 410/.test(e.message) ? 'WhatsApp no longer has this file (kept about 30 days). See it on the phone.' : 'Couldn’t open it. Try again, or see it on the phone.');
+      setErr(e instanceof Error && /→ 410/.test(e.message) ? tx("WhatsApp no longer has this file (kept about 30 days). See it on the phone.") : tx("Couldn’t open it. Try again, or see it on the phone."));
     }
   }, []);
   useEffect(() => { if (item) { const t = setTimeout(() => void load(item), 0); return () => clearTimeout(t); } }, [item, load]);
 
   if (!item) return null;
   const kind = kindOf(mime || item.mime || '');
-  const name = item.name || (kind === 'image' ? 'Photo' : kind === 'pdf' ? 'Document.pdf' : 'File');
+  const name = item.name || (kind === 'image' ? tx("Photo") : kind === 'pdf' ? tx("Document.pdf") : tx("File"));
   const save = () => {
     if (!url) return;
     const a = document.createElement('a');
@@ -67,22 +69,22 @@ export function MediaViewer({ items, start, onClose }: { items: ViewItem[]; star
             <strong className="wa-viewer-name">{name}</strong>
             <span className="crm-sub" style={{ display: 'block' }}>{[item.from, item.at, items.length > 1 ? `${i + 1} of ${items.length}` : null].filter(Boolean).join(' · ')}</span>
           </span>
-          <button type="button" className="crm-btn is-secondary is-sm" disabled={!url} onClick={save}><Download size={14} aria-hidden /> Download</button>
-          {url && <a className="crm-btn is-secondary is-sm" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden /> New tab</a>}
-          <button type="button" className="crm-btn is-secondary is-sm" aria-label="Close" onClick={onClose} style={{ width: 40, padding: 0 }}><X size={18} /></button>
+          <button type="button" className="crm-btn is-secondary is-sm" disabled={!url} onClick={save}><Download size={14} aria-hidden />{" "}{tx("Download")}</button>
+          {url && <a className="crm-btn is-secondary is-sm" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden />{" "}{tx("New tab")}</a>}
+          <button type="button" className="crm-btn is-secondary is-sm" aria-label={tx("Close")} onClick={onClose} style={{ width: 40, padding: 0 }}><X size={18} /></button>
         </header>
         <div className="wa-viewer-body">
-          {items.length > 1 && <button type="button" className="wa-viewer-nav is-prev" aria-label="Previous attachment" disabled={i === 0} onClick={() => setI(i - 1)}><ChevronLeft size={22} /></button>}
+          {items.length > 1 && <button type="button" className="wa-viewer-nav is-prev" aria-label={tx("Previous attachment")} disabled={i === 0} onClick={() => setI(i - 1)}><ChevronLeft size={22} /></button>}
           {err ? <p className="crm-sub" style={{ padding: 24 }}>{err}</p>
-            : !url ? <span className="wa-viewer-loading" aria-label="Opening" />
+            : !url ? <span className="wa-viewer-loading" aria-label={tx("Opening")} />
               : kind === 'image' ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a private blob, not a page image
                 <img src={url} alt={item.caption || name} />
               ) : kind === 'pdf' ? <iframe title={name} src={url} />
                 : kind === 'video' ? <video src={url} controls autoPlay />
                   : kind === 'audio' ? <audio src={url} controls autoPlay />
-                    : <div className="wa-viewer-file"><FileText size={40} aria-hidden /><span>This file can’t be shown here.</span><button type="button" className="crm-btn" onClick={save}><Download size={15} aria-hidden /> Download</button></div>}
-          {items.length > 1 && <button type="button" className="wa-viewer-nav is-next" aria-label="Next attachment" disabled={i === items.length - 1} onClick={() => setI(i + 1)}><ChevronRight size={22} /></button>}
+                    : <div className="wa-viewer-file"><FileText size={40} aria-hidden /><span>{tx("This file can’t be shown here.")}</span><button type="button" className="crm-btn" onClick={save}><Download size={15} aria-hidden />{" "}{tx("Download")}</button></div>}
+          {items.length > 1 && <button type="button" className="wa-viewer-nav is-next" aria-label={tx("Next attachment")} disabled={i === items.length - 1} onClick={() => setI(i + 1)}><ChevronRight size={22} /></button>}
         </div>
         {item.caption && <p className="wa-viewer-caption">{item.caption}</p>}
       </div>

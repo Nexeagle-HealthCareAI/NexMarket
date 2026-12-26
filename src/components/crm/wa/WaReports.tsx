@@ -5,6 +5,7 @@ import { FileText, Image as ImageIcon, Send, Sparkles, Stethoscope } from 'lucid
 import { crm } from '@/lib/sync/api-client';
 import { istTime, when } from './shared';
 
+import { t as tx, useLang } from '@/lib/i18n';
 /** A photo or document a patient sent, and what Claude read from it. */
 export interface Report {
   id: string; phone: string; name: string; at: string; type: string; mime?: string | null; file?: string | null; caption?: string | null;
@@ -13,6 +14,7 @@ export interface Report {
 
 /** A saved text as points: one per line, a short "Label:" at the start shown in bold. */
 function Points({ text, className }: { text: string; className: string }) {
+  useLang();
   const lines = text.split('\n').map((l) => l.replace(/^\s*[•\-*]\s*/, '').trim()).filter(Boolean);
   return (
     <ul className={className}>
@@ -48,12 +50,13 @@ export function useReports(phone: string, ping: number) {
  * The observation explains; the doctor decides.
  */
 export function WaReports({ items, onOpen }: { items: Report[]; onOpen: (id: string) => void }) {
+  useLang();
   const unread = items.filter((r) => !r.read).length;
   return (
-    <aside className="lj wa-reports" aria-label="Reports the patient sent">
+    <aside className="lj wa-reports" aria-label={tx("Reports the patient sent")}>
       <div className="lj-head">
         <strong><FileText size={15} aria-hidden /> Reports ({items.length})</strong>
-        {unread > 0 && <span className="wa-rep-pill">{unread} not read yet</span>}
+        {unread > 0 && <span className="wa-rep-pill">{unread}{tx(" not read yet")}</span>}
       </div>
       <p className="wa-rep-hint">Claude ne report padh kar zaroori baatein likhi hain. Yeh samajhne ke liye hai, diagnosis nahi; faisla doctor karenge.</p>
       <ol className="wa-rep-list">
@@ -64,7 +67,7 @@ export function WaReports({ items, onOpen }: { items: Report[]; onOpen: (id: str
               <div className="wa-rep-top">
                 <button type="button" className="wa-rep-open" onClick={() => onOpen(r.id)}>
                   {isImg ? <ImageIcon size={14} aria-hidden /> : <FileText size={14} aria-hidden />}
-                  <span>{r.file || (isImg ? 'Photo' : 'Document')}</span>
+                  <span>{r.file || (isImg ? tx("Photo") : tx("Document"))}</span>
                 </button>
                 <span className="lj-at">{when(r.at)}, {istTime.format(new Date(r.at))}</span>
               </div>
@@ -74,19 +77,19 @@ export function WaReports({ items, onOpen }: { items: Report[]; onOpen: (id: str
                   {r.note && <div className="wa-rep-note"><Sparkles size={13} aria-hidden /><Points text={r.note} className="wa-rep-points" /></div>}
                   {r.data && (
                     <details className="wa-rep-more">
-                      <summary>Report mein kya likha hai</summary>
+                      <summary>{tx("Report mein kya likha hai")}</summary>
                       <Points text={r.data} className="wa-rep-data" />
                     </details>
                   )}
-                  <span className="lj-at">Read {r.readAt ? when(r.readAt) : ''}{r.readBy ? ` by ${r.readBy}` : ''}</span>
+                  <span className="lj-at">{tx("Read")} {r.readAt ? when(r.readAt) : ''}{r.readBy ? ` · ${r.readBy}` : ''}</span>
                 </>
-              ) : <span className="lj-at">Not read yet. Claude reads new reports in its next WhatsApp round.</span>}
-              {r.toDoctorAt && <span className="wa-rep-doc"><Stethoscope size={13} aria-hidden /> Sent to the doctor {when(r.toDoctorAt)}</span>}
+              ) : <span className="lj-at">{tx("Not read yet. Claude reads new reports in its next WhatsApp round.")}</span>}
+              {r.toDoctorAt && <span className="wa-rep-doc"><Stethoscope size={13} aria-hidden />{' '}{tx("Sent to the doctor {a}", { a: when(r.toDoctorAt) ?? '' })}</span>}
             </li>
           );
         })}
       </ol>
-      <span className="lj-at"><Send size={12} aria-hidden /> When a patient needs the doctor, Claude sends him their name, number, a summary and these reports on WhatsApp.</span>
+      <span className="lj-at"><Send size={12} aria-hidden />{" "}{tx("When a patient needs the doctor, Claude sends him their name, number, a summary and these reports on WhatsApp.")}</span>
     </aside>
   );
 }

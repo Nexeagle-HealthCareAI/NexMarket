@@ -11,6 +11,7 @@ import { Pager, usePaged } from '@/components/crm/Pager';
 import type { WaTemplate } from './shared';
 import { PlacePicker, type Place, type Places } from './PlacePicker';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface Doctor { id: string; name: string; department?: string | null; opdDays?: string | null; opdTimings?: string | null }
 interface AudienceInfo {
   total: number; byGroup: Record<string, number>; byType: { type: string; count: number }[];
@@ -34,8 +35,8 @@ const GROUPS = [
 const KINDS = [
   { key: 'wishes', name: 'Wishes & greetings', sub: 'Festivals, health days, a thank-you', icon: Gift },
   { key: 'template', name: 'Any approved template', sub: 'Your own, with a picture or PDF', icon: LayoutTemplate },
-  { key: 'doctor_availability', name: 'Doctor availability', sub: hasOpd() ? 'Which doctor is in OPD, and when' : 'Which doctor is in, and when', icon: Stethoscope },
-  { key: 'schedule_change', name: hasOpd() ? 'OPD or schedule change' : 'Schedule change', sub: 'Doctor on leave, new timings', icon: CalendarDays },
+  { key: 'doctor_availability', name: 'Doctor availability', sub: hasOpd() ? tx("Which doctor is in OPD, and when") : tx("Which doctor is in, and when"), icon: Stethoscope },
+  { key: 'schedule_change', name: hasOpd() ? tx("OPD or schedule change") : tx("Schedule change"), sub: 'Doctor on leave, new timings', icon: CalendarDays },
   { key: 'camp_invite', name: 'Health camp invite', sub: 'Date, place and what is free', icon: Tent },
   { key: 'general_update', name: 'General update', sub: 'New service, package, news', icon: Megaphone },
 ];
@@ -83,6 +84,7 @@ const mediaKind = (f?: string | null) => (f === 'IMAGE' ? 'image' : f === 'DOCUM
 
 /** WhatsApp broadcasts, as a tab of the WhatsApp page. */
 export function WaBroadcasts() {
+  useLang();
   const { access } = useAccess();
   const editable = canEdit(access, 'whatsapp');
   const [toast, showToast] = useToast();
@@ -229,21 +231,21 @@ export function WaBroadcasts() {
     }
   };
   const langPicker = (
-    <div role="group" aria-label="Language" className="crm-chips" style={{ alignItems: 'center' }}>
-      <span style={{ fontSize: 13, fontWeight: 600, marginRight: 6 }}>Language</span>
+    <div role="group" aria-label={tx("Language")} className="crm-chips" style={{ alignItems: 'center' }}>
+      <span style={{ fontSize: 13, fontWeight: 600, marginRight: 6 }}>{tx("Language")}</span>
       {langs.map((l) => (
-        <button key={l.key} type="button" className="crm-chip" aria-pressed={language === l.key} onClick={() => pickLang(l.key)} style={l.font ? { fontFamily: l.font } : undefined}>{l.label}</button>
+        <button key={l.key} type="button" className="crm-chip" aria-pressed={language === l.key} onClick={() => pickLang(l.key)} style={l.font ? { fontFamily: l.font } : undefined}>{tx(l.label)}</button>
       ))}
     </div>
   );
 
   const problem = (): string | null => {
-    if (ready) return missing.length ? 'Fill in the highlighted details first.' : null;
+    if (ready) return missing.length ? tx("Fill in the highlighted details first.") : null;
     if (kind === 'wishes' && !wishTpl) return 'The wishes template isn\'t approved yet. Install the NexEagle templates (Templates tab) and wait for approval.';
     if (!tpl) return 'Pick a template.';
     if (values.some((v) => !v.trim())) return 'Fill in every blank.';
     if (values.some((v) => /\n|\t| {5,}/.test(v))) return 'WhatsApp doesn\'t allow new lines or long spaces inside a blank.';
-    if (needMedia && !media) return `Add the ${needMedia === 'image' ? 'picture' : needMedia === 'document' ? 'PDF' : 'video'} for the top of the message.`;
+    if (needMedia && !media) return `Add the ${needMedia === 'image' ? 'picture' : needMedia === 'document' ? tx("PDF") : 'video'} for the top of the message.`;
     return null;
   };
 
@@ -251,8 +253,8 @@ export function WaBroadcasts() {
     setError(null);
     const p = problem();
     if (p) return setError(p);
-    if (!groups.length) return setError('Choose who to send it to.');
-    if (!audience?.total) return setError('Nobody matches this audience.');
+    if (!groups.length) return setError(tx("Choose who to send it to."));
+    if (!audience?.total) return setError(tx("Nobody matches this audience."));
     setBusy('send');
     try {
       await crm.post('/api/v1/broadcasts', {
@@ -260,7 +262,7 @@ export function WaBroadcasts() {
         scheduledAt: when === 'now' ? null : new Date(scheduleAt).toISOString(),
         title: kind === 'wishes' ? (values[1] ?? '').slice(0, 60) : undefined,
       });
-      showToast(when === 'now' ? `Sending to ${audience.total} people…` : `Scheduled for ${fmt.dateTime(new Date(scheduleAt).toISOString())}.`);
+      showToast(when === 'now' ? tx("Sending to {a} people…", { a: audience.total }) : tx("Scheduled for {a}.", { a: fmt.dateTime(new Date(scheduleAt).toISOString()) }));
       void history.reload();
     } catch (e) {
       setError(friendlyError(e));
@@ -276,7 +278,7 @@ export function WaBroadcasts() {
     setBusy('test');
     try {
       await crm.post('/api/v1/broadcasts/test', { kind: sendKind, language, params: sendParams(), phone: testPhone });
-      showToast('Test message sent.');
+      showToast(tx("Test message sent."));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -293,14 +295,14 @@ export function WaBroadcasts() {
       const fd = new FormData();
       fd.append('file', f, f.name);
       const r = await crm.upload<{ mediaId: string; type: Media['type']; fileName: string }>('/api/v1/broadcasts/media', fd);
-      if (needMedia && r.type !== needMedia) { setError(`This template needs ${needMedia === 'image' ? 'a picture' : needMedia === 'document' ? 'a PDF' : 'a video'}.`); return; }
+      if (needMedia && r.type !== needMedia) { setError(tx("This template needs {a}.", { a: needMedia === 'image' ? tx("a picture") : needMedia === 'document' ? tx("a PDF") : tx("a video") })); return; }
       setMedia({ ...r, url: r.type === 'image' ? URL.createObjectURL(f) : null });
     } catch (x) { setError(friendlyError(x)); }
     finally { setUploading(false); }
   };
 
   const cancel = async (b: BroadcastRow) => {
-    try { await crm.post(`/api/v1/broadcasts/${b.id}/cancel`); showToast('Broadcast cancelled.'); void history.reload(); }
+    try { await crm.post(`/api/v1/broadcasts/${b.id}/cancel`); showToast(tx("Broadcast cancelled.")); void history.reload(); }
     catch (e) { showToast(friendlyError(e)); }
   };
 
@@ -325,12 +327,12 @@ export function WaBroadcasts() {
 
   return (
     <div className="wb-wrap">
-      {!editable ? <div className="crm-note">You can see past broadcasts. Ask an admin for edit access to send new ones.</div> : (
+      {!editable ? <div className="crm-note">{tx("You can see past broadcasts. Ask an admin for edit access to send new ones.")}</div> : (
         <div className="crm-row">
-          <section className="crm-card grow-3 wb-compose" aria-label="Compose">
+          <section className="crm-card grow-3 wb-compose" aria-label={tx("Compose")}>
             {/* 1 · Who */}
             <fieldset className="wb-step">
-              <legend className="crm-h2">1 · Who receives it</legend>
+              <legend className="crm-h2">{tx("1 · Who receives it")}</legend>
               <div className="wb-cards">
                 {GROUPS.map((g) => {
                   const on = groups.includes(g.key);
@@ -338,9 +340,9 @@ export function WaBroadcasts() {
                   return (
                     <button key={g.key} type="button" className="wb-card" aria-pressed={on} onClick={() => setGroups((x) => toggle(x, g.key))}>
                       <span className="wb-card-top"><Icon size={18} aria-hidden />{on && <Check size={16} className="wb-tick" aria-hidden />}</span>
-                      <strong>{g.name}</strong>
-                      <span>{g.sub}</span>
-                      <em>{on ? `${audience?.byGroup[g.key] ?? 0} people` : 'Tap to add'}</em>
+                      <strong>{tx(g.name)}</strong>
+                      <span>{tx(g.sub)}</span>
+                      <em>{on ? `${audience?.byGroup[g.key] ?? 0} people` : tx("Tap to add")}</em>
                     </button>
                   );
                 })}
@@ -348,30 +350,30 @@ export function WaBroadcasts() {
 
               {groups.includes('partners') && (
                 <div className="wb-sub">
-                  <span className="wb-sub-h">Partner types</span>
+                  <span className="wb-sub-h">{tx("Partner types")}</span>
                   <div className="crm-chips">
                     {CONTACT_TYPES.map((t) => (
                       <button key={t.value} type="button" className="crm-chip is-soft" aria-pressed={types.includes(t.value)} onClick={() => setTypes((x) => toggle(x, t.value))}>
-                        {types.includes(t.value) && <Check size={14} aria-hidden />}{t.label}<span className="wb-n">{countFor(t.value)}</span>
+                        {types.includes(t.value) && <Check size={14} aria-hidden />}{tx(t.label)}<span className="wb-n">{countFor(t.value)}</span>
                       </button>
                     ))}
                   </div>
-                  <label className="wb-check"><input type="checkbox" checked={importantOnly} onChange={(e) => setImportantOnly(e.target.checked)} /> Only important partners</label>
+                  <label className="wb-check"><input type="checkbox" checked={importantOnly} onChange={(e) => setImportantOnly(e.target.checked)} />{" "}{tx("Only important partners")}</label>
                 </div>
               )}
 
               {groups.includes('camp') && (
                 <div className="wb-sub">
-                  <span className="wb-sub-h">Which camps</span>
+                  <span className="wb-sub-h">{tx("Which camps")}</span>
                   <div className="crm-chips">
-                    <button type="button" className="crm-chip is-soft" aria-pressed={campIds.length === 0} onClick={() => setCampIds([])}>All camps</button>
+                    <button type="button" className="crm-chip is-soft" aria-pressed={campIds.length === 0} onClick={() => setCampIds([])}>{tx("All camps")}</button>
                     {(campsL.data ?? []).filter((c) => c.people > 0).slice(0, 24).map((c) => (
                       <button key={c.id} type="button" className="crm-chip is-soft" aria-pressed={campIds.includes(c.id)} onClick={() => setCampIds((x) => toggle(x, c.id))}>
                         {campIds.includes(c.id) && <Check size={14} aria-hidden />}{c.title}<span className="wb-n">{fmt.date(c.date)} · {c.people}</span>
                       </button>
                     ))}
                   </div>
-                  <label className="wb-check"><input type="checkbox" checked={arrivedOnly} onChange={(e) => setArrivedOnly(e.target.checked)} /> Only people who came to the camp</label>
+                  <label className="wb-check"><input type="checkbox" checked={arrivedOnly} onChange={(e) => setArrivedOnly(e.target.checked)} />{" "}{tx("Only people who came to the camp")}</label>
                   {(noConsent || !!audience?.campNoConsent) && (
                     <label className="wb-check"><input type="checkbox" checked={noConsent} onChange={(e) => setNoConsent(e.target.checked)} />
                       Also people who didn&apos;t tick “send me messages”{audience?.campNoConsent ? ` (${audience.campNoConsent})` : ''}</label>
@@ -381,9 +383,9 @@ export function WaBroadcasts() {
 
               {groups.includes('uploaded') && (
                 <div className="wb-sub">
-                  <span className="wb-sub-h">Which lists</span>
+                  <span className="wb-sub-h">{tx("Which lists")}</span>
                   <div className="crm-chips">
-                    <button type="button" className="crm-chip is-soft" aria-pressed={lists.length === 0} onClick={() => setLists([])}>All lists</button>
+                    <button type="button" className="crm-chip is-soft" aria-pressed={lists.length === 0} onClick={() => setLists([])}>{tx("All lists")}</button>
                     {(listsL.data ?? []).map((l) => (
                       <button key={l.name} type="button" className="crm-chip is-soft" aria-pressed={lists.includes(l.name)} onClick={() => setLists((x) => toggle(x, l.name))}>
                         {lists.includes(l.name) && <Check size={14} aria-hidden />}{l.name}<span className="wb-n">{l.people}</span>
@@ -394,12 +396,12 @@ export function WaBroadcasts() {
                     <label className="wb-check"><input type="checkbox" checked={listNoConsent} onChange={(e) => setListNoConsent(e.target.checked)} />
                       Also people on these lists who didn&apos;t agree to messages{audience?.uploadedNoConsent ? ` (${audience.uploadedNoConsent})` : ''}</label>
                   )}
-                  {listNoConsent && <span className="crm-sub">WhatsApp can block or limit the number if many of them report the message.</span>}
+                  {listNoConsent && <span className="crm-sub">{tx("WhatsApp can block or limit the number if many of them report the message.")}</span>}
                 </div>
               )}
 
               <div className="wb-sub">
-                <span className="wb-sub-h">Where</span>
+                <span className="wb-sub-h">{tx("Where")}</span>
                 {placesL.error ? <ErrorBox message={placesL.error} onRetry={placesL.reload} /> : !placesL.data ? <Skeleton h={80} />
                   : <PlacePicker places={placesL.data} value={places} onChange={setPlaces} />}
               </div>
@@ -407,12 +409,12 @@ export function WaBroadcasts() {
               <div className="wb-total">
                 <span className="wb-total-n">{groups.length ? audience?.total ?? '…' : 0}</span>
                 <span className="wb-total-t">
-                  <strong>people will receive this</strong>
+                  <strong>{tx("people will receive this")}</strong>
                   <span>
                     {[
-                      audience?.duplicates ? `${audience.duplicates} in two lists get it once` : '',
-                      audience?.optedOut ? `${audience.optedOut} said STOP` : '',
-                      audience?.noPlace ? `${audience.noPlace} enquiries with no known place left out` : '',
+                      audience?.duplicates ? tx("{a} in two lists get it once", { a: audience.duplicates }) : '',
+                      audience?.optedOut ? tx("{a} said STOP", { a: audience.optedOut }) : '',
+                      audience?.noPlace ? tx("{a} enquiries with no known place left out", { a: audience.noPlace }) : '',
                     ].filter(Boolean).join(' · ')}
                   </span>
                 </span>
@@ -429,8 +431,8 @@ export function WaBroadcasts() {
                   return (
                     <button key={k.key} type="button" className="wb-card" aria-pressed={on} onClick={() => chooseKind(k.key)}>
                       <span className="wb-card-top"><Icon size={18} aria-hidden />{on && <Check size={16} className="wb-tick" aria-hidden />}</span>
-                      <strong>{k.name}</strong>
-                      <span>{k.sub}</span>
+                      <strong>{tx(k.name)}</strong>
+                      <span>{tx(k.sub)}</span>
                     </button>
                   );
                 })}
@@ -440,9 +442,9 @@ export function WaBroadcasts() {
                 <>
                   <div className="crm-form-grid">
                     {(kind === 'doctor_availability' || kind === 'schedule_change') && (
-                      <label className="crm-field">Doctor
+                      <label className="crm-field">{tx("Doctor")}
                         <select className="crm-select" value={doctorId} onChange={(e) => pickDoctor(e.target.value)}>
-                          <option value="">{doctors.data?.length ? 'Pick a doctor…' : 'No doctors added yet — type below'}</option>
+                          <option value="">{doctors.data?.length ? tx("Pick a doctor…") : tx("No doctors added yet — type below")}</option>
                           {doctors.data?.map((d) => <option key={d.id} value={d.id}>{d.name}{d.department ? ` · ${d.department}` : ''}</option>)}
                         </select>
                       </label>
@@ -450,7 +452,7 @@ export function WaBroadcasts() {
                     {(kind === 'doctor_availability' || kind === 'schedule_change') && field('doctorName', 'Doctor name as it should appear', 'e.g. Dr. A. Kumar')}
                     {(kind === 'doctor_availability' || kind === 'schedule_change') && field('department', 'Department', 'e.g. Obstetrics & Gynaecology')}
                     {kind === 'doctor_availability' && field('date', 'Date', 'e.g. Fri, 30 Oct')}
-                    {kind === 'doctor_availability' && field('timing', hasOpd() ? 'OPD timing' : 'Timing', 'e.g. 10 am – 2 pm')}
+                    {kind === 'doctor_availability' && field('timing', hasOpd() ? tx("OPD timing") : tx("Timing"), 'e.g. 10 am – 2 pm')}
                     {kind === 'camp_invite' && field('place', 'Place', 'e.g. Bahadurganj panchayat bhawan')}
                     {kind === 'camp_invite' && field('date', 'Date', 'e.g. Sun, 8 Nov, 9 am')}
                   </div>
@@ -464,13 +466,13 @@ export function WaBroadcasts() {
               {kind === 'wishes' && wishTpl && langs.length > 1 && langPicker}
 
               {kind === 'wishes' && !wishTpl && (
-                <div className="crm-note">{tplL.data ? <>The wishes template <code>{WISH_TEMPLATE}</code> isn&apos;t approved yet. Open the <strong>Templates</strong> tab → NexEagle templates → Install, then wait for Meta&apos;s approval (usually under an hour).</> : 'Loading templates…'}</div>
+                <div className="crm-note">{tplL.data ? <>{tx("The wishes template")}{" "}<code>{WISH_TEMPLATE}</code>{" "}{tx("isn't approved yet. Open the")}{" "}<strong>{tx("Templates")}</strong>{" "}{tx("tab → NexEagle templates → Install, then wait for Meta's approval (usually under an hour).")}</> : tx("Loading templates…")}</div>
               )}
 
               {kind === 'template' && (
                 <div className="wb-sub">
-                  <span className="wb-sub-h">Pick a template <span className="wb-hint">Only Meta-approved ones can be sent. Make new ones, with a picture or PDF on top, in the Templates tab.</span></span>
-                  {tplL.error ? <ErrorBox message={tplL.error} onRetry={tplL.reload} /> : !tplL.data ? <Skeleton h={120} /> : approved.length === 0 ? <div className="crm-note">No approved templates yet.</div> : (
+                  <span className="wb-sub-h">{tx("Pick a template")}{" "}<span className="wb-hint">{tx("Only Meta-approved ones can be sent. Make new ones, with a picture or PDF on top, in the Templates tab.")}</span></span>
+                  {tplL.error ? <ErrorBox message={tplL.error} onRetry={tplL.reload} /> : !tplL.data ? <Skeleton h={120} /> : approved.length === 0 ? <div className="crm-note">{tx("No approved templates yet.")}</div> : (
                     <div className="wb-tpls">
                       {approved.map((t) => {
                         const key = `${t.name}|${t.language}`;
@@ -479,7 +481,7 @@ export function WaBroadcasts() {
                           <button key={key} type="button" className="wb-tpl" aria-pressed={tplKey === key} onClick={() => chooseTemplate(t)}>
                             <span className="wb-tpl-head">
                               <strong>{t.name}</strong>
-                              <span>{t.language} · {t.category.toLowerCase()}{mk ? ` · ${mk === 'document' ? 'PDF' : mk}` : ''}</span>
+                              <span>{t.language} · {t.category.toLowerCase()}{mk ? ` · ${mk === 'document' ? tx("PDF") : mk}` : ''}</span>
                             </span>
                             {mk && <span className="wb-tpl-media">{mk === 'image' ? <ImagePlus size={20} aria-hidden /> : mk === 'video' ? <Film size={20} aria-hidden /> : <FileText size={20} aria-hidden />}</span>}
                             <span className="wb-tpl-body">{t.body}</span>
@@ -501,14 +503,14 @@ export function WaBroadcasts() {
                         <div className="wb-media-has">
                           {/* eslint-disable-next-line @next/next/no-img-element -- a picture just picked */}
                           {media.url ? <img src={media.url} alt="" /> : <span className="wb-doc">{media.type === 'video' ? <Film size={20} aria-hidden /> : <FileText size={20} aria-hidden />}</span>}
-                          <span><strong>{media.fileName}</strong><small>On WhatsApp for 30 days</small></span>
-                          <button type="button" className="crm-btn is-secondary is-sm" onClick={() => fileRef.current?.click()} disabled={uploading}>Change</button>
+                          <span><strong>{media.fileName}</strong><small>{tx("On WhatsApp for 30 days")}</small></span>
+                          <button type="button" className="crm-btn is-secondary is-sm" onClick={() => fileRef.current?.click()} disabled={uploading}>{tx("Change")}</button>
                         </div>
                       ) : (
                         <button type="button" className="wb-drop" onClick={() => fileRef.current?.click()} disabled={uploading}>
                           {needMedia === 'image' ? <ImagePlus size={22} aria-hidden /> : <FileText size={22} aria-hidden />}
-                          <strong>{uploading ? 'Uploading…' : needMedia === 'image' ? 'Add the picture (poster, banner)' : needMedia === 'document' ? 'Add the PDF' : 'Add the video'}</strong>
-                          <span>{needMedia === 'image' ? 'JPG or PNG, under 5 MB. Wide pictures (1.9 : 1) look best.' : 'Under 16 MB.'}</span>
+                          <strong>{uploading ? tx("Uploading…") : needMedia === 'image' ? 'Add the picture (poster, banner)' : needMedia === 'document' ? tx("Add the PDF") : tx("Add the video")}</strong>
+                          <span>{needMedia === 'image' ? tx("JPG or PNG, under 5 MB. Wide pictures (1.9 : 1) look best.") : tx("Under 16 MB.")}</span>
                         </button>
                       )}
                     </div>
@@ -519,11 +521,11 @@ export function WaBroadcasts() {
                     return (
                       <div key={i} className="crm-field">
                         <span className="wb-blank-h">
-                          {isWish ? 'Your message' : <>Blank {`{{${i + 1}}}`}</>}
+                          {isWish ? tx("Your message") : <>{tx("Blank ")}{`{{${i + 1}}}`}</>}
                           {tpl.examples[i] && !isWish && <small>e.g. {tpl.examples[i]}</small>}
                           {!isWish && (
                             <button type="button" className={`wb-name${isName ? ' is-on' : ''}`} onClick={() => setValue(i, isName ? '' : NAME)}>
-                              <Users size={13} aria-hidden /> {isName ? 'Each person’s name' : 'Use their name'}
+                              <Users size={13} aria-hidden /> {isName ? tx("Each person’s name") : tx("Use their name")}
                             </button>
                           )}
                         </span>
@@ -545,56 +547,56 @@ export function WaBroadcasts() {
 
             {canLinkCamp && (
               <div className="wb-sub wb-camp-link">
-                <span className="wb-sub-h"><Tent size={15} aria-hidden /> Bookings from replies <span className="wb-hint">optional</span></span>
-                <select className="crm-select" value={linkCamp} onChange={(e) => setLinkCamp(e.target.value)} aria-label="Health camp to book replies into">
-                  <option value="">Not linked to a camp</option>
+                <span className="wb-sub-h"><Tent size={15} aria-hidden />{" "}{tx("Bookings from replies")}{" "}<span className="wb-hint">optional</span></span>
+                <select className="crm-select" value={linkCamp} onChange={(e) => setLinkCamp(e.target.value)} aria-label={tx("Health camp to book replies into")}>
+                  <option value="">{tx("Not linked to a camp")}</option>
                   {upcoming.map((c) => <option key={c.id} value={c.id}>{c.title} · {fmt.date(c.date)}{c.block ? ` · ${c.block}` : ''}</option>)}
                 </select>
-                {linkCamp && <span className="wb-hint">When someone replies “book”, “नाम लिखवाएँ” or taps a booking button, they are booked into this camp and get their token number in the chat straight away. They appear on the camp page as “WhatsApp”.</span>}
+                {linkCamp && <span className="wb-hint">{tx("When someone replies “book”, “नाम लिखवाएँ” or taps a booking button, they are booked into this camp and get their token number in the chat straight away. They appear on the camp page as “WhatsApp”.")}</span>}
               </div>
             )}
 
             {/* 3 · When */}
             <fieldset className="wb-step">
-              <legend className="crm-h2">3 · When</legend>
+              <legend className="crm-h2">{tx("3 · When")}</legend>
               <div className="crm-chips" style={{ alignItems: 'center' }}>
-                <button type="button" className="crm-chip is-soft" aria-pressed={when === 'now'} onClick={() => setWhen('now')}>Send now</button>
-                <button type="button" className="crm-chip is-soft" aria-pressed={when === 'later'} onClick={() => setWhen('later')}>Schedule</button>
-                {when === 'later' && <input type="datetime-local" className="crm-input" style={{ width: 'auto', height: 40 }} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label="Send at" />}
+                <button type="button" className="crm-chip is-soft" aria-pressed={when === 'now'} onClick={() => setWhen('now')}>{tx("Send now")}</button>
+                <button type="button" className="crm-chip is-soft" aria-pressed={when === 'later'} onClick={() => setWhen('later')}>{tx("Schedule")}</button>
+                {when === 'later' && <input type="datetime-local" className="crm-input" style={{ width: 'auto', height: 40 }} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label={tx("Send at")} />}
               </div>
             </fieldset>
 
             {error && <div className="crm-error" role="alert">{error}</div>}
 
             <div className="wb-actions">
-              <label className="crm-field" style={{ flex: '1 1 200px' }}>Send a test to
-                <input className="crm-input" inputMode="tel" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} placeholder="Your mobile number" />
+              <label className="crm-field" style={{ flex: '1 1 200px' }}>{tx("Send a test to")}
+                <input className="crm-input" inputMode="tel" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} placeholder={tx("Your mobile number")} />
               </label>
-              <button type="button" className="crm-btn is-secondary" disabled={!testPhone.trim() || !!busy} onClick={sendTest}>{busy === 'test' ? 'Sending…' : 'Send test'}</button>
+              <button type="button" className="crm-btn is-secondary" disabled={!testPhone.trim() || !!busy} onClick={sendTest}>{busy === 'test' ? tx("Sending…") : tx("Send test")}</button>
               <button type="button" className="crm-btn is-lg" style={{ marginLeft: 'auto' }} disabled={!!busy || uploading} onClick={submit}>
                 <Send size={18} aria-hidden />
-                {busy === 'send' ? 'Saving…' : when === 'now' ? `Send to ${audience?.total ?? 0} people` : `Schedule for ${audience?.total ?? 0} people`}
+                {busy === 'send' ? tx("Saving…") : when === 'now' ? tx("Send to {a} people", { a: audience?.total ?? 0 }) : tx("Schedule for {a} people", { a: audience?.total ?? 0 })}
               </button>
             </div>
           </section>
 
-          <aside className="grow-1 wb-side" aria-label="Preview">
+          <aside className="grow-1 wb-side" aria-label={tx("Preview")}>
             <div className="crm-card wb-phone-card">
-              <h2 className="crm-h2">What they will see</h2>
+              <h2 className="crm-h2">{tx("What they will see")}</h2>
               <div className="wb-phone">
                 <div className="wb-phone-bar">
                   <span className="wb-phone-dp">{orgName().slice(0, 1)}</span>
-                  <span><strong>{orgName()}</strong><small>Business account</small></span>
+                  <span><strong>{orgName()}</strong><small>{tx("Business account")}</small></span>
                 </div>
                 <div className="wb-phone-chat">
                   <div className="wb-msg">
                     {/* eslint-disable-next-line @next/next/no-img-element -- a picture just picked */}
                     {!ready && needMedia && (media?.url ? <img className="wb-msg-img" src={media.url} alt="" />
-                      : <span className={`wb-msg-media${media ? ' is-doc' : ''}`}>{needMedia === 'document' ? <FileText size={22} aria-hidden /> : needMedia === 'video' ? <Film size={22} aria-hidden /> : <ImagePlus size={22} aria-hidden />}{media ? media.fileName : needMedia === 'image' ? 'Your picture' : needMedia === 'document' ? 'Your PDF' : 'Your video'}</span>)}
+                      : <span className={`wb-msg-media${media ? ' is-doc' : ''}`}>{needMedia === 'document' ? <FileText size={22} aria-hidden /> : needMedia === 'video' ? <Film size={22} aria-hidden /> : <ImagePlus size={22} aria-hidden />}{media ? media.fileName : needMedia === 'image' ? tx("Your picture") : needMedia === 'document' ? tx("Your PDF") : tx("Your video")}</span>)}
                     {!ready && tpl?.header && (!tpl.headerFormat || tpl.headerFormat === 'TEXT') && <strong className="wb-msg-head">{tpl.header}</strong>}
                     <span className="wb-msg-body">{bodyPreview || '…'}</span>
                     {!ready && tpl?.footer && <span className="wb-msg-foot">{tpl.footer}</span>}
-                    <span className="wb-msg-time">9:00 am</span>
+                    <span className="wb-msg-time">{tx("9:00 am")}</span>
                     {!ready && tpl && tpl.buttons.length > 0 && (
                       <span className="wb-msg-btns">{tpl.buttons.map((b, i) => <span key={i}>{b.type === 'URL' ? '↗ ' : b.type === 'PHONE_NUMBER' ? '☎ ' : '↩ '}{b.text}</span>)}</span>
                     )}
@@ -602,7 +604,7 @@ export function WaBroadcasts() {
                 </div>
               </div>
               <p className="crm-sub wb-side-note">
-                {ready ? '[Name] becomes each person’s name.' : 'Blanks set to “their name” show each person’s first name (Reena here).'} Anyone who replies STOP is removed automatically; replies arrive in the WhatsApp inbox.
+                {ready ? '[Name] becomes each person’s name.' : tx("Blanks set to “their name” show each person’s first name (Reena here).")} Anyone who replies STOP is removed automatically; replies arrive in the WhatsApp inbox.
               </p>
             </div>
           </aside>
@@ -610,12 +612,12 @@ export function WaBroadcasts() {
       )}
 
       <section className="crm-card is-flush" aria-labelledby="hist-h">
-        <div className="crm-card-head"><h2 id="hist-h" className="crm-h2">Recent broadcasts</h2></div>
+        <div className="crm-card-head"><h2 id="hist-h" className="crm-h2">{tx("Recent broadcasts")}</h2></div>
         {history.error && <div style={{ padding: '0 22px' }}><ErrorBox message={history.error} onRetry={history.reload} /></div>}
-        {!history.data ? <div style={{ padding: '0 22px 16px' }}><Skeleton h={120} /></div> : history.data.length === 0 ? <Empty title="No broadcasts yet" /> : (
+        {!history.data ? <div style={{ padding: '0 22px 16px' }}><Skeleton h={120} /></div> : history.data.length === 0 ? <Empty title={tx("No broadcasts yet")} /> : (
           <><div className="crm-table-wrap">
             <table className="crm-table" style={{ minWidth: 840 }}>
-              <thead><tr><th>Message</th><th className="num">Sent to</th><th className="num">Delivered</th><th className="num">Read</th><th className="num">Replies</th><th className="num" title="Replies within 7 days that became leads, and how many came to the hospital">Leads · came</th><th>Status</th></tr></thead>
+              <thead><tr><th>{tx("Message")}</th><th className="num">{tx("Sent to")}</th><th className="num">{tx("Delivered")}</th><th className="num">{tx("Read")}</th><th className="num">{tx("Replies")}</th><th className="num" title={tx("Replies within 7 days that became leads, and how many came to the hospital")}>{tx("Leads · came")}</th><th>{tx("Status")}</th></tr></thead>
               <tbody>
                 {histPg.rows.map((b) => (
                   <tr key={b.id}>
@@ -631,9 +633,9 @@ export function WaBroadcasts() {
                     <td>
                       <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
                         <Pill tone={b.status === 'sent' ? 'ok' : b.status === 'scheduled' ? 'accent' : b.status === 'failed' ? 'bad' : b.status === 'sending' ? 'info' : 'neutral'}>
-                          {b.status === 'scheduled' ? 'Scheduled' : b.status === 'sent' ? 'Sent' : b.status === 'failed' ? 'Failed' : b.status === 'sending' ? 'Sending…' : 'Cancelled'}
+                          {b.status === 'scheduled' ? tx("Scheduled") : b.status === 'sent' ? tx("Sent") : b.status === 'failed' ? tx("Failed") : b.status === 'sending' ? tx("Sending…") : tx("Cancelled")}
                         </Pill>
-                        {(b.status === 'scheduled' || b.stuck) && editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => cancel(b)} title={b.stuck ? 'Stuck on sending for over an hour: clear it' : undefined}>Cancel</button>}
+                        {(b.status === 'scheduled' || b.stuck) && editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => cancel(b)} title={b.stuck ? tx("Stuck on sending for over an hour: clear it") : undefined}>{tx("Cancel")}</button>}
                       </span>
                       {b.error && <div className="crm-cell-sub" style={{ color: 'var(--bad)' }}>{b.error}</div>}
                     </td>

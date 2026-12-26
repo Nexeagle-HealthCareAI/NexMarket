@@ -5,6 +5,7 @@ import { Bot, KeyRound, Play } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, Pill, Skeleton, type Tone } from '@/components/crm/ui';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface DeskDoc { id: string; when: string }
 interface DeskRun { at: string; phone: string; name?: string | null; outcome: string; detail?: string | null; actions: string[] }
 interface DeskRes {
@@ -39,6 +40,7 @@ function toForm(r: DeskRes): Form {
 
 /** Claude on the WhatsApp desk: answers chats by itself shortly after they come in. */
 export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
+  useLang();
   const [data, setData] = useState<DeskRes | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
     try {
       await crm.put('/api/v1/whatsapp/claude-desk', { ...form, rules: form.rules.trim() === data.defaultRules.trim() ? '' : form.rules });
       await load();
-      toast(form.mode === 'on' ? 'Claude replies are on.' : form.mode === 'draft' ? 'Claude writes drafts only.' : 'Claude replies are off.');
+      toast(form.mode === 'on' ? tx("Claude replies are on.") : form.mode === 'draft' ? tx("Claude writes drafts only.") : tx("Claude replies are off."));
     } catch (e) { toast(friendlyError(e)); } finally { setSaving(false); }
   };
 
@@ -82,7 +84,7 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
       <div className="wa-step-head">
         <span className="wa-num" aria-hidden><Bot size={18} /></span>
         <div>
-          <h2 className="crm-h2">Claude replies</h2>
+          <h2 className="crm-h2">{tx("Claude replies")}</h2>
           <p className="crm-sub">
             Claude answers chats by itself about {data.waitSeconds} seconds after someone writes, in their language, with the booking steps, the OPD fee and the address,
             and alerts the doctor. It keeps out of chats where staff wrote in the last {data.staffQuietMinutes} minutes, partners, the doctor&apos;s chat and the booking chat.
@@ -90,42 +92,42 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
         </div>
       </div>
 
-      {ro && <div className="ld-banner"><span>Only an admin can change Claude replies.</span></div>}
+      {ro && <div className="ld-banner"><span>{tx("Only an admin can change Claude replies.")}</span></div>}
 
-      <div className="crm-chips" role="radiogroup" aria-label="Claude replies">
+      <div className="crm-chips" role="radiogroup" aria-label={tx("Claude replies")}>
         {MODES.map((m) => (
           <button key={m.key} type="button" className="crm-chip" role="radio" aria-checked={form.mode === m.key} aria-pressed={form.mode === m.key}
-            disabled={ro} onClick={() => set('mode', m.key)} title={m.hint}>{m.label}</button>
+            disabled={ro} onClick={() => set('mode', m.key)} title={m.hint}>{tx(m.label)}</button>
         ))}
       </div>
-      <p className="wa-hint">{MODES.find((m) => m.key === form.mode)?.hint} {data.mode !== 'off' && data.actAs ? `Bookings and doctor alerts go in ${data.actAs}'s name.` : ''} Replies today: {data.repliesToday}.</p>
+      <p className="wa-hint">{MODES.find((m) => m.key === form.mode)?.hint} {data.mode !== 'off' && data.actAs ? tx("Bookings and doctor alerts go in {a}'s name.", { a: data.actAs }) : ''} Replies today: {data.repliesToday}.</p>
 
       <div className="wau-row">
         <label className="wa-field">
-          <span className="wa-label"><KeyRound size={14} aria-hidden /> Claude API key</span>
+          <span className="wa-label"><KeyRound size={14} aria-hidden />{" "}{tx("Claude API key")}</span>
           <input type="password" className="crm-input" autoComplete="off" disabled={ro} value={form.apiKey} onChange={(e) => set('apiKey', e.target.value)}
-            placeholder={data.keySet ? 'Saved. Paste a new key to replace it.' : 'Paste the key from console.anthropic.com'} />
+            placeholder={data.keySet ? tx("Saved. Paste a new key to replace it.") : tx("Paste the key from console.anthropic.com")} />
           <span className="wa-hint">
-            {data.keyUnreadable ? 'The saved key can no longer be read: paste it again.' : data.keySet ? 'A key is saved (it is encrypted and never shown).' : 'No key saved yet.'}
-            {data.keySet && !ro && <> <button type="button" className="wa-link" onClick={() => set('clearKey', !form.clearKey)}>{form.clearKey ? 'Keep the key' : 'Remove the key'}</button></>}
+            {data.keyUnreadable ? tx("The saved key can no longer be read: paste it again.") : data.keySet ? tx("A key is saved (it is encrypted and never shown).") : tx("No key saved yet.")}
+            {data.keySet && !ro && <> <button type="button" className="wa-link" onClick={() => set('clearKey', !form.clearKey)}>{form.clearKey ? tx("Keep the key") : tx("Remove the key")}</button></>}
           </span>
         </label>
         <label className="wa-field">
-          <span className="wa-label">Model</span>
+          <span className="wa-label">{tx("Model")}</span>
           <input className="crm-input" disabled={ro} value={form.model} onChange={(e) => set('model', e.target.value)} />
-          <span className="wa-hint">The Claude model that writes the replies.</span>
+          <span className="wa-hint">{tx("The Claude model that writes the replies.")}</span>
         </label>
       </div>
 
       <div className="wau-row">
         <label className="wa-field">
-          <span className="wa-label">Most replies a day</span>
+          <span className="wa-label">{tx("Most replies a day")}</span>
           <input type="number" className="crm-input" min={1} max={5000} disabled={ro} value={form.dailyCap} onChange={(e) => set('dailyCap', Number(e.target.value) || 1)} />
         </label>
         <label className="wa-field">
           <span className="wa-label">Most replies in one chat (24 hours)</span>
           <input type="number" className="crm-input" min={1} max={50} disabled={ro} value={form.perChatCap} onChange={(e) => set('perChatCap', Number(e.target.value) || 1)} />
-          <span className="wa-hint">After that the chat is left to the team.</span>
+          <span className="wa-hint">{tx("After that the chat is left to the team.")}</span>
         </label>
         <label className="wa-field">
           <span className="wa-label">Wait before answering (seconds)</span>
@@ -138,24 +140,24 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
       </div>
 
       <label className="wa-field">
-        <span className="wa-label">Rules Claude follows</span>
+        <span className="wa-label">{tx("Rules Claude follows")}</span>
         <textarea className="crm-textarea" rows={14} disabled={ro} value={form.rules} maxLength={20000} onChange={(e) => set('rules', e.target.value)} />
         <span className="wa-hint">
           Facts Claude may use, what it must never say, the booking steps and when to alert the doctor. The doctor should agree to any medical wording here.
-          {!ro && form.rules.trim() !== data.defaultRules.trim() && <> <button type="button" className="wa-link" onClick={() => set('rules', data.defaultRules)}>Go back to the standard rules</button></>}
+          {!ro && form.rules.trim() !== data.defaultRules.trim() && <> <button type="button" className="wa-link" onClick={() => set('rules', data.defaultRules)}>{tx("Go back to the standard rules")}</button></>}
         </span>
       </label>
 
       {data.documents.length > 0 && (
         <div className="wa-field">
-          <span className="wa-label">Pictures and documents Claude may send</span>
-          <span className="wa-hint">Tick a saved document and say when Claude should send it (for example: when someone asks what the doctor treats).</span>
+          <span className="wa-label">{tx("Pictures and documents Claude may send")}</span>
+          <span className="wa-hint">{tx("Tick a saved document and say when Claude should send it (for example: when someone asks what the doctor treats).")}</span>
           {data.documents.map((d) => {
             const on = docOn(d.id);
             return (
               <div key={d.id} className="wau-row">
                 <label className="wau-switch"><input type="checkbox" disabled={ro} checked={!!on} onChange={(e) => setDoc(d.id, e.target.checked ? '' : null)} /> {d.name}</label>
-                {on && <input className="crm-input" disabled={ro} value={on.when} maxLength={300} placeholder="When to send it" onChange={(e) => setDoc(d.id, e.target.value)} />}
+                {on && <input className="crm-input" disabled={ro} value={on.when} maxLength={300} placeholder={tx("When to send it")} onChange={(e) => setDoc(d.id, e.target.value)} />}
               </div>
             );
           })}
@@ -164,22 +166,22 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
 
       {!ro && (
         <div className={`wa-savebar${dirty ? ' is-dirty' : ''}`}>
-          <span>{dirty ? 'You have unsaved changes.' : 'All saved.'}</span>
-          {dirty && <button type="button" className="crm-btn is-secondary" onClick={() => setForm(toForm(data))} disabled={saving}>Discard</button>}
-          <button type="button" className="crm-btn" onClick={() => void save()} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save Claude replies'}</button>
+          <span>{dirty ? tx("You have unsaved changes.") : tx("All saved.")}</span>
+          {dirty && <button type="button" className="crm-btn is-secondary" onClick={() => setForm(toForm(data))} disabled={saving}>{tx("Discard")}</button>}
+          <button type="button" className="crm-btn" onClick={() => void save()} disabled={!dirty || saving}>{saving ? tx("Saving…") : tx("Save Claude replies")}</button>
         </div>
       )}
 
       {!ro && data.keySet && (
         <div className="wa-field">
-          <span className="wa-label">Try it on a chat</span>
+          <span className="wa-label">{tx("Try it on a chat")}</span>
           <div className="wau-row">
-            <input className="crm-input" value={tryPhone} onChange={(e) => setTryPhone(e.target.value)} placeholder="Their WhatsApp number" />
+            <input className="crm-input" value={tryPhone} onChange={(e) => setTryPhone(e.target.value)} placeholder={tx("Their WhatsApp number")} />
             <button type="button" className="crm-btn is-secondary" disabled={trying || tryPhone.trim().length < 10} onClick={() => void tryIt()}>
-              <Play size={14} aria-hidden /> {trying ? 'Asking Claude…' : 'What would Claude do?'}
+              <Play size={14} aria-hidden /> {trying ? tx("Asking Claude…") : 'What would Claude do?'}
             </button>
           </div>
-          <span className="wa-hint">Nothing is sent, booked or alerted.</span>
+          <span className="wa-hint">{tx("Nothing is sent, booked or alerted.")}</span>
           {tried && (
             <div className="wau-quote">
               <Pill tone={OUTCOME[tried.outcome]?.tone ?? 'neutral'}>{OUTCOME[tried.outcome]?.label ?? tried.outcome}</Pill>{' '}
@@ -192,7 +194,7 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
 
       {data.log.length > 0 && (
         <div className="wa-field">
-          <span className="wa-label">Latest</span>
+          <span className="wa-label">{tx("Latest")}</span>
           <ul className="wau-log">
             {data.log.slice(0, 20).map((r, i) => (
               <li key={i}>

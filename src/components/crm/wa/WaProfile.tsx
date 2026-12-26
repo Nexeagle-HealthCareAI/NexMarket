@@ -5,6 +5,7 @@ import { AlertTriangle, BadgeCheck, Camera, Clock, ExternalLink, Globe, Mail, Ma
 import { crm } from '@/lib/sync/api-client';
 import { friendlyError, Skeleton } from '@/components/crm/ui';
 
+import { t as tx, useLang } from '@/lib/i18n';
 interface Profile {
   about?: string | null; description?: string | null; address?: string | null; email?: string | null;
   websites: string[]; vertical?: string | null; photoUrl?: string | null;
@@ -43,6 +44,7 @@ async function squareJpeg(file: File): Promise<Blob> {
 
 /** What patients see when they open the hospital's WhatsApp chat: photo, about, description, address, websites. Saved straight to Meta. */
 export function WaProfile({ connected, onToast, onSetup }: { connected: boolean | null; onToast: (m: string) => void; onSetup?: () => void }) {
+  useLang();
   const [p, setP] = useState<Profile | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -65,8 +67,8 @@ export function WaProfile({ connected, onToast, onSetup }: { connected: boolean 
   if (connected === null) return <Skeleton h={320} />;
   if (!connected) return (
     <section className="crm-card wa-step">
-      <span className="wa-err"><AlertTriangle size={14} aria-hidden /> Connect the WhatsApp number first, then come back to set up its profile.</span>
-      {onSetup && <button type="button" className="crm-btn" style={{ alignSelf: 'flex-start' }} onClick={onSetup}>Go to Account setup</button>}
+      <span className="wa-err"><AlertTriangle size={14} aria-hidden />{" "}{tx("Connect the WhatsApp number first, then come back to set up its profile.")}</span>
+      {onSetup && <button type="button" className="crm-btn" style={{ alignSelf: 'flex-start' }} onClick={onSetup}>{tx("Go to Account setup")}</button>}
     </section>
   );
 
@@ -93,7 +95,7 @@ export function WaProfile({ connected, onToast, onSetup }: { connected: boolean 
     e.target.value = '';
     if (!f) return;
     try { const blob = await squareJpeg(f); setPhoto({ blob, url: URL.createObjectURL(blob) }); }
-    catch (x) { onToast(x instanceof Error ? x.message : 'Couldn\'t read the picture.'); }
+    catch (x) { onToast(x instanceof Error ? x.message : tx("Couldn't read the picture.")); }
   };
 
   const upload = async () => {
@@ -123,8 +125,8 @@ export function WaProfile({ connected, onToast, onSetup }: { connected: boolean 
       <div className="wa-step-head">
         <span className="wa-num" aria-hidden><Store size={17} /></span>
         <div>
-          <h2 className="crm-h2">Business profile on WhatsApp</h2>
-          <p className="crm-sub">What patients see when they tap the {p?.hospitalName ?? 'hospital'} name in a chat. Saved straight to WhatsApp; phones show changes within a few minutes.</p>
+          <h2 className="crm-h2">{tx("Business profile on WhatsApp")}</h2>
+          <p className="crm-sub">{tx("What patients see when they tap the {a} name in a chat. Saved straight to WhatsApp; phones show changes within a few minutes.", { a: p?.hospitalName ?? tx('hospital') })}</p>
         </div>
       </div>
 
@@ -135,89 +137,89 @@ export function WaProfile({ connected, onToast, onSetup }: { connected: boolean 
               <div className="wp-edit">
                 {/* Photo */}
                 <div className="wa-field">
-                  <span className="wa-label">Profile photo</span>
+                  <span className="wa-label">{tx("Profile photo")}</span>
                   <div className="wp-photo-row">
                     {/* eslint-disable-next-line @next/next/no-img-element -- a picture from Meta or just picked */}
                     <span className="wp-avatar is-sm">{shownPhoto ? <img src={shownPhoto} alt="" /> : initial}</span>
                     <div className="wp-photo-actions">
                       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void pick(e)} />
                       <button type="button" className="crm-btn is-secondary is-sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                        <Camera size={15} aria-hidden /> {photo ? 'Choose another' : shownPhoto ? 'Change photo' : 'Choose photo'}
+                        <Camera size={15} aria-hidden /> {photo ? tx("Choose another") : shownPhoto ? tx("Change photo") : tx("Choose photo")}
                       </button>
-                      {photo && <button type="button" className="crm-btn is-sm" onClick={() => void upload()} disabled={uploading}>{uploading ? 'Uploading…' : 'Upload to WhatsApp'}</button>}
-                      {photo && !uploading && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPhoto(null)}>Cancel</button>}
+                      {photo && <button type="button" className="crm-btn is-sm" onClick={() => void upload()} disabled={uploading}>{uploading ? tx("Uploading…") : tx("Upload to WhatsApp")}</button>}
+                      {photo && !uploading && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setPhoto(null)}>{tx("Cancel")}</button>}
                     </div>
                   </div>
-                  <span className="wa-hint">The {p.hospitalName} logo works best. The middle is cut to a square; WhatsApp shows it in a circle.</span>
+                  <span className="wa-hint">{tx("The {a} logo works best. The middle is cut to a square; WhatsApp shows it in a circle.", { a: p.hospitalName })}</span>
                   {needApp && (
                     <label className="wa-field wp-appid">
-                      <span className="wa-label">Meta App ID</span>
+                      <span className="wa-label">{tx("Meta App ID")}</span>
                       <input className="crm-input" value={appId} onChange={(e) => setAppId(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="e.g. 2111451422808117" />
-                      <span className="wa-hint">Meta app → App settings → Basic → App ID. Asked once, then remembered.</span>
+                      <span className="wa-hint">{tx("Meta app → App settings → Basic → App ID. Asked once, then remembered.")}</span>
                     </label>
                   )}
                 </div>
 
                 {/* Name (changed in Meta, reviewed) */}
                 <div className="wa-field">
-                  <span className="wa-label">Display name</span>
+                  <span className="wa-label">{tx("Display name")}</span>
                   <div className="wp-name">
                     <strong>{p.name ?? '—'}</strong>
-                    {ns && <span className={`wp-state is-${ns.tone}`}>{ns.tone === 'ok' ? <BadgeCheck size={13} aria-hidden /> : ns.tone === 'wait' ? <Clock size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />} {ns.label}</span>}
+                    {ns && <span className={`wp-state is-${ns.tone}`}>{ns.tone === 'ok' ? <BadgeCheck size={13} aria-hidden /> : ns.tone === 'wait' ? <Clock size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />} {tx(ns.label)}</span>}
                   </div>
                   <span className="wa-hint">
                     Meta reviews every name, so it&apos;s changed there: Business settings → WhatsApp accounts → this number → Display name → Edit.
-                    {ns?.tone === 'wait' ? ' It can\'t be edited until the current review finishes.' : ''}{' '}
-                    <a href="https://business.facebook.com/latest/settings/whatsapp_account" target="_blank" rel="noreferrer">Open Meta <ExternalLink size={12} aria-hidden /></a>
+                    {ns?.tone === 'wait' ? tx(" It can't be edited until the current review finishes.") : ''}{' '}
+                    <a href="https://business.facebook.com/latest/settings/whatsapp_account" target="_blank" rel="noreferrer">{tx("Open Meta")}{" "}<ExternalLink size={12} aria-hidden /></a>
                   </span>
                 </div>
 
                 <div className="wa-grid">
                   <label className="wa-field">
                     <span className="wa-label">About (one line)</span>
-                    <input className="crm-input" value={form.about} onChange={set('about')} maxLength={139} placeholder="Free health camps · OPD · 24×7 emergency" />
+                    <input className="crm-input" value={form.about} onChange={set('about')} maxLength={139} placeholder={tx("Free health camps · OPD · 24×7 emergency")} />
                     <span className="wa-hint">{form.about.length}/139 · shown under the name</span>
                   </label>
                   <label className="wa-field">
-                    <span className="wa-label">Category</span>
+                    <span className="wa-label">{tx("Category")}</span>
                     <select className="crm-select" value={form.vertical} onChange={set('vertical')}>
-                      {p.verticals.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}
+                      {p.verticals.map((v) => <option key={v.code} value={v.code}>{tx(v.label)}</option>)}
                     </select>
                   </label>
                 </div>
                 <label className="wa-field">
-                  <span className="wa-label">Description</span>
+                  <span className="wa-label">{tx("Description")}</span>
                   <textarea className="crm-textarea" rows={3} value={form.description} onChange={set('description')} maxLength={512}
-                    placeholder={`${p.hospitalName}, Purnia. OPD, emergency, free health camps across Seemanchal. Book appointments and camp tokens here.`} />
+                    placeholder={tx("{a}, Purnia. OPD, emergency, free health camps across Seemanchal. Book appointments and camp tokens here.", { a: p.hospitalName })} />
                   <span className="wa-hint">{form.description.length}/512</span>
                 </label>
                 <label className="wa-field">
-                  <span className="wa-label">Address</span>
-                  <textarea className="crm-textarea" rows={2} value={form.address} onChange={set('address')} maxLength={256} placeholder="Full address, with landmark and PIN code" />
+                  <span className="wa-label">{tx("Address")}</span>
+                  <textarea className="crm-textarea" rows={2} value={form.address} onChange={set('address')} maxLength={256} placeholder={tx("Full address, with landmark and PIN code")} />
                 </label>
                 <div className="wa-grid">
                   <label className="wa-field">
                     <span className="wa-label">Email (optional)</span>
-                    <input className="crm-input" type="email" value={form.email} onChange={set('email')} maxLength={128} placeholder="info@…" />
+                    <input className="crm-input" type="email" value={form.email} onChange={set('email')} maxLength={128} placeholder={tx("info@…")} />
                   </label>
                   <label className="wa-field">
-                    <span className="wa-label">Website</span>
+                    <span className="wa-label">{tx("Website")}</span>
                     <input className="crm-input" value={form.site1} onChange={set('site1')} placeholder="https://…" />
                   </label>
                   <div />
                   <label className="wa-field">
                     <span className="wa-label">Second website (optional)</span>
-                    <input className="crm-input" value={form.site2} onChange={set('site2')} placeholder="e.g. the booking page" />
+                    <input className="crm-input" value={form.site2} onChange={set('site2')} placeholder={tx("e.g. the booking page")} />
                   </label>
                 </div>
                 <div className="wp-actions">
-                  {dirty && <button type="button" className="crm-btn is-secondary" onClick={() => setForm(toForm(p))} disabled={saving}>Discard</button>}
-                  <button type="button" className="crm-btn" onClick={() => void save()} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+                  {dirty && <button type="button" className="crm-btn is-secondary" onClick={() => setForm(toForm(p))} disabled={saving}>{tx("Discard")}</button>}
+                  <button type="button" className="crm-btn" onClick={() => void save()} disabled={!dirty || saving}>{saving ? tx("Saving…") : tx("Save profile")}</button>
                 </div>
               </div>
 
               {/* Phone preview */}
-              <div className="wp-phone" aria-label="How it looks on a phone">
+              <div className="wp-phone" aria-label={tx("How it looks on a phone")}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a picture from Meta or just picked */}
                 <span className="wp-avatar">{shownPhoto ? <img src={shownPhoto} alt="" /> : initial}</span>
                 <strong className="wp-phone-name">{p.name ?? p.hospitalName}</strong>
