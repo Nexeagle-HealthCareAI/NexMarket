@@ -98,10 +98,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Network',
     items: [
       { label: 'Partners', icon: Users, phone: true, tabs: [
-        { href: '/admin/partners', label: 'Partners', page: 'partners' },
-        { href: '/admin/referrals', label: 'Referrals', page: 'referrals', match: ['/admin/hospital-crm', '/admin/desk'] },
         { href: '/admin/calls', label: 'Daily calls', page: 'calls' },
-        { href: '/admin/pipeline', label: 'Pipeline', page: 'partners' },
+        { href: '/admin/referrals', label: 'Referrals', page: 'referrals', match: ['/admin/hospital-crm', '/admin/desk'] },
+        // The old Pipeline page is now part of Partners (/admin/pipeline redirects there), so it has no tab of its own.
+        { href: '/admin/partners', label: 'Partners', page: 'partners', match: ['/admin/pipeline'] },
         { href: '/admin/duplicates', label: 'Duplicates', page: 'partners' },
       ] },
       { label: 'Camps', icon: Tent, tabs: [
