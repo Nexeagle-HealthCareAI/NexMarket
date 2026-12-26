@@ -2,10 +2,9 @@
 
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { Building2, LineChart, MapPinned, Sparkles, Users } from 'lucide-react';
+import { Building2, LineChart, MapPinned, Users } from 'lucide-react';
 import { PageTabs, usePageTab } from '@/components/crm/PageTabs';
 import { crm } from '@/lib/sync/api-client';
-import AnalystWorkspace from '@/components/crm/AnalystWorkspace';
 import { contactTypeLabel, Empty, ErrorBox, fmt, PageHead, rupees, Skeleton, useLoader } from '@/components/crm/ui';
 import { Pager, usePaged } from '@/components/crm/Pager';
 import { place } from '@/lib/crm/access';
@@ -45,26 +44,23 @@ export default function AnalyticsWrap() {
 }
 
 function AnalyticsPage() {
-  const [tab, setTab] = usePageTab(['overview', 'sources', 'departments', 'partners', 'ai'] as const, 'overview');
+  const [tab, setTab] = usePageTab(['overview', 'sources', 'departments', 'partners'] as const, 'overview');
   const [days, setDays] = useState(30);
 
   return (
     <main className="crm-page">
-      <PageHead title="Analytics" sub={`What outreach brings the ${place()}, and an AI analyst that reads the numbers every day and keeps track of what needs doing.`}>
-        {tab !== 'ai' && (
-          <div className="crm-chips" role="group" aria-label="Period">
-            {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
-          </div>
-        )}
+      <PageHead title="Analytics" sub={`What outreach brings the ${place()}.`}>
+        <div className="crm-chips" role="group" aria-label="Period">
+          {PERIODS.map((p) => <button key={p.d} type="button" className="crm-chip" aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.l}</button>)}
+        </div>
       </PageHead>
       <PageTabs label="Analytics views" value={tab} onChange={setTab} tabs={[
         { key: 'overview', label: 'Overview', icon: LineChart },
         { key: 'sources', label: 'Where patients come from', icon: MapPinned },
         { key: 'departments', label: 'Departments', icon: Building2 },
         { key: 'partners', label: 'Partners', icon: Users },
-        { key: 'ai', label: 'AI analyst', icon: Sparkles },
       ]} />
-      {tab === 'ai' ? <AnalystWorkspace /> : <Business days={days} view={tab} />}
+      <Business days={days} view={tab} />
     </main>
   );
 }

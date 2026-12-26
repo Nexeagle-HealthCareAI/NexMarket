@@ -17,7 +17,7 @@ namespace SeemanchalOutreach.Tests
             new("c:1", "Ahmad", "+91 98765 43210", "camp", "pk1", "Kasba", "Purnia", null, true),    // same number as the partner
             new("c:2", "Reena", "9811111111", "camp", null, "Kasba", "Purnia", null, false),          // no consent
             new("c:3", "Meena", "9822222222", "camp", "pa1", "Amour", "Purnia", null, true),
-            new("h:1", "Rafiya", "9833333333", "cards", null, null, "Katihar"),
+            new("r:9", "Rafiya", "9833333333", "referred", null, null, "Katihar"),
             new("l:1", "Lead", "9844444444", "enquiries", null, null, null),
             new("l:2", "Stopped", "9855555555", "enquiries", null, null, null),
         };
@@ -28,7 +28,7 @@ namespace SeemanchalOutreach.Tests
         public void Everyone_once_per_number_without_STOP_or_missing_consent()
         {
             var (people, c) = BroadcastPeople.Pick(new BroadcastAudience(), Rows(), Stop);
-            Assert.Equal(new[] { "p:1", "p:2", "c:3", "h:1", "l:1" }, people.Select(p => p.Key));
+            Assert.Equal(new[] { "p:1", "p:2", "c:3", "r:9", "l:1" }, people.Select(p => p.Key));
             Assert.Equal(1, c.Duplicates);
             Assert.Equal(1, c.CampNoConsent);
             Assert.Equal(1, c.OptedOut);
@@ -43,14 +43,14 @@ namespace SeemanchalOutreach.Tests
             Assert.Equal(2, c.NoPlace); // the two enquiries have no place
 
             var (katihar, _) = BroadcastPeople.Pick(new BroadcastAudience { Districts = new() { "Katihar" } }, Rows(), Stop);
-            Assert.Equal(new[] { "h:1" }, katihar.Select(p => p.Key));
+            Assert.Equal(new[] { "r:9" }, katihar.Select(p => p.Key));
         }
 
         [Fact]
         public void Old_broadcasts_meant_partners()
         {
             Assert.Equal(new List<string> { "partners" }, BroadcastPeople.GroupsOf(new BroadcastAudience()));
-            Assert.Equal(new List<string> { "camp", "cards" }, BroadcastPeople.GroupsOf(new BroadcastAudience { Groups = new() { "camp", "cards", "camp", "nobody" } }));
+            Assert.Equal(new List<string> { "camp", "referred" }, BroadcastPeople.GroupsOf(new BroadcastAudience { Groups = new() { "camp", "cards", "referred", "camp", "nobody" } }));
         }
 
         [Fact]

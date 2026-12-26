@@ -49,7 +49,7 @@ const weekLabel = (m: Date) => {
   return `${f(m)} to ${f(e)}`;
 };
 
-/** Google → Posts: two posts a week on the doctor's Business Profile, written by Vita and approved by the doctor. */
+/** Google → Posts: two posts a week on the doctor's Business Profile, written by Claude and approved by the doctor. */
 export function GooglePosts({ canEdit, canApprove, toast }: { canEdit: boolean; canApprove: boolean; toast: (m: string) => void }) {
   const [data, setData] = useState<Res | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function GooglePosts({ canEdit, canApprove, toast }: { canEdit: boolean; 
     try {
       const r = await crm.post<{ added: number; view: Res }>('/api/v1/google/posts/plan', { weeks: 4 });
       setData(r.view);
-      toast(r.added ? `${r.added} posts planned. Vita writes them over the next hours.` : 'The next 4 weeks are already planned.');
+      toast(r.added ? `${r.added} posts planned. Claude writes them over the next hours.` : 'The next 4 weeks are already planned.');
     } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
 
@@ -102,7 +102,7 @@ export function GooglePosts({ canEdit, canApprove, toast }: { canEdit: boolean; 
       <section className="crm-card">
         <Empty title="Plan Google posts">
           <span className="crm-sub" style={{ maxWidth: 560 }}>
-            Two posts a week on the doctor&apos;s Google listing: Vita picks the topic from the season and the searches people make,
+            Two posts a week on the doctor&apos;s Google listing: Claude picks the topic from the season and the searches people make,
             writes the post and makes an info card and an 8-second animation from his words. He approves each one; it goes up at the set time.
           </span>
           {canEdit && <button type="button" className="crm-btn" disabled={busy} onClick={plan}><CalendarDays size={16} aria-hidden /> Plan the next 4 weeks</button>}
@@ -292,7 +292,7 @@ function PostEditor({ item, doctor, canEdit, canApprove, toast, onBack, onData }
         setF((x) => ({ ...x, title: n.title, p1: n.points[0] ?? '', p2: n.points[1] ?? '', p3: n.points[2] ?? '', text: n.text }));
         setArtChanged(true); setDirty(false);
       }
-      toast('Vita wrote it. Read it over before it goes for approval.');
+      toast('Written. Read it over before it goes for approval.');
     } catch (e) { toast(friendlyError(e)); } finally { setBusy(null); }
   };
 
@@ -395,7 +395,7 @@ function PostEditor({ item, doctor, canEdit, canApprove, toast, onBack, onData }
           <section className="crm-card gp-section">
             <div className="gp-head">
               <h3 className="crm-h2">Words</h3>
-              {editable && <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy} onClick={draft}><Sparkles size={15} aria-hidden /> {busy === 'draft' ? 'Vita is writing…' : item.text ? 'Write again with Vita' : 'Write with Vita'}</button>}
+              {editable && <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy} onClick={draft}><Sparkles size={15} aria-hidden /> {busy === 'draft' ? 'Writing…' : item.text ? 'Write again with AI' : 'Write with AI'}</button>}
             </div>
             <label className="crm-field">Card headline<input className="crm-input gp-hi" value={f.title} maxLength={80} disabled={!editable} onChange={(e) => set('title', e.target.value)} /></label>
             {(['p1', 'p2', 'p3'] as const).map((k, i) => (

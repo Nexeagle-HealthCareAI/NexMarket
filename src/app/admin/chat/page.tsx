@@ -1654,8 +1654,8 @@ function SmartChatSettings({ onClose }: { onClose: () => void }) {
         <button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
         <button type="button" className="crm-btn" onClick={() => void save()} disabled={busy || !status.configured}>{busy ? 'Saving…' : 'Save'}</button>
       </>}>
-      <p className="crm-sub" style={{ margin: 0 }}>AI helpers in chat, run by Groq. They only suggest: people still decide what is sent, saved or marked done.</p>
-      {!status.configured && <div className="crm-error" role="alert">The Groq API key isn&apos;t set on the server yet (Groq__ApiKey), so smart chat can&apos;t be switched on.</div>}
+      <p className="crm-sub" style={{ margin: 0 }}>AI helpers in chat, run by Claude. They only suggest: people still decide what is sent, saved or marked done.</p>
+      {!status.configured && <div className="crm-error" role="alert">The Claude API key isn&apos;t saved yet (WhatsApp → Automation → Claude replies), so smart chat can&apos;t be switched on.</div>}
       <div className="ch-ai-list">
         {AI_FEATURES.map((f) => (
           <label key={f.k} className="ch-ai-row">
@@ -1666,7 +1666,7 @@ function SmartChatSettings({ onClose }: { onClose: () => void }) {
       </div>
       <div className="ch-ai-privacy">
         <Lock size={14} aria-hidden />
-        <span>Message text goes to Groq only when a helper needs it. Phone numbers, ID numbers, email addresses and the names of patients in referrals, leads and camps are removed first and put back afterwards. Nothing the AI writes is stored. Each person has a daily limit, so the Groq bill stays predictable.</span>
+        <span>Message text goes to Claude only when a helper needs it. Phone numbers, ID numbers, email addresses and the names of patients in referrals, leads and camps are removed first and put back afterwards. Nothing the AI writes is stored. Each person has a daily limit, so the Groq bill stays predictable.</span>
       </div>
       {error && <div className="crm-error" role="alert">{error}</div>}
     </Modal>

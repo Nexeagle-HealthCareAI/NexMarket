@@ -164,8 +164,6 @@ namespace SeemanchalOutreach.Api.Services
             // ── Overview ──
             new("dashboard_summary", "Dashboard summary", "Today's numbers: new leads, replies waiting, arrivals and admissions, spend, and what needs attention.",
                 "GET", "/api/v1/dashboard/summary", S(None), true),
-            new("dashboard_insight", "Dashboard insight", "The written analysis on a dashboard tab (what changed and why).",
-                "GET", "/api/v1/dashboard/insight", S(None, ("tab", P("string", "Which tab. Default overview.")), ("refresh", P("boolean", "Write a fresh one instead of the saved one."))), true),
 
             // ── Leads ──
             new("leads_list", "List leads", "Leads inbox: people who may become patients, newest first, with status, source and owner.",

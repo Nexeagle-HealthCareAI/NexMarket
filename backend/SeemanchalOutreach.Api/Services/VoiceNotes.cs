@@ -33,17 +33,16 @@ namespace SeemanchalOutreach.Api.Services
         private readonly IHttpClientFactory _http;
         private readonly IServiceScopeFactory _scopes;
         private readonly SpeechService _speech;
-        private readonly AgentEvents _agents;
         private readonly ILogger<VoiceNotes> _log;
 
-        public VoiceNotes(IHttpClientFactory http, IServiceScopeFactory scopes, SpeechService speech, AgentEvents agents, ILogger<VoiceNotes> log)
+        public VoiceNotes(IHttpClientFactory http, IServiceScopeFactory scopes, SpeechService speech, ILogger<VoiceNotes> log)
         {
-            _http = http; _scopes = scopes; _speech = speech; _agents = agents; _log = log;
+            _http = http; _scopes = scopes; _speech = speech; _log = log;
         }
 
         public record Note(string WaMessageId, string MediaId, Guid? LeadId);
 
-        /// <summary>Starts the work and returns at once. The Vita agents are told about each lead when its note is done (or has failed).</summary>
+        /// <summary>Starts the work and returns at once.</summary>
         public void Queue(IReadOnlyCollection<Note> notes)
         {
             if (notes.Count == 0) return;
@@ -53,7 +52,6 @@ namespace SeemanchalOutreach.Api.Services
                 {
                     try { await OneAsync(n); }
                     catch (Exception ex) { _log.LogInformation("Voice note not written out: {Error}", ex.Message); }
-                    if (n.LeadId != null) _agents.Publish("lead.message", n.LeadId.Value.ToString());
                 }
             });
         }

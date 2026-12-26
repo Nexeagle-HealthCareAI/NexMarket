@@ -392,7 +392,7 @@ namespace SeemanchalOutreach.Api.Services
             if (t == null) return NotFound();
             if (!office) return StatusCode(403, new { message = "Only the office can turn AI notes on." });
             if (m.Status != "live") return Conflict(new { message = "AI notes can be turned on once the meeting has started." });
-            if (dto.On && !_speech.Configured) return StatusCode(503, new { message = "AI notes aren't switched on yet. Add the Groq API key on the server (Groq__ApiKey)." });
+            if (dto.On && !_speech.Configured) return StatusCode(503, new { message = "AI notes aren't switched on yet. Add the Whisper (Groq) key on the server (Speech__ApiKey)." });
             if (m.AiNotes == dto.On) return Ok(Shape(m, true));
             m.AiNotes = dto.On;
             if (dto.On) { m.NotesBy = Me; m.NotesStatus = "listening"; m.NotesError = null; }
@@ -432,7 +432,7 @@ namespace SeemanchalOutreach.Api.Services
                 (text, seconds, _) = await _speech.TranscribeAsync(stream, string.IsNullOrWhiteSpace(file.FileName) ? "meeting.webm" : file.FileName,
                     file.ContentType, $"meeting:{m.Id}", null, $"{m.Title}. {m.Agenda} {tail}".Trim(), ct);
             }
-            catch (AnalystUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
+            catch (AiUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
 
             // Read again: another clip may have been added while this one was being turned into text.
             // Only the fields set here are saved, so a meeting that ended meanwhile keeps its new status.
@@ -582,10 +582,10 @@ namespace SeemanchalOutreach.Api.Services
                     await live.PublishChatAsync(t.Id);
                 }
             }
-            catch (Exception ex) when (ex is ChatAiException or AnalystUnavailableException or System.Net.Http.HttpRequestException or JsonException or InvalidOperationException)
+            catch (Exception ex) when (ex is ChatAiException or AiUnavailableException or System.Net.Http.HttpRequestException or JsonException or InvalidOperationException)
             {
                 // Try again next round, three times in all; the transcript stays, so the office can also ask again later.
-                m.NotesError = ex is ChatAiException or AnalystUnavailableException ? ex.Message : "The notes couldn't be written just now.";
+                m.NotesError = ex is ChatAiException or AiUnavailableException ? ex.Message : "The notes couldn't be written just now.";
                 if (m.NotesTries >= MeetingRules.MaxNotesTries) m.NotesStatus = "failed";
                 _logger.LogWarning("Meeting notes failed (try {Try}): {Type}", m.NotesTries, ex.GetType().Name);
                 await db.SaveChangesAsync(ct);

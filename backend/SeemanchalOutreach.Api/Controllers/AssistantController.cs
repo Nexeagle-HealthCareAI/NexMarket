@@ -25,7 +25,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var agentId = User.AgentIdOf();
             if (string.IsNullOrEmpty(agentId)) return Unauthorized();
             try { return Ok(await _assistant.TipsAsync(agentId, lang, refresh, ct)); }
-            catch (AnalystUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
+            catch (AiUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
         }
 
         public class AskDto
@@ -47,7 +47,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 var (answer, used) = await _assistant.AskAsync(agentId, dto.Question.Trim(), dto.History ?? new(), dto.Lang, ct);
                 return Ok(new { answer, lookedUp = used });
             }
-            catch (AnalystUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
+            catch (AiUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
         }
     }
 }

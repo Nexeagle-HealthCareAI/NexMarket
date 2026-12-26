@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarDays, Check, CreditCard, FileSpreadsheet, FileText, Film, Gift, HeartHandshake, ImagePlus, LayoutTemplate, Megaphone, MessageCircle, Send, Stethoscope, Tent, UserPlus, Users,
+  CalendarDays, Check, FileSpreadsheet, FileText, Film, Gift, HeartHandshake, ImagePlus, LayoutTemplate, Megaphone, MessageCircle, Send, Stethoscope, Tent, UserPlus, Users,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, orgName, useAccess, hasOpd } from '@/lib/crm/access';
@@ -10,7 +10,6 @@ import { CONTACT_TYPES, Empty, ErrorBox, fmt, friendlyError, Pill, Skeleton, use
 import { Pager, usePaged } from '@/components/crm/Pager';
 import type { WaTemplate } from './shared';
 import { PlacePicker, type Place, type Places } from './PlacePicker';
-import { FEATURES } from '@/lib/crm/features';
 
 interface Doctor { id: string; name: string; department?: string | null; opdDays?: string | null; opdTimings?: string | null }
 interface AudienceInfo {
@@ -28,7 +27,6 @@ const GROUPS = [
   { key: 'partners', name: 'Partners', sub: 'RMPs, ASHAs, chemists, mukhiyas…', icon: HeartHandshake },
   { key: 'camp', name: 'Health camp people', sub: 'Booked at a camp, by agents or QR', icon: Tent },
   { key: 'referred', name: 'Referred patients', sub: 'Patients partners sent to you', icon: UserPlus },
-  ...(FEATURES.healthCards ? [{ key: 'cards', name: 'Health card holders', sub: 'Everyone with a card', icon: CreditCard }] : []),
   { key: 'enquiries', name: 'Enquiries', sub: 'Wrote on WhatsApp, forms, website', icon: MessageCircle },
   { key: 'uploaded', name: 'Uploaded lists', sub: 'Lists uploaded in All contacts', icon: FileSpreadsheet },
 ] as const;

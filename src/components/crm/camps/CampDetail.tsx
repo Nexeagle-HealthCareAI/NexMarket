@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, ArrowLeft, CalendarDays, CheckCircle2, ClipboardList, MapPin, Megaphone, Pencil, Plus, QrCode, Search, Stethoscope, UserPlus, Users, CreditCard, Trash2,
+  Activity, ArrowLeft, CalendarDays, CheckCircle2, ClipboardList, MapPin, Megaphone, Pencil, Plus, QrCode, Search, Stethoscope, UserPlus, Users, Trash2,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Pager } from '@/components/crm/Pager';
@@ -14,9 +14,6 @@ import { useAccess } from '@/lib/crm/access';
 import { CampForm } from './CampForm';
 import { PatientForm } from './PatientForm';
 import { BookedVia, CHANNELS } from './BookedVia';
-import { IssueCard } from '@/components/crm/cards/IssueCard';
-import { FEATURES } from '@/lib/crm/features';
-import { CardView } from '@/components/crm/cards/CardView';
 import { CampMoney } from './CampMoney';
 import { CampDisease } from './CampDisease';
 import {
@@ -164,8 +161,6 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
   const [data, setData] = useState<PatientsRes | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<{ mode: 'book' | 'register' | 'screen'; p?: CampPatient } | null>(null);
-  const [giveCard, setGiveCard] = useState<CampPatient | null>(null);
-  const [openCard, setOpenCard] = useState<string | null>(null);
   // Admins can delete a person from the camp (test bookings, duplicates, wrong entries), after a confirmation.
   const isAdmin = !!useAccess().access?.isAdmin;
   const [removing, setRemoving] = useState<CampPatient | null>(null);
@@ -263,7 +258,6 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
                     <td><span className="rt-num">{p.token}</span></td>
                     <td>
                       <strong>{p.name}</strong>
-                      {FEATURES.healthCards && p.healthCard && <button type="button" className="hc-badge" onClick={() => setOpenCard(p.healthCard!.id)} title="Hospital health card">{p.healthCard.number}</button>}
                       <span className="crm-cell-sub wl-sub">{[p.age != null ? `${p.age} y` : null, p.sex === 'F' ? 'F' : p.sex === 'M' ? 'M' : null, p.village, p.phone ? `+${p.phone.slice(0, 2)} ${p.phone.slice(2)}` : null].filter(Boolean).join(' · ')}</span>
                     </td>
                     <td><BookedVia p={p} /></td>
@@ -291,7 +285,6 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
                       {canEdit && <>
                         <button type="button" className={`crm-btn is-sm${p.status === 'attended' ? ' is-secondary' : ''}`} onClick={() => setForm({ mode: 'screen', p })}><Stethoscope size={14} aria-hidden /> {p.status === 'attended' ? 'Check-up' : 'Check up'}</button>
                         {p.status === 'booked' && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => void mark(p, 'attended')}><CheckCircle2 size={14} aria-hidden /> Arrived</button>}
-                        {FEATURES.healthCards && p.status === 'attended' && !p.healthCard && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setGiveCard(p)}><CreditCard size={14} aria-hidden /> Health card</button>}
                         {p.status === 'booked' && (live || camp.camp.status === 'done') && <button type="button" className="nt-link is-muted" onClick={() => void mark(p, 'no_show')}>Didn&apos;t come</button>}
                         {(p.status === 'no_show' || (p.status === 'attended' && !p.conditions.length && !p.advice && !p.healthCard)) && live && (
                           <button type="button" className="nt-link is-muted" title="Marked by mistake: back to waiting" onClick={() => void mark(p, 'booked')}>Undo</button>
@@ -320,13 +313,9 @@ function People({ camp, options, canEdit, onChanged, toast }: { camp: Detail; op
           <p style={{ margin: 0 }}>
             <strong>{removing.name}</strong> (token {removing.token}{removing.village ? `, ${removing.village}` : ''}) and everything recorded for them at this camp — complaint, readings, check-up — will be deleted. This can&apos;t be undone.
           </p>
-          {FEATURES.healthCards && removing.healthCard && <p className="crm-sub" style={{ margin: '10px 0 0' }}>Their health card {removing.healthCard.number} stays; it just won&apos;t point to this booking any more.</p>}
           <p className="crm-sub" style={{ margin: '10px 0 0' }}>The activity log keeps who deleted it.</p>
         </Modal>
       )}
-      {giveCard && <IssueCard prefill={{ holderName: giveCard.name, phone: giveCard.phone, age: giveCard.age, sex: giveCard.sex, village: giveCard.village, campPatientId: giveCard.id, campId: camp.camp.id, campTitle: camp.camp.title, source: 'camp' }}
-        onClose={() => setGiveCard(null)} onIssued={(c) => { setGiveCard(null); toast(`Card ${c.number} given to ${c.holderName}.`); void load(); }} />}
-      {openCard && <CardView id={openCard} editable={canEdit} onClose={() => setOpenCard(null)} onChanged={() => void load()} toast={toast} />}
       {form && <PatientForm campId={camp.camp.id} patient={form.p} mode={form.mode} options={options} departments={depts.length ? depts : camp.camp.departments} villages={villages}
         onClose={() => setForm(null)} onSaved={(m, keep) => { if (!keep) setForm(null); toast(m); void load(); onChanged(); }} />}
     </div>

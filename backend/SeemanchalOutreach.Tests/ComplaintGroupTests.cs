@@ -77,14 +77,5 @@ namespace SeemanchalOutreach.Tests
             Assert.Contains("\"highBpPanchayats\":[\"Sonaili 4\"]", json);
             Assert.DoesNotContain("General Medicine", json); // one headache is below the minimum of 3
         }
-
-        [Fact]
-        public void Made_up_field_agents_become_unassigned()
-        {
-            var result = System.Text.Json.Nodes.JsonNode.Parse("""{"plan":[{"owner":"Field Agent Ramesh Kumar"},{"owner":"Field agent Md Asif"},{"owner":"Marketing Manager"},{"owner":"Field Agent Sita"}]}""")!.AsObject();
-            SeemanchalOutreach.Api.Services.AnalystAgent.KeepOwnersReal(result, new[] { "Md Asif Alam", "Rahul" });
-            var owners = result["plan"]!.AsArray().Select(x => x!["owner"]!.GetValue<string>()).ToList();
-            Assert.Equal(new List<string> { "Field agent (to assign)", "Field agent Md Asif", "Marketing Manager", "Field agent (to assign)" }, owners);
-        }
     }
 }

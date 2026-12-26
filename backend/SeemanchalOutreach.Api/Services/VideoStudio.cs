@@ -591,7 +591,7 @@ namespace SeemanchalOutreach.Api.Services
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Video {Id} failed in {Status}", v.Id, v.Status);
-                v.Error = ex is AnalystUnavailableException ? ex.Message : "Something went wrong while working on this video. It will try again.";
+                v.Error = ex is AiUnavailableException ? ex.Message : "Something went wrong while working on this video. It will try again.";
                 v.WorkStartedAt = null;
                 if (v.Attempts >= 4) { v.Status = v.Status == "rendering" ? "review" : "failed"; v.Error = "It didn't work after several tries: " + ex.Message; }
                 v.UpdatedAt = DateTime.UtcNow;
@@ -639,7 +639,7 @@ namespace SeemanchalOutreach.Api.Services
             if (!probe.Value.HasAudio || !speech.Configured)
             {
                 v.Status = "ready"; v.WorkStartedAt = null; v.Attempts = 0;
-                v.Error = probe.Value.HasAudio ? "Speech to text isn't switched on (Groq key), so the words weren't written out. Captions need to be written by hand." : "This clip has no sound, so there is nothing to write out.";
+                v.Error = probe.Value.HasAudio ? "Speech to text isn't switched on (Whisper key), so the words weren't written out. Captions need to be written by hand." : "This clip has no sound, so there is nothing to write out.";
                 v.UpdatedAt = DateTime.UtcNow; await db.SaveChangesAsync(ct); return;
             }
             var mp3 = Path.Combine(VideoStudio.WorkDir(), $"aud-{v.Id:N}.mp3");

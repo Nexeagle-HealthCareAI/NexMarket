@@ -25,20 +25,20 @@ namespace SeemanchalOutreach.Api.Services
 
         private readonly IMarketingDbContext _db;
         private readonly BusinessData _data;
-        private readonly GroqClient _groq;
+        private readonly AiClient _ai;
         private readonly IMemoryCache _cache;
         private readonly ILogger<FieldAssistant> _logger;
 
-        public FieldAssistant(IMarketingDbContext db, BusinessData data, GroqClient groq, IMemoryCache cache, ILogger<FieldAssistant> logger)
+        public FieldAssistant(IMarketingDbContext db, BusinessData data, AiClient ai, IMemoryCache cache, ILogger<FieldAssistant> logger)
         {
             _db = db;
             _data = data;
-            _groq = groq;
+            _ai = ai;
             _cache = cache;
             _logger = logger;
         }
 
-        public bool Configured => _groq.Configured;
+        public bool Configured => _ai.Configured;
 
         private static string LanguageRule(string? lang) => lang switch
         {
@@ -49,7 +49,7 @@ namespace SeemanchalOutreach.Api.Services
         };
 
         private static string Context(string name, string? lang) =>
-            $"You are Vita, the friendly NexEagle eagle and AI helper inside NexMarket AI, the field app of {OrgText.Name}'s outreach team{OrgText.OnlyFirst(" in Seemanchal, Bihar")}.{OrgText.KindNote} " +
+            $"You are the friendly AI helper inside NexMarket, the field app of {OrgText.Name}'s outreach team{OrgText.OnlyFirst(" in Seemanchal, Bihar")}.{OrgText.KindNote} " +
             $"You are talking to {name}, a field agent. Agents visit panchayats, sign up partners (ASHA workers, RMPs, doctors, chemists, " +
             "nursing homes, mukhiyas), ask them six survey questions, log patient referrals, and follow up. " +
             "Help the agent plan the day, decide whom to visit or call first, prepare what to say to a partner (which hospital department " +
@@ -238,7 +238,7 @@ namespace SeemanchalOutreach.Api.Services
             var tools = Tools();
             for (int round = 0; round < 5; round++)
             {
-                var (msg, _) = await _groq.ChatAsync(messages, tools, null, ct);
+                var (msg, _) = await _ai.ChatAsync(messages, tools, null, ct);
                 var calls = msg["tool_calls"] as JsonArray;
                 var content = (msg["content"] as JsonValue)?.ToString() ?? "";
                 var keep = new JsonObject { ["role"] = "assistant", ["content"] = content };
@@ -265,7 +265,7 @@ namespace SeemanchalOutreach.Api.Services
                 }
             }
             messages.Add(new JsonObject { ["role"] = "user", ["content"] = "Answer now with what you have." });
-            var (last, _) = await _groq.ChatAsync(messages, null, null, ct);
+            var (last, _) = await _ai.ChatAsync(messages, null, null, ct);
             return (((last["content"] as JsonValue)?.ToString() ?? "").Trim(), used);
         }
 
@@ -274,7 +274,7 @@ namespace SeemanchalOutreach.Api.Services
         public async Task<(string Answer, List<string> Used)> AskAsync(string agentId, string question, List<Turn> history, string? lang, CancellationToken ct)
         {
             var count = _cache.GetOrCreate($"fa-count:{agentId}:{AttendanceService.TodayIst}", e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(26); return 0; });
-            if (count >= DailyQuestionLimit) throw new AnalystUnavailableException("You have asked a lot today. The helper will be back tomorrow.");
+            if (count >= DailyQuestionLimit) throw new AiUnavailableException("You have asked a lot today. The helper will be back tomorrow.");
             _cache.Set($"fa-count:{agentId}:{AttendanceService.TodayIst}", count + 1, TimeSpan.FromHours(26));
 
             var name = await _db.Agents.AsNoTracking().Where(a => a.AgentId == agentId).Select(a => a.Name).FirstOrDefaultAsync(ct) ?? "the agent";
@@ -318,13 +318,13 @@ namespace SeemanchalOutreach.Api.Services
             JsonObject result;
             try
             {
-                var (msg, _) = await _groq.ChatAsync(messages, null, new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "tips", ["schema"] = schema } }, ct);
+                var (msg, _) = await _ai.ChatAsync(messages, null, new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "tips", ["schema"] = schema } }, ct);
                 result = JsonNode.Parse((msg["content"] as JsonValue)?.ToString() ?? "{}")!.AsObject();
             }
-            catch (AnalystUnavailableException)
+            catch (AiUnavailableException)
             {
                 messages[1]!["content"] += "\nReply with one JSON object: {\"greeting\": string, \"tips\": [{\"title\": string, \"detail\": string}]}.";
-                var (msg, _) = await _groq.ChatAsync(messages, null, new JsonObject { ["type"] = "json_object" }, ct);
+                var (msg, _) = await _ai.ChatAsync(messages, null, new JsonObject { ["type"] = "json_object" }, ct);
                 result = JsonNode.Parse((msg["content"] as JsonValue)?.ToString() ?? "{}")!.AsObject();
             }
             var tips = new

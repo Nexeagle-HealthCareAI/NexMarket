@@ -17,7 +17,7 @@ using SeemanchalOutreach.Domain.Entities;
 namespace SeemanchalOutreach.Api.Services
 {
     /// <summary>
-    /// Hides private details before chat text goes to Groq, and puts them back in what comes back.
+    /// Hides private details before chat text goes to the AI (Claude), and puts them back in what comes back.
     /// Phone numbers, ID numbers (12-digit Aadhaar and any other long number), email addresses and the names of
     /// patients the hospital knows about become tokens such as ⟦P1⟧; the AI is told to copy tokens unchanged.
     /// </summary>
@@ -79,7 +79,7 @@ namespace SeemanchalOutreach.Api.Services
     }
 
     /// <summary>
-    /// Smart chat, powered by Groq: translation into the reader's language, suggested replies, catch-up summaries, the
+    /// Smart chat, powered by Claude: translation into the reader's language, suggested replies, catch-up summaries, the
     /// office's morning digest, and spotting tasks in chat. Each feature is switched on by an admin in the CRM (all off at
     /// first). The AI only suggests: nothing is sent, saved or changed until a person taps. Private details are hidden
     /// first (<see cref="Redactor"/>); results are kept in memory only, never in the database.
@@ -102,17 +102,17 @@ namespace SeemanchalOutreach.Api.Services
             ["hinglish"] = "Hinglish (Hindi written in Latin letters, the way people text in Bihar, mixing in English words)",
         };
 
-        private readonly GroqClient _groq;
-        private readonly AnalystSettings _settings;
+        private readonly AiClient _ai;
+        private readonly AiSettings _settings;
         private readonly IAppSettings _app;
         private readonly IMemoryCache _cache;
         private readonly IServiceScopeFactory _scopes;
         private readonly ILogger<ChatAiService> _logger;
 
-        public ChatAiService(GroqClient groq, IOptions<AnalystSettings> settings, IAppSettings app, IMemoryCache cache,
+        public ChatAiService(AiClient ai, IOptions<AiSettings> settings, IAppSettings app, IMemoryCache cache,
             IServiceScopeFactory scopes, ILogger<ChatAiService> logger)
         {
-            _groq = groq;
+            _ai = ai;
             _settings = settings.Value;
             _app = app;
             _cache = cache;
@@ -120,7 +120,7 @@ namespace SeemanchalOutreach.Api.Services
             _logger = logger;
         }
 
-        public bool Configured => _groq.Configured;
+        public bool Configured => _ai.Configured;
         public bool On(ChatAiFeature f) => Configured && _app.Get(Keys[f]) == "on";
 
         public object Status() => new
@@ -147,7 +147,7 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>Counts one request against today's allowance, or refuses when it is used up.</summary>
         public void Spend(string who, ChatAiFeature f)
         {
-            if (!Configured) throw new ChatAiException(503, "Smart chat isn't switched on yet. Add the Groq API key on the server (Groq__ApiKey).");
+            if (!Configured) throw new ChatAiException(503, AiClient.NotSetUp);
             if (!On(f)) throw new ChatAiException(503, "This smart chat feature is switched off. An admin can switch it on in Chat → Smart chat.");
             var key = DayKey(who);
             var used = _cache.TryGetValue(key, out int n) ? n : 0;
@@ -158,7 +158,7 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>The same allowance, for the Website page's writing help (its own switch, in Website → Setup).</summary>
         private void SpendWebsite(string who)
         {
-            if (!Configured) throw new ChatAiException(503, "Writing help isn't switched on yet. Add the Groq API key on the server (Groq__ApiKey).");
+            if (!Configured) throw new ChatAiException(503, AiClient.NotSetUp);
             if (_app.Get(SiteConfig.Prefix + "ai") != "on") throw new ChatAiException(503, "Writing help is switched off. A developer can switch it on in Website → Setup.");
             var key = DayKey(who);
             var used = _cache.TryGetValue(key, out int n) ? n : 0;
@@ -207,7 +207,7 @@ namespace SeemanchalOutreach.Api.Services
 
         public async Task<Redactor> RedactorAsync(CancellationToken ct) => new(await PatientNamesAsync(ct));
 
-        // ─── Groq ────────────────────────────────────────────────────────────
+        // ─── Claude ────────────────────────────────────────────────────────────
 
         private async Task<JsonObject> AskJsonAsync(string who, string system, string user, string name, JsonObject schema, bool fast, CancellationToken ct, double temperature = 0.2)
         {
@@ -226,27 +226,15 @@ namespace SeemanchalOutreach.Api.Services
             var format = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = name, ["schema"] = schema } };
             try
             {
-                JsonObject msg;
-                try
-                {
-                    (msg, _) = await _groq.ChatAsync(messages, null, format, ct, model: fast ? _settings.FastModel : null,
-                        temperature: temperature, reasoningEffort: fast ? "low" : "medium", maxPromptChars: 16000);
-                }
-                catch (AnalystUnavailableException ex) when (ex.Code == "json_validate_failed")
-                {
-                    // Groq refuses an answer that strays from the schema. Ask once more for plain JSON with the same keys, and read that.
-                    var keys = string.Join(", ", (schema["properties"] as JsonObject)?.Select(p => p.Key) ?? Array.Empty<string>());
-                    messages[0]!["content"] = system + "\n" + Redactor.Rule + $"\nReply with one JSON object only, with the string keys: {keys}.";
-                    (msg, _) = await _groq.ChatAsync(messages, null, new JsonObject { ["type"] = "json_object" }, ct, model: fast ? _settings.FastModel : null,
-                        temperature: 0.2, reasoningEffort: fast ? "low" : "medium", maxPromptChars: 16000);
-                }
+                var (msg, _) = await _ai.ChatAsync(messages, null, format, ct, model: fast ? _settings.FastModel : null,
+                    temperature: temperature, maxPromptChars: 16000);
                 var content = msg["content"]?.ToString() ?? "";
                 var start = content.IndexOf('{');
                 var end = content.LastIndexOf('}');
                 if (start < 0 || end <= start) throw new ChatAiException(502, "The AI's answer couldn't be read. Try again.");
                 return JsonNode.Parse(content[start..(end + 1)])!.AsObject();
             }
-            catch (AnalystUnavailableException ex) { throw new ChatAiException(502, ex.Message); }
+            catch (AiUnavailableException ex) { throw new ChatAiException(502, ex.Message); }
             catch (System.Text.Json.JsonException) { throw new ChatAiException(502, "The AI's answer couldn't be read. Try again."); }
             catch (System.Net.Http.HttpRequestException) { throw new ChatAiException(502, "Couldn't reach the AI just now. Try again."); }
             catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new ChatAiException(504, "The AI took too long. Try again."); }

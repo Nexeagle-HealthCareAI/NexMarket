@@ -96,9 +96,17 @@ builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.VisitReminders
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.VideoWorker>();
 builder.Services.Configure<SeemanchalOutreach.Api.Services.LeaveSettings>(builder.Configuration.GetSection("Leave"));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.AttendanceService>();
-builder.Services.Configure<SeemanchalOutreach.Api.Services.AnalystSettings>(builder.Configuration.GetSection("Groq"));
-builder.Services.AddHttpClient("groq", c => c.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.GroqClient>();
+// AI: Claude for every AI job, on the one key pasted in NexMarket (WhatsApp → Automation → Claude replies) or Ai__ApiKey on the server.
+builder.Services.Configure<SeemanchalOutreach.Api.Services.AiSettings>(builder.Configuration.GetSection("Ai"));
+builder.Services.AddHttpClient("ai", c => c.Timeout = TimeSpan.FromSeconds(150));
+// Speech to text only: Whisper on Groq (Speech__ApiKey; the older Groq__ApiKey still works).
+builder.Services.Configure<SeemanchalOutreach.Api.Services.SpeechSettings>(o =>
+{
+    builder.Configuration.GetSection("Speech").Bind(o);
+    if (string.IsNullOrWhiteSpace(o.ApiKey)) o.ApiKey = builder.Configuration["Groq:ApiKey"];
+});
+builder.Services.AddHttpClient("speech", c => c.Timeout = TimeSpan.FromSeconds(90));
+builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.AiClient>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.ChatAiService>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.SpeechService>();
 builder.Services.Configure<SeemanchalOutreach.Api.Services.LiveKitSettings>(builder.Configuration.GetSection("LiveKit"));
@@ -132,16 +140,10 @@ builder.Services.AddHttpClient("seo-crawl", c => { c.Timeout = TimeSpan.FromSeco
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteStarter>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SitePublishWorker>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.PresenceTracker>();
-// NexMarket Agents (Python service next to this API): its URL and the shared secret, from the environment.
-builder.Services.Configure<SeemanchalOutreach.Api.Controllers.AgentsSettings>(builder.Configuration.GetSection("Agents"));
-builder.Services.AddHttpClient("agents", c => c.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddSingleton<SeemanchalOutreach.Api.Controllers.AgentEvents>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.VoiceNotes>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.DoctorAlertFlusher>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.BusinessData>();
-builder.Services.AddScoped<SeemanchalOutreach.Api.Services.AnalystAgent>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.FieldAssistant>();
-builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.AnalystScheduler>();
 builder.Services.AddSingleton<ILiveEvents, LiveEventPublisher>();
 builder.Services.AddHostedService<BroadcastDispatcher>();
 // Notifications: inbox + live CRM bell + phone push (Firebase, when Push:Fcm is configured).

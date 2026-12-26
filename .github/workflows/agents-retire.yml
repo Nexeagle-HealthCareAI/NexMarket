@@ -1,0 +1,21 @@
+# The Vita agents are retired: NexMarket's AI now runs on Claude inside the API, so the agents service is no
+# longer deployed. Run this once (Actions → Retire Vita agents → Run workflow) to stop and remove the old
+# agents container on the Dev VM. Nothing else on the VM is touched; its database tables are left as they are.
+name: Retire Vita agents
+
+on:
+  workflow_dispatch:
+
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEV_SSH_HOST }}
+          username: ${{ secrets.DEV_SSH_USER }}
+          password: ${{ secrets.DEV_SSH_PASSWORD }}
+          port: 22
+          script: |
+            docker rm -f nexmarket-agents-dev 2>/dev/null || true
+            echo "The Vita agents container is stopped and removed (if it was there)."

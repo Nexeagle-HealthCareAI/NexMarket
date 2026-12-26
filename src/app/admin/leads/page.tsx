@@ -169,7 +169,7 @@ function LeadsPage() {
       <PageHead title="Leads inbox" sub="Everyone who might become a patient: WhatsApp messages, partner QR codes, camps, ads and calls to the desk. Reply fast, give each lead an owner, and follow it until they arrive.">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="crm-btn is-secondary" aria-pressed={showProgress} onClick={() => setShowProgress(!showProgress)}><BarChart3 size={16} aria-hidden /> {showProgress ? 'Hide progress' : 'Progress'}</button>
-          <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden /> Conversion & learnings</Link>
+          <Link className="crm-btn is-secondary" href="/admin/leads/insights"><TrendingUp size={16} aria-hidden /> Conversion</Link>
           <button type="button" className="crm-btn is-secondary" onClick={() => setCampQr(true)}><QrCode size={16} aria-hidden /> Camp / poster QR</button>
           {editable && <button type="button" className="crm-btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add lead</button>}
         </div>

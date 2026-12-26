@@ -29,7 +29,7 @@ const USES = [
   { icon: MessagesSquare, title: 'Talk to the office', line: 'Chat, voice and video calls, team huddles and meetings, without leaving the app.' },
   { icon: ClipboardList, title: 'Surveys and hoardings', line: 'Field mapping, camp surveys and banner places with photos, straight into the CRM.' },
   { icon: Wallet, title: 'Money and attendance', line: 'Partner payments with photo proof, shifts, attendance and leave requests.' },
-  { icon: Sparkles, title: 'Vita assistant', line: 'Ask Vita what to do next, or how to answer a partner, in the agent’s own words.' },
+  { icon: Sparkles, title: 'AI helper', line: 'Ask what to do next, or how to answer a partner, in the agent’s own words.' },
 ];
 
 const POINTS = [

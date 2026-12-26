@@ -4,9 +4,8 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowDown, ArrowLeft, ArrowUp, Map as MapIcon, Search, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Map as MapIcon, Search, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import AnalystPanel from '@/components/crm/AnalystPanel';
 import { contactTypeLabel, Empty, ErrorBox, fmt, friendlyError, Modal, PageHead, Pill, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { Pager } from '@/components/crm/Pager';
 import { addRange, DateRangeBar, rangeLabel, type DateRangeKey, type DateRangeValue } from '@/components/crm/DateRange';
@@ -40,8 +39,8 @@ interface QRes { canEdit: boolean; asked: QRow[]; retired: QRow[] }
 
 const SurveyMap = dynamic(() => import('./SurveyMap'), { ssr: false, loading: () => <Skeleton h={560} /> });
 
-type Tab = 'insights' | 'map' | 'responses' | 'questions' | 'ai';
-const TABS: { k: Tab; l: string }[] = [{ k: 'insights', l: 'Panchayat insights' }, { k: 'map', l: 'Map' }, { k: 'responses', l: 'Responses' }, { k: 'questions', l: 'Questions' }, { k: 'ai', l: 'AI analyst' }];
+type Tab = 'insights' | 'map' | 'responses' | 'questions';
+const TABS: { k: Tab; l: string }[] = [{ k: 'insights', l: 'Panchayat insights' }, { k: 'map', l: 'Map' }, { k: 'responses', l: 'Responses' }, { k: 'questions', l: 'Questions' }];
 const shortLabel = (s: string) => {
   const cut = [s.indexOf(' ('), s.indexOf(': ')].filter((i) => i > 3);
   const t = cut.length ? s.slice(0, Math.min(...cut)) : s;
@@ -84,7 +83,7 @@ function SurveysPage() {
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" className="crm-tab" aria-selected={tab === t.k} onClick={() => go(t.k)}>
             {t.k === 'map' && <MapIcon size={14} aria-hidden style={{ verticalAlign: -2, marginRight: 6 }} />}
-            {t.k === 'ai' && <Sparkles size={14} aria-hidden style={{ verticalAlign: -2, marginRight: 6 }} />}{t.l}
+            {t.l}
           </button>
         ))}
       </div>
@@ -93,16 +92,6 @@ function SurveysPage() {
       {tab === 'map' && <SurveyMap range={range} onResponses={(id) => router.push(url('responses', range, id), { scroll: false })} />}
       {tab === 'responses' && <Responses showToast={showToast} range={range} panchayatId={panchayat} onClearPanchayat={() => router.replace(url('responses', range), { scroll: false })} />}
       {tab === 'questions' && <Questions showToast={showToast} />}
-      {tab === 'ai' && (
-        <AnalystPanel scope="surveys"
-          intro={`The analyst reads every survey answer, matches the needs to the ${place()}'s departments and admissions, and checks whether the survey is being done properly. It writes a new survey briefing every week.`}
-          suggestions={[
-            'Which block should get our next health camp, and for which specialty?',
-            'Where are we losing patients to Siliguri or Purnea, and why?',
-            'Which agents are skipping the survey or adding contacts without one?',
-            'What do families say about paying, and what package should we offer?',
-          ]} />
-      )}
       {toast}
     </main>
   );

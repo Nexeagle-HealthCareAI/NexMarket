@@ -2,10 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, Globe, LayoutDashboard, Lightbulb, MapPin, Megaphone, Newspaper, PlaySquare, Search, Settings2, Star } from 'lucide-react';
+import { Globe, LayoutDashboard, Lightbulb, MapPin, Megaphone, Newspaper, PlaySquare, Search, Settings2, Star } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, canView, useAccess, place } from '@/lib/crm/access';
-import AnalystPanel from '@/components/crm/AnalystPanel';
 import { PageHead, Pill, Skeleton, useToast } from '@/components/crm/ui';
 import { DateRangeBar, type DateRangeKey, type DateRangeValue } from '@/components/crm/DateRange';
 import { GoogleOverview } from '@/components/crm/google/GoogleOverview';
@@ -28,7 +27,6 @@ const TABS = [
   { key: 'youtube', label: 'YouTube', icon: PlaySquare, admin: false, dates: true, source: 'youtube' },
   { key: 'ads', label: 'Google Ads', icon: Megaphone, admin: false, dates: true, source: 'google_ads' },
   { key: 'planner', label: 'Keyword Planner', icon: Lightbulb, admin: false, dates: false, source: null },
-  { key: 'ai', label: 'AI analyst', icon: Bot, admin: false, dates: false, source: null },
   { key: 'setup', label: 'Setup', icon: Settings2, admin: true, dates: false, source: null },
 ] as const;
 /** Links from before the tabs were split keep working. */
@@ -53,7 +51,7 @@ function GooglePage() {
   const params = useSearchParams();
   const router = useRouter();
   const { access } = useAccess();
-  const tabs = TABS.filter((t) => (!t.admin || !!access?.isAdmin) && (t.key !== 'ai' || canView(access, 'analytics'))
+  const tabs = TABS.filter((t) => (!t.admin || !!access?.isAdmin)
     && (t.key !== 'planner' || canView(access, 'social') || canView(access, 'analytics')));
   const raw = params.get('tab') ?? 'overview';
   const asked = OLD[raw] ?? raw;
@@ -124,16 +122,6 @@ function GooglePage() {
       {tab === 'youtube' && <YoutubeTab range={range} onTab={(t) => go(t)} toast={showToast} />}
       {tab === 'ads' && <GoogleAds range={range} toast={showToast} />}
       {tab === 'planner' && <KeywordPlanner editable={canEdit(access, 'social') || canEdit(access, 'analytics')} isAdmin={!!access?.isAdmin} onTab={(t) => go(t)} toast={showToast} />}
-      {tab === 'ai' && (
-        <AnalystPanel scope="google"
-          intro="The analyst reads the Google numbers NexMarket fetches (listing calls and directions, search terms, website visits, YouTube, Google Ads and reviews, totals only, no reviewer names) next to the leads Google brought and admissions by department, and turns them into actions for the marketing team. It writes a new briefing every week."
-          suggestions={[
-            'Which Google searches have demand we are not winning yet, and what page or doctor profile would win them?',
-            'Are calls and direction requests from the Google listing going up or down, and why?',
-            'Which Google Ads campaign costs the most per patient, and where should the budget move?',
-            'How is our Google rating moving, and how many low-rated reviews still need a reply?',
-          ]} />
-      )}
       {tab === 'setup' && <GoogleSetup onSaved={loadStatus} toast={showToast} />}
       {toast}
     </main>

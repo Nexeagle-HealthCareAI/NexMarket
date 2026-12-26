@@ -83,7 +83,7 @@ namespace SeemanchalOutreach.Api.Controllers
             others = BrandRules.Others(q.OthersJson), status = q.Status, answerId = q.AnswerId, lastSeenAt = q.LastSeenAt, createdAt = q.CreatedAt,
         };
 
-        private const string MissedNote = "Vita couldn't write ";
+        private const string MissedNote = "The AI couldn't write ";
 
         public sealed record ChannelInfoRow(string Key, string Label, int Max, bool Ads, string How, bool? Connected, string Note);
 
@@ -276,7 +276,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (q != null && q.Status != "dismissed") { q.Status = status; q.UpdatedAt = DateTime.UtcNow; }
         }
 
-        /// <summary>Vita writes the first answer and a version for each ticked channel. It fills only empty parts, unless asked to redo all.</summary>
+        /// <summary>Claude writes the first answer and a version for each ticked channel. It fills only empty parts, unless asked to redo all.</summary>
         [HttpPost("answers/{id:guid}/ai/draft")]
         public async Task<IActionResult> AiDraft(Guid id, [FromBody] BrandAiDto dto, [FromServices] ChatAiService ai, [FromQuery] bool all, CancellationToken ct)
         {
@@ -301,7 +301,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (a.Status == "waiting") { a.Status = "draft"; await SetQuestionAsync(a, "writing", ct); }
             if (d.Missed.Count > 0)
                 a.Note = MissedNote + string.Join(", ", d.Missed.Select(k => BrandRules.Channels.First(x => x.Key == k).Label)) + " this time. Press Fill empty channels to try those again.";
-            else if (a.Note?.StartsWith(MissedNote, StringComparison.Ordinal) == true) a.Note = null;
+            else if (a.Note?.StartsWith(MissedNote, StringComparison.Ordinal) == true || a.Note?.StartsWith("Vita couldn't write ", StringComparison.Ordinal) == true) a.Note = null;
             await _db.SaveChangesAsync(ct);
             return await GetAnswer(id, ct);
         }

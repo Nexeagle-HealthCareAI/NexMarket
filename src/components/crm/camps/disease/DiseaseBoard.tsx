@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { BarChart3, Download, FileText, PencilLine, Sparkles, Table2, Trash2 } from 'lucide-react';
+import { BarChart3, Download, FileText, PencilLine, Table2, Trash2 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
-import AnalystPanel from '@/components/crm/AnalystPanel';
 import { DateRangeBar } from '@/components/crm/DateRange';
 import { Pager } from '@/components/crm/Pager';
 import { Empty, ErrorBox, friendlyError, Modal, Skeleton, useLoader } from '@/components/crm/ui';
@@ -13,7 +12,7 @@ import { DiseasePatterns } from './DiseasePatterns';
 import { DiseaseAnalysis } from './DiseaseAnalysis';
 import { filterQuery, NO_FILTERS, SEX_LABEL, type DiseaseOptions, type Filters } from './shared';
 
-type View = 'patterns' | 'analysis' | 'records' | 'add' | 'ai';
+type View = 'patterns' | 'analysis' | 'records' | 'add';
 
 /** Disease data on the Health camps board: add it, see every row, find patterns, and ask the AI analyst. */
 export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
@@ -33,7 +32,6 @@ export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
     { k: 'analysis', l: 'Analysis', icon: FileText, show: true },
     { k: 'records', l: 'All records', icon: Table2, show: true },
     { k: 'add', l: 'Add data', icon: PencilLine, show: editable },
-    { k: 'ai', l: 'AI analyst', icon: Sparkles, show: true },
   ];
 
   return (
@@ -81,16 +79,6 @@ export function DiseaseBoard({ toast }: { toast: (m: string) => void }) {
       {view === 'analysis' && <DiseaseAnalysis editable={editable} toast={toast} />}
       {view === 'records' && <Records filters={f} version={version} editable={editable} toast={toast} onChanged={() => setVersion((v) => v + 1)} />}
       {view === 'add' && editable && <DiseaseEntry options={o} toast={toast} onSaved={() => setVersion((v) => v + 1)} />}
-      {view === 'ai' && (
-        <AnalystPanel scope="health"
-          intro="The analyst reads the disease register (counts only, no names) next to admissions by department and the community survey, finds patterns by place, age, gender and season, and turns them into a camp plan and business plan. It writes a new briefing every week."
-          suggestions={[
-            'Which diseases are most common in each block, and which camps should we hold where next month?',
-            'Which department should we promote in which block, based on disease patterns and admissions?',
-            'What seasonal patterns do you see, and how should we plan for the next three months?',
-            'Draft a business plan: which services or packages would bring the most patients, and where is demand we can\'t meet yet?',
-          ]} />
-      )}
     </div>
   );
 }

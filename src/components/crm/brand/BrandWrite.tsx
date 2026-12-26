@@ -131,7 +131,7 @@ export function BrandWrite({ answerId, toast, onBack, onSent }: { answerId: stri
         <section className="crm-card bs-main">
           <div className="crm-card-head">
             <h3 className="crm-h" style={{ margin: 0 }}>Full answer</h3>
-            {a.aiDrafted && <Pill tone="neutral">Drafted with Vita · check every sentence</Pill>}
+            {a.aiDrafted && <Pill tone="neutral">Drafted by AI · check every sentence</Pill>}
             <span style={{ flex: 1 }} />
             <div className="crm-chips" role="group" aria-label="Language">
               {LANGS.map((l) => <button key={l.key} type="button" className="crm-chip is-soft" aria-pressed={lang === l.key} onClick={() => setLang(l.key)}>{l.label}</button>)}
@@ -144,7 +144,7 @@ export function BrandWrite({ answerId, toast, onBack, onSent }: { answerId: stri
           <label className="crm-field" style={{ marginTop: 12 }}>
             {lang === 'en' ? 'The answer (paragraphs separated by a blank line)' : `The answer in ${LANGS.find((l) => l.key === lang)?.label}`}
             <textarea className="crm-textarea bs-body" rows={12} value={text} disabled={locked} dir={lang === 'ur' ? 'rtl' : undefined} lang={lang}
-              onChange={(e) => setText(e.target.value)} placeholder={lang === 'en' ? 'Write the answer, or let Vita write a first draft.' : 'Press Translate to start from the English answer.'} />
+              onChange={(e) => setText(e.target.value)} placeholder={lang === 'en' ? 'Write the answer, or let the AI write a first draft.' : 'Press Translate to start from the English answer.'} />
           </label>
 
           {!locked && (
@@ -152,7 +152,7 @@ export function BrandWrite({ answerId, toast, onBack, onSent }: { answerId: stri
               {lang === 'en' ? (
                 <>
                   <input className="crm-input bs-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Points he wants made (optional)" aria-label="Points he wants made" />
-                  <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy} onClick={() => void act('draft', `/api/v1/brand/answers/${answerId}/ai/draft`, { notes }, 'Vita filled in the empty parts.')}>
+                  <button type="button" className="crm-btn is-secondary is-sm" disabled={!!busy} onClick={() => void act('draft', `/api/v1/brand/answers/${answerId}/ai/draft`, { notes }, 'The empty parts are filled in.')}>
                     <Sparkles size={15} aria-hidden /> {busy === 'draft' ? 'Writing…' : body.trim() ? 'Fill empty channels' : 'Write a first draft'}
                   </button>
                   {body.trim().length > 0 && (

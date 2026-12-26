@@ -25,11 +25,11 @@ namespace SeemanchalOutreach.Api.Services
     {
         public const long MaxBytes = 4 * 1024 * 1024;   // about 2–4 minutes of the app's compressed audio
         private readonly IHttpClientFactory _http;
-        private readonly AnalystSettings _settings;
+        private readonly SpeechSettings _settings;
         private readonly IMemoryCache _cache;
         private readonly ILogger<SpeechService> _logger;
 
-        public SpeechService(IHttpClientFactory http, IOptions<AnalystSettings> settings, IMemoryCache cache, ILogger<SpeechService> logger)
+        public SpeechService(IHttpClientFactory http, IOptions<SpeechSettings> settings, IMemoryCache cache, ILogger<SpeechService> logger)
         {
             _http = http;
             _settings = settings.Value;
@@ -44,7 +44,7 @@ namespace SeemanchalOutreach.Api.Services
         /// <summary>Seconds of speech this person has had written out today (kept in memory; resets at IST midnight or a restart).</summary>
         public double UsedToday(string who) => _cache.TryGetValue(DayKey(who), out double s) ? s : 0;
 
-        public bool OverDailyLimit(string who) => UsedToday(who) >= _settings.SpeechDailyMinutes * 60;
+        public bool OverDailyLimit(string who) => UsedToday(who) >= _settings.DailyMinutes * 60;
 
         private void AddUse(string who, double seconds)
         {
@@ -63,19 +63,19 @@ namespace SeemanchalOutreach.Api.Services
 
         public async Task<(string Text, double Seconds, string? Language)> TranscribeAsync(Stream audio, string fileName, string contentType, string who, string? lang, string hint, CancellationToken ct)
         {
-            if (!Configured) throw new AnalystUnavailableException("Speech to text isn't switched on yet. Add the Groq API key on the server (Groq__ApiKey).");
+            if (!Configured) throw new AiUnavailableException("Speech to text isn't switched on yet. Add the Whisper (Groq) key on the server (Speech__ApiKey).");
             using var form = new MultipartFormDataContent();
             var file = new StreamContent(audio);
             file.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "audio/mp4" : contentType);
             form.Add(file, "file", fileName);
-            form.Add(new StringContent(_settings.SpeechModel), "model");
+            form.Add(new StringContent(_settings.Model), "model");
             form.Add(new StringContent("verbose_json"), "response_format");
             form.Add(new StringContent("0"), "temperature");
             var code = WhisperLanguage(lang);
             if (code != null) form.Add(new StringContent(code), "language");
             if (!string.IsNullOrWhiteSpace(hint)) form.Add(new StringContent(hint.Length > 600 ? hint[..600] : hint), "prompt");
 
-            var client = _http.CreateClient("groq");
+            var client = _http.CreateClient("speech");
             using var req = new HttpRequestMessage(HttpMethod.Post, _settings.BaseUrl.TrimEnd('/') + "/audio/transcriptions") { Content = form };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ApiKey);
             using var res = await client.SendAsync(req, ct);
@@ -84,9 +84,9 @@ namespace SeemanchalOutreach.Api.Services
             {
                 // Never log the body of a success (it is what was said); errors carry no speech.
                 _logger.LogWarning("Groq speech returned {Status}: {Body}", (int)res.StatusCode, body.Length > 400 ? body[..400] : body);
-                throw new AnalystUnavailableException((int)res.StatusCode switch
+                throw new AiUnavailableException((int)res.StatusCode switch
                 {
-                    401 => "The Groq API key was refused. Check Groq__ApiKey on the server.",
+                    401 => "The Groq API key was refused. Check Speech__ApiKey on the server.",
                     413 => "That recording is too long. Keep it under a minute.",
                     429 => "Speech to text is busy just now. Try again in a minute, or type it.",
                     _ => "Couldn't turn the recording into text just now. Try again, or type it.",
@@ -108,12 +108,12 @@ namespace SeemanchalOutreach.Api.Services
         /// </summary>
         public async Task<string> TranscribeTimedAsync(Stream audio, string fileName, string? lang, string hint, CancellationToken ct)
         {
-            if (!Configured) throw new AnalystUnavailableException("Speech to text isn't switched on yet. Add the Groq API key on the server (Groq__ApiKey).");
+            if (!Configured) throw new AiUnavailableException("Speech to text isn't switched on yet. Add the Whisper (Groq) key on the server (Speech__ApiKey).");
             using var form = new MultipartFormDataContent();
             var file = new StreamContent(audio);
             file.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
             form.Add(file, "file", fileName);
-            form.Add(new StringContent(_settings.SpeechModel), "model");
+            form.Add(new StringContent(_settings.Model), "model");
             form.Add(new StringContent("verbose_json"), "response_format");
             form.Add(new StringContent("word"), "timestamp_granularities[]");
             form.Add(new StringContent("segment"), "timestamp_granularities[]");
@@ -121,7 +121,7 @@ namespace SeemanchalOutreach.Api.Services
             var code = WhisperLanguage(lang);
             if (code != null) form.Add(new StringContent(code), "language");
             if (!string.IsNullOrWhiteSpace(hint)) form.Add(new StringContent(hint.Length > 600 ? hint[..600] : hint), "prompt");
-            var client = _http.CreateClient("groq");
+            var client = _http.CreateClient("speech");
             using var req = new HttpRequestMessage(HttpMethod.Post, _settings.BaseUrl.TrimEnd('/') + "/audio/transcriptions") { Content = form };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ApiKey);
             using var res = await client.SendAsync(req, ct);
@@ -129,9 +129,9 @@ namespace SeemanchalOutreach.Api.Services
             if (!res.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Groq speech (video) returned {Status}: {Body}", (int)res.StatusCode, body.Length > 400 ? body[..400] : body);
-                throw new AnalystUnavailableException((int)res.StatusCode switch
+                throw new AiUnavailableException((int)res.StatusCode switch
                 {
-                    401 => "The Groq API key was refused. Check Groq__ApiKey on the server.",
+                    401 => "The Groq API key was refused. Check Speech__ApiKey on the server.",
                     413 => "The video's sound is too long to write out in one go. Keep videos under 20 minutes.",
                     429 => "Speech to text is busy just now. It will try again in a few minutes.",
                     _ => "Couldn't write out the video's sound just now. It will try again.",
@@ -160,10 +160,10 @@ namespace SeemanchalOutreach.Api.Services
 
         /// <summary>Whether the microphone can be offered, and how much of today's allowance is left.</summary>
         [HttpGet("status")]
-        public IActionResult Status([FromServices] IOptions<AnalystSettings> settings)
+        public IActionResult Status([FromServices] IOptions<SpeechSettings> settings)
         {
             var me = User.AgentIdOf();
-            var limit = settings.Value.SpeechDailyMinutes * 60;
+            var limit = settings.Value.DailyMinutes * 60;
             return Ok(new { on = _speech.Configured, secondsLeftToday = Math.Max(0, (int)(limit - _speech.UsedToday(me))) });
         }
 
@@ -193,7 +193,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (text.Length == 0) return Ok(new { text = "", seconds, language, message = "Couldn't hear any words. Try again a little closer to the phone." });
                 return Ok(new { text, seconds, language });
             }
-            catch (AnalystUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
+            catch (AiUnavailableException ex) { return StatusCode(502, new { message = ex.Message }); }
             catch (HttpRequestException) { return StatusCode(502, new { message = "Couldn't reach speech to text just now. Try again, or type it." }); }
             catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return StatusCode(504, new { message = "Speech to text took too long. Try a shorter recording." }); }
         }

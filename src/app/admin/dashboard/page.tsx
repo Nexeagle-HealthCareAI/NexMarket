@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import {
   ArrowRight, AtSign, CalendarCheck, CheckCircle2, ChevronRight, ClipboardList, Columns3, Inbox, LayoutDashboard, MessageCircle, PhoneCall, RefreshCw, Sparkles, Star, Tent, UserPlus, Users, Wallet,
 } from 'lucide-react';
@@ -11,7 +10,6 @@ import { canView, useAccess, place, hasOpd } from '@/lib/crm/access';
 import { timeAgo, useLiveEvents, useNow, type LiveEvent } from '@/lib/crm/live';
 import { Pager, usePaged } from '@/components/crm/Pager';
 import { PageTabs, usePageTab, type PageTab } from '@/components/crm/PageTabs';
-import { openVita } from '@/components/crm/VitaChat';
 import {
   contactTypeLabel, ErrorBox, Empty, fmt, initials, PageHead, Pill, rupees, Skeleton, stageTone, useLoader,
 } from '@/components/crm/ui';
@@ -208,7 +206,6 @@ function CommandCentre() {
 
       {tab === 'overview' && (
         <>
-          <VitaRead key="overview" tab="overview" access={access} />
           {data && <ActionQueue actions={actions} />}
 
       <section aria-label="Today at a glance" className="crm-kpis cc-kpis">
@@ -237,7 +234,6 @@ function CommandCentre() {
           {data && <TodaysWork work={data.work} ov={ov ?? null} access={access} />}
 
           <div className="crm-row">
-            {canView(access, 'analytics') && <Briefings />}
         <section className="crm-card grow-1" aria-labelledby="live-h">
           <div className="crm-card-head">
             <h2 id="live-h" className="crm-h2">Live activity</h2>
@@ -270,7 +266,6 @@ function CommandCentre() {
 
       {tab === 'referrals' && (
         <>
-          <VitaRead key="referrals" tab="referrals" access={access} />
           <div className="crm-row">
         <section className="crm-card grow-2" aria-labelledby="funnel-h">
           <div className="crm-card-head">
@@ -383,7 +378,6 @@ function CommandCentre() {
 
       {tab === 'leads' && (
         <>
-          <VitaRead key="leads" tab="leads" access={access} />
           {!ov ? <Skeleton h={140} /> : <ChannelKpis ov={ov} access={access} />}
           <div className="crm-row">
         <section className="crm-card grow-1" aria-labelledby="src-h">
@@ -411,7 +405,6 @@ function CommandCentre() {
 
       {tab === 'field' && (
         <>
-          <VitaRead key="field" tab="field" access={access} />
           {data && <FieldKpis data={data} ov={ov ?? null} />}
           <div className="crm-row">
         <section className="crm-card grow-2" aria-labelledby="ff-h">
@@ -739,175 +732,6 @@ function WorkCard({ href, icon, title, big, sub, pct, color, tag, tagTone }: { h
   );
 }
 
-// ─── Vita (the AI analyst) on the board ───
-
-type InsightTab = 'overview' | 'referrals' | 'leads' | 'field';
-interface InsightRes {
-  configured: boolean; tab?: string; at?: string; model?: string; headline?: string; error?: string | null;
-  points?: { text: string; tone: 'good' | 'watch' | 'bad' }[];
-  actions?: { text: string; owner?: string | null; page?: string | null }[];
-}
-
-/** Where each page Vita may point to lives, and who may open it. */
-const VITA_PAGES: Record<string, { href: string; label: string; can: (a: Access) => boolean }> = {
-  leads: { href: '/admin/leads', label: 'Leads inbox', can: canLeads },
-  whatsapp: { href: '/admin/whatsapp?tab=inbox', label: 'WhatsApp', can: (a) => canView(a, 'whatsapp') },
-  social: { href: '/admin/social?tab=inbox', label: 'Facebook & Instagram', can: (a) => canView(a, 'social') },
-  desk: { href: '/admin/referrals?tab=desk', label: 'Referral desk', can: (a) => canView(a, 'desk') },
-  calls: { href: '/admin/calls', label: 'Daily calls', can: (a) => canView(a, 'calls') },
-  pipeline: { href: '/admin/referrals?tab=pipeline', label: 'Pipeline', can: (a) => canView(a, 'pipeline') },
-  partners: { href: '/admin/partners', label: 'Partners', can: (a) => canView(a, 'partners') },
-  payments: { href: '/admin/payments', label: 'Payments', can: (a) => canView(a, 'payments') },
-  camps: { href: '/admin/camps', label: 'Health camps', can: (a) => canView(a, 'camps') },
-  map: { href: '/admin/map', label: 'Live map', can: (a) => canView(a, 'field') },
-  tasks: { href: '/admin/assignments?view=tasks', label: 'Agent tasks', can: (a) => canView(a, 'field') },
-  leave: { href: '/admin/leave', label: 'Team attendance', can: (a) => canView(a, 'field') },
-  agents: { href: '/admin/agents', label: 'Field agents', can: (a) => canView(a, 'field') },
-  analytics: { href: '/admin/reports?tab=ai', label: 'AI analyst', can: (a) => canView(a, 'analytics') },
-};
-
-/** Questions to hand to Vita's chat from each tab, and which of her areas they are about. */
-const VITA_ASK: Record<InsightTab, { area: string; qs: string[] }> = {
-  overview: { area: 'business', qs: ['What are the 3 most important things to fix this week?', 'How is this month going compared with last month?'] },
-  referrals: { area: 'referrals', qs: ['Where are we losing patients between referral and arrival?', 'Which blocks send patients who actually arrive?'] },
-  leads: { area: 'business', qs: ['Which lead sources bring patients who actually come, and which waste our time?', 'How fast are we replying to leads, and where are we slow?'] },
-  field: { area: 'field', qs: ['Which agent needs support, and with what?', 'Which assigned panchayats have never been visited?'] },
-};
-
-const TONE_DOT: Record<string, string> = { good: 'var(--ok)', watch: 'var(--warn)', bad: 'var(--bad)' };
-
-/**
- * Vita's short read of the tab: a headline, a few points with the numbers, and up to three actions that link to
- * the page where they are done. Written by the AI from this board's totals (no patient details), kept for 45 minutes.
- */
-function VitaRead({ tab, access }: { tab: InsightTab; access: Access }) {
-  const now = useNow(30000);
-  const { data: first, loading } = useLoader(() => crm.get<InsightRes>(`/api/v1/dashboard/insight?tab=${tab}`), [tab]);
-  const [fresh, setFresh] = useState<InsightRes | null>(null);
-  const [busy, setBusy] = useState(false);
-  const r = fresh ?? first;
-  const canAsk = canView(access, 'analytics');
-
-  const refresh = async () => {
-    setBusy(true);
-    try { setFresh(await crm.get<InsightRes>(`/api/v1/dashboard/insight?tab=${tab}&refresh=true`)); }
-    catch { /* keep what is shown */ }
-    finally { setBusy(false); }
-  };
-
-  if (r && !r.configured) {
-    if (!access?.isAdmin) return null;
-    return (
-      <section className="crm-card cc-vita is-off" aria-label="Vita">
-        <Image src="/brand/vita/think.webp" alt="" width={40} height={40} unoptimized />
-        <p className="crm-sub" style={{ margin: 0 }}>Vita can sum up each tab once the Groq key is added on the server (<code>Groq__ApiKey</code>).</p>
-      </section>
-    );
-  }
-  const working = (loading && !r) || busy;
-  return (
-    <section className="crm-card cc-vita" aria-labelledby={`vita-${tab}`} aria-busy={working}>
-      <div className="cc-vita-head">
-        <Image src={working ? '/brand/vita/think.webp' : '/brand/vita/ai.webp'} alt="" width={40} height={40} unoptimized />
-        <div className="cc-vita-title">
-          <h2 id={`vita-${tab}`} className="crm-h2"><Sparkles size={15} aria-hidden /> Vita&apos;s read</h2>
-          <span className="crm-sub">
-            {working ? 'Reading the numbers…' : r?.at ? <>Written by AI from this board&apos;s numbers · {timeAgo(r.at, now)}</> : 'Written by AI from this board’s numbers'}
-          </span>
-        </div>
-        <button type="button" className="crm-chip cc-vita-refresh" onClick={() => void refresh()} disabled={busy} aria-label="Ask Vita for a fresh read">
-          <RefreshCw size={14} aria-hidden className={busy ? 'cc-spin' : undefined} /> Refresh
-        </button>
-      </div>
-
-      {working && !r?.headline ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><Skeleton h={18} w="70%" /><Skeleton h={14} w="90%" /><Skeleton h={14} w="80%" /></div>
-      ) : !r?.headline ? (
-        <p className="crm-sub" style={{ margin: 0 }}>{r?.error ?? 'Vita has nothing to say yet.'}</p>
-      ) : (
-        <>
-          <p className="cc-vita-headline">{r.headline}</p>
-          <div className="cc-vita-body">
-            {r.points && r.points.length > 0 && (
-              <ul className="cc-vita-points">
-                {r.points.map((p, i) => (
-                  <li key={i}><span className="cc-vita-dot" style={{ background: TONE_DOT[p.tone] ?? TONE_DOT.watch }} aria-label={p.tone === 'good' ? 'Going well' : p.tone === 'bad' ? 'Problem' : 'Keep an eye on'} />{p.text}</li>
-                ))}
-              </ul>
-            )}
-            {r.actions && r.actions.length > 0 && (
-              <div className="cc-vita-actions">
-                <span className="cc-vita-label">Do next</span>
-                <ol>
-                  {r.actions.map((x, i) => {
-                    const pg = x.page ? VITA_PAGES[x.page] : undefined;
-                    const link = pg && pg.can(access) ? pg : undefined;
-                    return (
-                      <li key={i}>
-                        <span>{x.text}</span>
-                        <span className="cc-vita-meta">
-                          {x.owner && <span>{x.owner}</span>}
-                          {link && <Link href={link.href}>{link.label} <ArrowRight size={12} aria-hidden /></Link>}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            )}
-          </div>
-          {r.error && <p className="crm-sub" style={{ margin: 0, fontSize: 12 }}>Couldn&apos;t refresh: {r.error}</p>}
-        </>
-      )}
-
-      {canAsk && (
-        <div className="cc-vita-ask">
-          <span className="cc-vita-label">Ask Vita</span>
-          {VITA_ASK[tab].qs.map((q) => (
-            <button key={q} type="button" className="crm-chip" onClick={() => openVita('vita', { area: VITA_ASK[tab].area, question: q })}>{q}</button>
-          ))}
-          <button type="button" className="crm-chip" onClick={() => openVita('vita', { area: VITA_ASK[tab].area })}>Ask something else…</button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-interface AreaRow { key: string; label: string; latestAt?: string | null; health?: string | null; summary?: string | null; running: boolean; open: number; overdue: number; high: number }
-const HEALTH_PILL: Record<string, { tone: 'ok' | 'warn' | 'bad'; label: string }> = { good: { tone: 'ok', label: 'Good' }, watch: { tone: 'warn', label: 'Watch' }, bad: { tone: 'bad', label: 'Needs work' } };
-
-/** The analyst's own briefings (daily overview, weekly per area) and the issues it is tracking, one line each. */
-function Briefings() {
-  const now = useNow(60000);
-  const { data } = useLoader(() => crm.get<{ configured: boolean; areas: AreaRow[] }>('/api/v1/analytics/analyst/areas'), []);
-  if (!data || !data.configured) return null;
-  return (
-    <section className="crm-card grow-2" aria-labelledby="brief-h">
-      <div className="crm-card-head">
-        <h2 id="brief-h" className="crm-h2">Vita&apos;s briefings</h2>
-        <Link href="/admin/reports?tab=ai" style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 600 }}>Open AI analyst</Link>
-      </div>
-      <ul className="crm-list cc-brief">
-        {data.areas.map((a) => {
-          const h = a.health ? HEALTH_PILL[a.health] : undefined;
-          return (
-            <li key={a.key}>
-              <Link href={a.key === 'business' ? '/admin/reports?tab=ai' : `/admin/reports?tab=ai&area=${a.key}`} className="cc-brief-row">
-                <span className="cc-brief-name">{a.label}</span>
-                <span className="cc-brief-pill">{a.running ? <Pill tone="info">Writing…</Pill> : h ? <Pill tone={h.tone} dot>{h.label}</Pill> : <Pill>Not yet</Pill>}</span>
-                <span className="cc-brief-sum">{a.summary ?? 'No briefing yet.'}</span>
-                <span className="cc-brief-meta">
-                  {a.open > 0 && <span>{a.open} open{a.overdue > 0 ? ` · ${a.overdue} overdue` : ''}</span>}
-                  {a.latestAt && <span>{timeAgo(a.latestAt, now)}</span>}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
 
 // ─── Tab tiles ───
 

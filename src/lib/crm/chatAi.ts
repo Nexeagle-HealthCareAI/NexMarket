@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { crm } from '@/lib/sync/api-client';
 
 /**
- * Smart chat (Groq): translation, suggested replies, catch-up summaries, the office digest and tasks spotted in chat.
+ * Smart chat (Claude): translation, suggested replies, catch-up summaries, the office digest and tasks spotted in chat.
  * Each feature is switched on by an admin; the server hides phone numbers, ID numbers and patient names before
  * anything goes to the AI. The AI only suggests: sending, making a task or marking one done is always a person's tap.
  */

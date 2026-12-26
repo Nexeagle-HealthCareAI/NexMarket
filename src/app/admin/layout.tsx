@@ -1,6 +1,6 @@
 'use client';
 
-import VitaChat, { openVita } from '@/components/crm/VitaChat';
+import MessagesDrawer, { openMessages } from '@/components/crm/MessagesDrawer';
 import { NotificationBell, NotificationPopups, NOTIFY_EVENT } from '@/components/crm/NotificationBell';
 import CallLayer from '@/components/crm/calls/CallLayer';
 import type { LiveNotification } from '@/lib/crm/live';
@@ -10,16 +10,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import {
-  Sun,
-  LayoutDashboard, PhoneCall, Columns3, Users, MessageCircle, MapPin, Smartphone, ClipboardList,
-  Wallet, BarChart3, ListChecks, Building2, Landmark, ShieldCheck, RefreshCw, LogOut, Menu, MoreHorizontal,
-  PanelLeftClose, PanelLeftOpen, Activity, Grid2x2Check, CalendarCheck, History, MessagesSquare, ChevronRight, UserPlus, Tent,
-  AtSign, Search, Route, Signpost, KanbanSquare, Download, IndianRupee, Globe,
-  ChevronDown,
-  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge, Gamepad2, TrendingUp,
+  Sun, Users, MessageCircle, MapPin, Building2, Landmark, ShieldCheck, LogOut, Menu, MoreHorizontal,
+  PanelLeftClose, PanelLeftOpen, History, MessagesSquare, ChevronRight, UserPlus, Tent,
+  AtSign, Search, KanbanSquare, IndianRupee, Globe, ChevronDown, Megaphone, TrendingUp,
 } from 'lucide-react';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
-import { FEATURES } from '@/lib/crm/features';
 import { useLiveEvents } from '@/lib/crm/live';
 import { usePresenceBeat } from '@/lib/crm/presence';
 import { useAgentStore } from '@/store/agent-store';
@@ -28,88 +23,122 @@ import { initials } from '@/components/crm/ui';
 
 type IconType = ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
-interface NavItem {
+type Gate = PageKey | 'admin' | 'chat' | 'leads' | 'wa' | 'referrals' | 'everyone' | 'ai' | 'platform' | 'brand';
+
+/** One tab of a menu item: a page of its own, so old links keep working. */
+interface NavTab {
   href: string;
   label: string;
-  page: PageKey | 'admin' | 'chat' | 'leads' | 'wa' | 'referrals' | 'everyone' | 'ai' | 'platform' | 'brand';
-  icon: IconType;
-  /** extra paths that should highlight this item */
+  page: Gate;
+  /** extra paths that open this tab */
   match?: string[];
+}
+
+interface NavItem {
+  label: string;
+  icon: IconType;
+  /** The item's pages, shown as a row of tabs; the first one the person may see opens from the menu. */
+  tabs: NavTab[];
   phone?: boolean; // shown in the phone bottom bar when allowed
+  /** which unread count shows on it */
+  badge?: 'chat' | 'social' | 'leads';
 }
 
-/** Vita, the NexEagle mascot, as the sidebar icon for the autonomous agents. */
-function VitaIcon({ size = 18 }: { size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/vita/ai.webp" alt="" aria-hidden width={size + 4} height={size + 4} style={{ objectFit: 'contain', margin: -2 }} />;
-}
+/** A menu item as this person sees it: only the tabs they may open, and where the menu link goes. */
+type ShownItem = NavItem & { href: string };
 
+const one = (href: string, label: string, page: Gate, match?: string[]): NavTab[] => [{ href, label, page, match }];
+
+/** The menu: 18 items. Pages that do one job together are tabs of one item. */
 const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: 'Overview',
     items: [
-      { href: '/admin/today', label: 'Today', page: 'everyone', icon: Sun, phone: true },
-      { href: '/admin/dashboard', label: 'Command centre', page: 'dashboard', icon: LayoutDashboard, phone: true },
-      { href: '/admin/work', label: 'Team board', page: 'work', icon: KanbanSquare },
-      { href: '/admin/ai-agents', label: 'Vita marketing agents', page: 'ai', icon: VitaIcon },
-      { href: '/admin/improve', label: 'Improve', page: 'ai', icon: TrendingUp },
-      { href: '/admin/calls', label: 'Daily calls', page: 'calls', icon: PhoneCall, phone: true },
-      { href: '/admin/partners', label: 'Partners', page: 'partners', icon: Users, match: ['/admin/pipeline', '/admin/duplicates'] },
-      { href: '/admin/referrals', label: 'Referrals', page: 'referrals', icon: Columns3, match: ['/admin/hospital-crm', '/admin/desk'], phone: true },
-      { href: '/admin/surveys', label: 'Surveys', page: 'analytics', icon: ListChecks },
-      { href: '/admin/camps', label: 'Health camps', page: 'camps', icon: Tent },
-      { href: '/admin/games', label: 'QR health games', page: 'camps', icon: Gamepad2 },
-      ...(FEATURES.healthCards ? [{ href: '/admin/health-cards', label: 'Health cards', page: 'camps' as const, icon: CreditCard }] : []),
+      { label: 'Today', icon: Sun, phone: true, tabs: [
+        { href: '/admin/today', label: 'Today', page: 'everyone' },
+        { href: '/admin/dashboard', label: 'Numbers', page: 'dashboard' },
+      ] },
+      { label: 'Improve', icon: TrendingUp, tabs: one('/admin/improve', 'Improve', 'ai') },
+      { label: 'Team board', icon: KanbanSquare, tabs: one('/admin/work', 'Team board', 'work') },
+      { label: 'Chat', icon: MessagesSquare, phone: true, badge: 'chat', tabs: one('/admin/chat', 'Chat', 'chat') },
+    ],
+  },
+  {
+    group: 'Patients',
+    items: [
+      { label: 'Leads', icon: UserPlus, phone: true, badge: 'leads', tabs: [
+        { href: '/admin/leads', label: 'Inbox', page: 'leads' },
+        { href: '/admin/contacts', label: 'All contacts', page: 'leads' },
+        { href: '/admin/lead-sources', label: 'Lead sources', page: 'leads' },
+      ] },
+      { label: 'WhatsApp', icon: MessageCircle, tabs: one('/admin/whatsapp', 'WhatsApp', 'wa', ['/admin/broadcasts', '/admin/whatsapp-setup']) },
+    ],
+  },
+  {
+    group: 'Grow',
+    items: [
+      { label: 'Website', icon: Globe, tabs: [
+        { href: '/admin/website', label: 'Pages', page: 'website' },
+        { href: '/admin/seo', label: 'SEO', page: 'website' },
+        { href: '/admin/keywords', label: 'Keywords', page: 'social' },
+      ] },
+      { label: 'Google', icon: Search, tabs: one('/admin/google', 'Google', 'social') },
+      { label: 'Facebook & Instagram', icon: AtSign, badge: 'social', tabs: one('/admin/social', 'Facebook & Instagram', 'social') },
+      { label: 'Brand Studio', icon: Megaphone, tabs: one('/admin/brand', 'Brand Studio', 'brand') },
+    ],
+  },
+  {
+    group: 'Money',
+    items: [
+      { label: 'Marketing spend', icon: IndianRupee, tabs: one('/admin/spend', 'Marketing spend', 'payments') },
     ],
   },
   {
     group: 'Network',
     items: [
-      { href: '/admin/leads', label: 'Leads inbox', page: 'leads', icon: UserPlus, phone: true },
-      { href: '/admin/lead-sources', label: 'Lead sources', page: 'leads', icon: Waypoints },
-      { href: '/admin/contacts', label: 'All contacts', page: 'leads', icon: BookUser },
-      { href: '/admin/keywords', label: 'Keywords', page: 'social', icon: Tags },
-      { href: '/admin/brand', label: 'Brand Studio', page: 'brand', icon: Megaphone },
-      { href: '/admin/whatsapp', label: 'WhatsApp', page: 'wa', icon: MessageCircle, match: ['/admin/broadcasts', '/admin/whatsapp-setup'] },
-      { href: '/admin/social', label: 'Facebook & Instagram', page: 'social', icon: AtSign },
-      { href: '/admin/google', label: 'Google', page: 'social', icon: Search },
-      { href: '/admin/website', label: 'Manage website', page: 'website', icon: Globe },
-      { href: '/admin/seo', label: 'SEO (Dr Noori)', page: 'website', icon: Gauge },
-    ],
-  },
-  {
-    group: 'Field force',
-    items: [
-      { href: '/admin/chat', label: 'Chat', page: 'chat', icon: MessagesSquare, phone: true },
-      { href: '/admin/map', label: 'Live map', page: 'field', icon: MapPin },
-      { href: '/admin/activity', label: 'Agent activity', page: 'field', icon: Activity },
-      { href: '/admin/coverage', label: 'Panchayat coverage', page: 'field', icon: Grid2x2Check, match: ['/admin/panchayats'] },
-      { href: '/admin/field-surveys', label: 'Field mapping', page: 'field', icon: Route },
-      { href: '/admin/hoardings', label: 'Hoardings', page: 'hoardings', icon: Signpost },
-      { href: '/admin/leave', label: 'Team attendance', page: 'field', icon: CalendarCheck },
-      { href: '/admin/agents', label: 'Field agents', page: 'field', icon: Smartphone },
-      { href: '/admin/app', label: 'Field app', page: 'everyone', icon: Download },
-      { href: '/admin/assignments', label: 'Block assignments', page: 'field', icon: ClipboardList },
-    ],
-  },
-  {
-    group: 'Money & growth',
-    items: [
-      { href: '/admin/payments', label: 'Payments', page: 'payments', icon: Wallet },
-      { href: '/admin/spend', label: 'Marketing spend', page: 'payments', icon: IndianRupee },
-      { href: '/admin/reports', label: 'Analytics', page: 'analytics', icon: BarChart3 },
+      { label: 'Partners', icon: Users, phone: true, tabs: [
+        { href: '/admin/partners', label: 'Partners', page: 'partners' },
+        { href: '/admin/referrals', label: 'Referrals', page: 'referrals', match: ['/admin/hospital-crm', '/admin/desk'] },
+        { href: '/admin/calls', label: 'Daily calls', page: 'calls' },
+        { href: '/admin/pipeline', label: 'Pipeline', page: 'partners' },
+        { href: '/admin/duplicates', label: 'Duplicates', page: 'partners' },
+      ] },
+      { label: 'Camps', icon: Tent, tabs: [
+        { href: '/admin/camps', label: 'Health camps', page: 'camps' },
+        { href: '/admin/surveys', label: 'Surveys', page: 'analytics' },
+        { href: '/admin/games', label: 'QR games', page: 'camps' },
+      ] },
+      { label: 'Field team', icon: MapPin, tabs: [
+        { href: '/admin/map', label: 'Live map', page: 'field' },
+        { href: '/admin/activity', label: 'Activity', page: 'field' },
+        { href: '/admin/coverage', label: 'Coverage', page: 'field', match: ['/admin/panchayats'] },
+        { href: '/admin/field-surveys', label: 'Field mapping', page: 'field' },
+        { href: '/admin/assignments', label: 'Assignments', page: 'field' },
+        { href: '/admin/leave', label: 'Attendance', page: 'field' },
+        { href: '/admin/hoardings', label: 'Hoardings', page: 'hoardings' },
+        { href: '/admin/agents', label: 'Agents', page: 'field' },
+        { href: '/admin/app', label: 'App', page: 'everyone' },
+      ] },
     ],
   },
   {
     group: 'Settings',
     items: [
-      { href: '/admin/departments', label: 'Departments & doctors', page: 'departments', icon: Building2 },
-      { href: '/admin/users', label: 'Users & roles', page: 'users', icon: ShieldCheck },
-      { href: '/admin/audit', label: 'Activity log', page: 'admin', icon: History },
-      { href: '/admin/sync', label: 'Sync health', page: 'admin', icon: RefreshCw },
-      { href: '/admin/platform', label: 'Organisations', page: 'platform', icon: Landmark },
+      { label: 'Departments & doctors', icon: Building2, tabs: one('/admin/departments', 'Departments & doctors', 'departments') },
+      { label: 'Users & roles', icon: ShieldCheck, tabs: one('/admin/users', 'Users & roles', 'users') },
+      { label: 'Activity log', icon: History, tabs: [
+        { href: '/admin/audit', label: 'Activity', page: 'admin' },
+        { href: '/admin/sync', label: 'Sync health', page: 'admin' },
+      ] },
+      { label: 'Organisations', icon: Landmark, tabs: one('/admin/platform', 'Organisations', 'platform') },
     ],
   },
+];
+
+/** Pages kept, with their data, but out of the menu: open by their address only. */
+const OFF_MENU: NavTab[] = [
+  { href: '/admin/payments', label: 'Payments', page: 'payments' },
+  { href: '/admin/reports', label: 'Analytics', page: 'analytics' },
 ];
 
 // Desktop sidebar collapsed/expanded — remembered per browser.
@@ -152,12 +181,10 @@ function useOpenGroups(): [Set<string> | null, (g: string, open: boolean) => voi
   return [open, set];
 }
 
-function isActive(pathname: string, item: NavItem): boolean {
-  if (pathname === item.href || pathname.startsWith(item.href + '/')) {
-    // /admin/sync/dlq still highlights Sync; but /admin/pipeline must not swallow /admin/referrals
-    return true;
-  }
-  return (item.match ?? []).some((m) => pathname.startsWith(m));
+function tabActive(pathname: string, tab: NavTab): boolean {
+  // /admin/sync/dlq still opens Sync health; /admin/pipeline must not swallow /admin/referrals.
+  if (pathname === tab.href || pathname.startsWith(tab.href + '/')) return true;
+  return (tab.match ?? []).some((m) => pathname.startsWith(m));
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -224,22 +251,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     else setRailOpen((o) => !o);
   };
 
+  // Chat: everyone who signs in to the CRM (Team and one-to-one chats; the office chats need field access, decided by the API).
+  // Team board: office roles by default; an admin can change it in Users & roles.
+  // Improve: admins and marketing managers (same rule as the API).
+  const allowed = useCallback((page: Gate) => (page === 'everyone' ? !!access : page === 'platform' ? !!access?.isPlatformOwner : page === 'admin' ? !!access?.isAdmin
+    : page === 'ai' ? !!access && (access.isAdmin || access.role === 'MarketingManager')
+    : page === 'chat' ? !!access
+      // Leads: whoever works the Referral desk or WhatsApp (same rule as the API).
+      : page === 'leads' || page === 'wa' ? canView(access, 'desk') || canView(access, 'whatsapp')
+        // Referrals: the front desk and the pipeline are one board now.
+        : page === 'referrals' ? canView(access, 'desk') || canView(access, 'pipeline')
+          // Brand Studio: whoever works on social posts, and whoever approves medical content (the doctor).
+          : page === 'brand' ? canView(access, 'social') || (access?.pages?.website_review ?? 0) >= 2
+          : canView(access, page)), [access]);
+
   const groups = useMemo(() => NAV.map((g) => ({
     group: g.group,
-    // Chat: everyone who signs in to the CRM (Team and one-to-one chats; the office chats need field access, decided by the API).
-    // Team board: office roles by default; an admin can change it in Users & roles.
-    // Vita marketing autonomous agents: admins and marketing managers (same rule as the API).
-    items: g.items.filter((i) => (i.page === 'everyone' ? !!access : i.page === 'platform' ? !!access?.isPlatformOwner : i.page === 'admin' ? !!access?.isAdmin
-      : i.page === 'ai' ? !!access && (access.isAdmin || access.role === 'MarketingManager')
-      : i.page === 'chat' ? !!access
-        // Leads: whoever works the Referral desk or WhatsApp (same rule as the API).
-        : i.page === 'leads' || i.page === 'wa' ? canView(access, 'desk') || canView(access, 'whatsapp')
-          // Referrals: the front desk and the pipeline are one board now.
-          : i.page === 'referrals' ? canView(access, 'desk') || canView(access, 'pipeline')
-            // Brand Studio: whoever works on social posts, and whoever approves medical content (the doctor).
-            : i.page === 'brand' ? canView(access, 'social') || (access?.pages?.website_review ?? 0) >= 2
-            : canView(access, i.page))),
-  })).filter((g) => g.items.length > 0), [access]);
+    items: g.items.flatMap((i): ShownItem[] => {
+      const tabs = i.tabs.filter((tab) => allowed(tab.page));
+      return tabs.length ? [{ ...i, tabs, href: tabs[0].href }] : [];
+    }),
+  })).filter((g) => g.items.length > 0), [allowed]);
 
   const allowedItems = groups.flatMap((g) => g.items);
 
@@ -296,13 +328,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [refreshUnread]);
   useEffect(() => () => { if (unreadTimer.current) clearTimeout(unreadTimer.current); }, []);
   useLiveEvents(noop, undefined, onChatPing, onNotify);
-  const current = allowedItems.find((i) => isActive(pathname, i));
+  const current = allowedItems.find((i) => i.tabs.some((tab) => tabActive(pathname, tab)));
+  const currentTab = current?.tabs.find((tab) => tabActive(pathname, tab));
+  const offMenu = OFF_MENU.find((tab) => tabActive(pathname, tab));
+  const badgeOf = (i: ShownItem) => (i.badge === 'chat' ? chatUnread : i.badge === 'social' ? socialUnread : i.badge === 'leads' ? leadsUnread : 0);
   const phoneItems = allowedItems.filter((i) => i.phone).slice(0, 4);
   const moreItems = allowedItems.filter((i) => !phoneItems.includes(i));
 
   // Opening a page this role can't see → send them to the first page they can.
-  const blocked = !!access && !current && pathname !== '/admin' && allowedItems.length > 0
-    && NAV.some((g) => g.items.some((i) => isActive(pathname, i)));
+  const hereTab = [...NAV.flatMap((g) => g.items.flatMap((i) => i.tabs)), ...OFF_MENU].find((tab) => tabActive(pathname, tab));
+  const blocked = !!access && !!hereTab && !allowed(hereTab.page) && allowedItems.length > 0;
   useEffect(() => {
     if (blocked) router.replace(allowedItems[0].href);
   }, [blocked, allowedItems, router]);
@@ -353,7 +388,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {groups.map((g) => {
           const here = g.items.includes(current as never);
           const isOpen = here || (openGroups ? openGroups.has(g.group) : g.group === 'Overview');
-          const waiting = g.items.reduce((n, i) => n + (i.page === 'chat' ? chatUnread : i.page === 'social' ? socialUnread : i.page === 'leads' ? leadsUnread : 0), 0);
+          const waiting = g.items.reduce((n, i) => n + badgeOf(i), 0);
           const id = `nav-${g.group.replace(/\W+/g, '-').toLowerCase()}`;
           return (
             <div className={`crm-nav-group${isOpen ? '' : ' is-shut'}${here ? ' is-here' : ''}`} key={g.group}>
@@ -372,9 +407,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <Link key={item.href} href={item.href} className="crm-nav-item" aria-current={active ? 'page' : undefined} title={item.label}>
                     <Icon size={18} strokeWidth={2} aria-hidden />
                     <span className="crm-nav-text">{item.label}</span>
-                    {item.page === 'chat' && chatUnread > 0 && <span className="crm-nav-badge" aria-label={`${chatUnread} unread`}>{chatUnread > 99 ? '99+' : chatUnread}</span>}
-                    {item.page === 'social' && socialUnread > 0 && <span className="crm-nav-badge is-lead" aria-label={`${socialUnread} unread`}>{socialUnread > 99 ? '99+' : socialUnread}</span>}
-                    {item.page === 'leads' && leadsUnread > 0 && <span className="crm-nav-badge is-lead" aria-label={`${leadsUnread} new`}>{leadsUnread > 99 ? '99+' : leadsUnread}</span>}
+                    {badgeOf(item) > 0 && <span className={`crm-nav-badge${item.badge === 'chat' ? '' : ' is-lead'}`} aria-label={`${badgeOf(item)} ${item.badge === 'leads' ? 'new' : 'unread'}`}>{badgeOf(item) > 99 ? '99+' : badgeOf(item)}</span>}
                   </Link>
                 );
               })}
@@ -397,22 +430,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </nav>
 
       <div className="crm-main">
-        {/* Desktop top bar: where you are, Vita, messages, notifications, you. */}
+        {/* Desktop top bar: where you are, messages, notifications, you. */}
         <header className="crm-topnav">
           <nav className="crm-crumbs" aria-label="Breadcrumb">
             <span>{groups.find((g) => g.items.includes(current as never))?.group ?? 'NexEagle'}</span>
             <ChevronRight size={14} aria-hidden />
-            <strong>{current?.label ?? 'Dashboard'}</strong>
+            <strong>{current?.label ?? offMenu?.label ?? 'Today'}</strong>
+            {current && currentTab && current.tabs.length > 1 && <><ChevronRight size={14} aria-hidden /><span>{currentTab.label}</span></>}
           </nav>
           <span style={{ flex: 1 }} />
-          {canView(access, 'analytics') && (
-            <button type="button" className="crm-vita-btn" onClick={() => openVita('vita')} title="Ask Vita, the market analyst">
-              <Image src="/brand/vita/wave.webp" alt="" width={34} height={34} unoptimized />
-              <span><strong>Ask Vita</strong><small>Market analyst</small></span>
-            </button>
-          )}
           {chatAllowed && (
-            <button type="button" className="crm-top-icon" onClick={() => openVita('messages')} aria-label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} title="Messages">
+            <button type="button" className="crm-top-icon" onClick={() => openMessages()} aria-label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} title="Messages">
               <MessagesSquare size={19} aria-hidden />
               {chatUnread > 0 && <span className="nt-count">{chatUnread > 99 ? '99+' : chatUnread}</span>}
             </button>
@@ -427,15 +455,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="crm-topbar">
           <Image src="/brand/nexeagle-mark.png" alt="NexEagle" width={34} height={34} className="crm-brand-mark" style={{ width: 34, height: 34 }} priority unoptimized />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: '#aeb7ca', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>NexEagle · {access?.orgFirst === false ? orgName() : 'Glisan Akbari SuperSpeciality'}</span>
-            <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700, fontSize: 16 }}>{current?.label ?? 'Dashboard'}</span>
+            <span style={{ fontSize: 12, color: '#aeb7ca', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>NexEagle · {orgName()}</span>
+            <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700, fontSize: 16 }}>{current?.label ?? offMenu?.label ?? 'Today'}</span>
           </div>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }} className="crm-top-bell">
-            {canView(access, 'analytics') && (
-              <button type="button" className="crm-icon-btn crm-vita-mini" onClick={() => openVita('vita')} aria-label="Ask Vita, the market analyst">
-                <Image src="/brand/vita/wave.webp" alt="" width={30} height={30} unoptimized />
-              </button>
-            )}
             <NotificationBell placement="inline" />
           </span>
           <button type="button" className="crm-icon-btn" onClick={handleLogout} aria-label="Sign out">
@@ -443,10 +466,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </button>
         </div>
 
+        {current && current.tabs.length > 1 && (
+          <div className="crm-section">
+            <nav className="crm-tabs crm-section-tabs" aria-label={current.label}>
+              {current.tabs.map((tab) => (
+                <Link key={tab.href} href={tab.href} className="crm-tab" aria-current={tab === currentTab ? 'page' : undefined}>{tab.label}</Link>
+              ))}
+            </nav>
+          </div>
+        )}
         {children}
       </div>
 
-      <VitaChat />
+      <MessagesDrawer />
       <NotificationPopups />
       <CallLayer />
 
@@ -456,7 +488,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           return (
             <Link key={item.href} href={item.href} aria-current={current === item ? 'page' : undefined}>
               <Icon size={22} aria-hidden />
-              {item.label.replace('Command centre', 'Home').replace('Referral pipeline', 'Pipeline').replace('Referral desk', 'Desk').replace('Daily calls', 'Calls')}
+              {item.label}
             </Link>
           );
         })}

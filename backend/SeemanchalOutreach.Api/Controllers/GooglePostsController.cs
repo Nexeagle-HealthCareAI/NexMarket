@@ -29,7 +29,7 @@ namespace SeemanchalOutreach.Api.Controllers
     public class GPostSettingsDto { public bool? On { get; set; } public List<int>? Days { get; set; } public string? Time { get; set; } }
 
     /// <summary>
-    /// Google → Posts: two posts a week on the doctor's Business Profile. Vita plans and writes them; the doctor approves
+    /// Google → Posts: two posts a week on the doctor's Business Profile. Claude plans and writes them; the doctor approves
     /// (Website: review); Social → Publish puts them up at the set time with the card made in the browser.
     /// </summary>
     [ApiController]
@@ -171,7 +171,7 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(await ViewAsync(ct));
         }
 
-        /// <summary>Vita writes (or rewrites) the card's words and the post.</summary>
+        /// <summary>Claude writes (or rewrites) the card's words and the post.</summary>
         [HttpPost("{id:guid}/draft")]
         public async Task<IActionResult> Draft(Guid id, CancellationToken ct)
         {
@@ -247,7 +247,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var posts = _svc.All();
             var p = posts.FirstOrDefault(x => x.Id == id);
             if (p == null) return NotFound();
-            if (p.Status is not ("waiting" or "sent_back" or "failed")) return BadRequest(new { message = p.Status == "planned" ? "Vita hasn't written it yet." : "It's already approved." });
+            if (p.Status is not ("waiting" or "sent_back" or "failed")) return BadRequest(new { message = p.Status == "planned" ? "The AI hasn't written it yet." : "It's already approved." });
             var hub = p.HubPostId == null ? null : await _db.SocialHubPosts.FirstOrDefaultAsync(h => h.Id == p.HubPostId, ct);
             if (hub == null || string.IsNullOrWhiteSpace(hub.Body)) return BadRequest(new { message = "Write the post first." });
             if (hub.MediaKey == null) return BadRequest(new { message = "Make the card first." });

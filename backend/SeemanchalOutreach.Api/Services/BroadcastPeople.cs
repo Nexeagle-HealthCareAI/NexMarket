@@ -41,7 +41,7 @@ namespace SeemanchalOutreach.Api.Services
     {
         public static readonly (string Code, string Label)[] Groups =
         {
-            ("partners", "Partners"), ("camp", "Health camp people"), ("referred", "Referred patients"), ("cards", "Health card holders"), ("enquiries", "Enquiries"),
+            ("partners", "Partners"), ("camp", "Health camp people"), ("referred", "Referred patients"), ("enquiries", "Enquiries"),
             ("uploaded", "Uploaded lists"),
         };
 
@@ -100,12 +100,6 @@ namespace SeemanchalOutreach.Api.Services
                     var (b, d) = at(r.PanchayatId);
                     rows.Add(new BroadcastRow("r:" + r.ClientId, r.PatientName, r.ClientPhone, "referred", r.PanchayatId, b ?? r.Block, d ?? r.District));
                 }
-            }
-            if (groups.Contains("cards"))
-            {
-                foreach (var h in await db.HealthCards.AsNoTracking().Where(h => h.Phone != null && h.Status != "cancelled")
-                             .Select(h => new { h.Id, h.HolderName, h.Phone, h.Block, h.District }).ToListAsync(ct))
-                    rows.Add(new BroadcastRow("h:" + h.Id, h.HolderName, h.Phone, "cards", null, h.Block, h.District));
             }
             if (groups.Contains("enquiries"))
             {

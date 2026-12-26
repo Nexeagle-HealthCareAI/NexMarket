@@ -95,7 +95,7 @@ namespace SeemanchalOutreach.Api.Services
     }
 
     /// <summary>
-    /// Google posts: two a week on the doctor's Business Profile, planned from the season, written by Vita, approved by
+    /// Google posts: two a week on the doctor's Business Profile, planned from the season, written by Claude, approved by
     /// the doctor, then published by Social → Publish at the set time. The card and the 8-second animation are made in
     /// the browser from the post's own words and uploaded with it; the animation also goes to the profile's videos.
     /// </summary>
@@ -189,7 +189,7 @@ namespace SeemanchalOutreach.Api.Services
             return added;
         }
 
-        /// <summary>Vita writes the card's words and the post, and the post waits for the doctor. Throws when the AI fails.</summary>
+        /// <summary>Claude writes the card's words and the post, and the post waits for the doctor. Throws when the AI fails.</summary>
         public async Task<GPost> DraftAsync(Guid id, string by, CancellationToken ct)
         {
             var posts = All();
@@ -281,7 +281,7 @@ namespace SeemanchalOutreach.Api.Services
     }
 
     /// <summary>
-    /// Every ten minutes, where Google posts are switched on: keeps two weeks of posts planned, has Vita write the next one
+    /// Every ten minutes, where Google posts are switched on: keeps two weeks of posts planned, has Claude write the next one
     /// that is due within ten days (one per run, to go easy on the AI), and follows approved posts until they are live.
     /// </summary>
     public class GooglePostsWorker : BackgroundService

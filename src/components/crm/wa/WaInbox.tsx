@@ -188,7 +188,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
   const [tplOpen, setTplOpen] = useState(false);
-  const [vita, setVita] = useState<{ busy: boolean; note?: string; tone?: 'ok' | 'warn' | 'bad' } | null>(null);
+  const [hint, setHint] = useState<{ busy: boolean; note?: string; tone?: 'ok' | 'warn' | 'bad' } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const count = useRef(0);
   const clock = useNow(60000);
@@ -219,20 +219,20 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
     setBusy(true);
     try { await fn(); await load(); onChanged(); if (ok) toast(ok); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
-  const send = () => act(async () => { await crm.post(`/api/v1/whatsapp/conversations/${enc}/text`, { text: text.trim() }); setText(''); setVita(null); });
-  /** Vita writes a reply into the box; the person reads, edits and sends it. */
-  const askVita = async () => {
-    setVita({ busy: true });
+  const send = () => act(async () => { await crm.post(`/api/v1/whatsapp/conversations/${enc}/text`, { text: text.trim() }); setText(''); setHint(null); });
+  /** The assistant writes a reply into the box; the person reads, edits and sends it. */
+  const suggestReply = async () => {
+    setHint({ busy: true });
     try {
       const r = await crm.post<{ kind: string; reply?: string | null; why?: string | null }>(`/api/v1/whatsapp/conversations/${enc}/suggest`);
       if (r.reply) {
-        if (text.trim() && !window.confirm('Replace what you have typed with Vita’s draft?')) { setVita(null); return; }
+        if (text.trim() && !window.confirm('Replace what you have typed with the suggested reply?')) { setHint(null); return; }
         setText(r.reply);
-        setVita({ busy: false, tone: r.kind === 'emergency' ? 'bad' : r.kind === 'holding' ? 'warn' : 'ok',
-          note: r.kind === 'reply' ? 'Vita’s draft, from the hospital’s records. Check it, edit if needed, then send.' : r.why ?? undefined });
+        setHint({ busy: false, tone: r.kind === 'emergency' ? 'bad' : r.kind === 'holding' ? 'warn' : 'ok',
+          note: r.kind === 'reply' ? 'Suggested by the assistant, from the approved replies. Check it, edit if needed, then send.' : r.why ?? undefined });
         setTimeout(() => document.getElementById('wa-input')?.focus(), 0);
-      } else setVita({ busy: false, tone: 'warn', note: r.why ?? 'Vita has no answer for this one. Please reply yourself.' });
-    } catch (e) { setVita({ busy: false, tone: 'bad', note: friendlyError(e) }); }
+      } else setHint({ busy: false, tone: 'warn', note: r.why ?? 'No suggestion for this one. Please reply yourself.' });
+    } catch (e) { setHint({ busy: false, tone: 'bad', note: friendlyError(e) }); }
   };
   const patch = (body: Record<string, unknown>, ok: string) => act(() => crm.patch(`/api/v1/whatsapp/conversations/${enc}`, body), ok);
 
@@ -318,11 +318,11 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
             <>
               <div className="ld-modes"><span className="ld-window"><Clock size={13} aria-hidden /> Reply window closes in {mins(closesIn)}</span>
                 <button type="button" className="nt-link" style={{ marginLeft: 8 }} onClick={() => setTplOpen(true)}><FileText size={13} aria-hidden /> Template</button>
-                <button type="button" className="wa-vita-btn" disabled={vita?.busy} onClick={() => void askVita()}><Sparkles size={13} aria-hidden /> {vita?.busy ? 'Vita is writing…' : 'Ask Vita for a reply'}</button></div>
-              {vita?.note && (
-                <div className={`wa-vita-note is-${vita.tone ?? 'ok'}`} role="status">
-                  <Sparkles size={14} aria-hidden /><span>{vita.note}</span>
-                  <button type="button" aria-label="Dismiss" onClick={() => setVita(null)}><X size={14} /></button>
+                <button type="button" className="wa-vita-btn" disabled={hint?.busy} onClick={() => void suggestReply()}><Sparkles size={13} aria-hidden /> {hint?.busy ? 'Writing…' : 'Suggest a reply'}</button></div>
+              {hint?.note && (
+                <div className={`wa-vita-note is-${hint.tone ?? 'ok'}`} role="status">
+                  <Sparkles size={14} aria-hidden /><span>{hint.note}</span>
+                  <button type="button" aria-label="Dismiss" onClick={() => setHint(null)}><X size={14} /></button>
                 </div>
               )}
               <div className="ch-compose-row">
