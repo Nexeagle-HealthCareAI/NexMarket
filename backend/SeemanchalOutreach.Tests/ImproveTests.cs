@@ -151,5 +151,42 @@ namespace SeemanchalOutreach.Tests
             Assert.Equal(("12", "kept"), (saved.After, saved.Status));
             Assert.NotNull(await imp.ResultAsync(change.Id, null, "maybe", null, "admin", default));
         }
-    }
+    
+        [Fact]
+        public async Task The_desk_rules_come_in_as_version_one_and_an_approved_change_reaches_the_desk()
+        {
+            var s = new Settings();
+            var imp = Make(s);
+            var (b, err) = await imp.ImportAsync(DeskKey, "admin", default);
+            Assert.Null(err);
+            Assert.Equal(1, b!.Active!.N);
+            Assert.Equal(ClaudeDeskRules.Default.Trim(), b.Active.Text);
+            Assert.False(imp.Drifted(imp.Playbooks().Single()));
+            Assert.NotNull((await imp.ImportAsync(DeskKey, "admin", default)).Error);   // already matches
+
+            var text2 = ClaudeDeskRules.Default.Trim() + "\n- Ask one question at a time.";
+            await imp.ProposeAsync(DeskKey, null, null, text2, "evidence", "claude", "claude", default);
+            Assert.Equal(ClaudeDeskRules.Default, ClaudeDeskSettings.Load(s).RulesText);   // not live until approved
+            Assert.Null(await imp.DecideAsync(DeskKey, 2, "approve", "admin", default));
+            Assert.Equal(text2, ClaudeDeskSettings.Load(s).RulesText);
+            Assert.Null(await imp.DecideAsync(DeskKey, 1, "rollback", "admin", default));
+            Assert.Equal(ClaudeDeskRules.Default.Trim(), ClaudeDeskSettings.Load(s).RulesText);
+
+            var desk = ClaudeDeskSettings.Load(s); desk.Rules = "edited by hand on the desk page"; await desk.SaveAsync(s, "x", default);
+            Assert.True(imp.Drifted(imp.Playbooks().Single()));
+            Assert.NotNull((await imp.ImportAsync("review-replies", "admin", default)).Error);
+        }
+
+        [Fact]
+        public void History_merge_keeps_the_newest_figures_for_a_day_in_date_order()
+        {
+            var a = new DayStat("2026-12-20", 10, 9, 2, 1, 0, 12, 5, 2, 400, 300, 8, 0);
+            var b = new DayStat("2026-12-19", 7, 7, 1, 1, 0, 9, null, null, null, null, 5, 0);
+            var a2 = a with { Arrived = 2 };
+            var m = Merge(new[] { a, b }, new[] { a2 });
+            Assert.Equal(new[] { "2026-12-19", "2026-12-20" }, m.Select(d => d.Day));
+            Assert.Equal(2, m[1].Arrived);
+            Assert.Equal(3, Merge(Enumerable.Range(1, 9).Select(i => b with { Day = $"2026-12-0{i}" }), Array.Empty<DayStat>(), keep: 3).Count);
+        }
+}
 }

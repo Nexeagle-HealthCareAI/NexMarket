@@ -38,7 +38,20 @@ namespace SeemanchalOutreach.Api.Controllers
             active = b.Active == null ? null : new { b.Active.N, b.Active.At, b.Active.DecidedBy, b.Active.DecidedAt, chars = b.Active.Text.Length },
             proposed = b.Proposed == null ? null : new { b.Proposed.N, b.Proposed.Why, b.Proposed.By, b.Proposed.Via, b.Proposed.At },
             versions = b.Versions.Count,
+            drifted = _improve.Drifted(b),
         }));
+
+        /// <summary>Saved daily figures, oldest first, for the trend.</summary>
+        [HttpGet("history")]
+        public IActionResult History([FromQuery] int days = 60)
+        {
+            var from = AttendanceService.TodayIst.AddDays(-Math.Clamp(days, 7, 400)).ToString("yyyy-MM-dd");
+            return Ok(_improve.History().Where(d => string.CompareOrdinal(d.Day, from) >= 0));
+        }
+
+        /// <summary>Fills in missing days now (the nightly job does this after 1 am).</summary>
+        [HttpPost("history/refresh")]
+        public async Task<IActionResult> RefreshHistory(CancellationToken ct) => Ok(new { days = await _improve.SnapshotAsync(ct) });
 
         /// <summary>One playbook with every version; jobs read the active text from here at the start of each run.</summary>
         [HttpGet("playbooks/{key}")]
@@ -46,7 +59,23 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var b = _improve.Playbooks().FirstOrDefault(x => x.Key == key);
             if (b == null) return NotFound(new { message = "No playbook with that key." });
-            return Ok(new { b.Key, b.Title, b.Area, active = b.Active, proposed = b.Proposed, versions = b.Versions.OrderByDescending(v => v.N) });
+            return Ok(new { b.Key, b.Title, b.Area, active = b.Active, proposed = b.Proposed, versions = b.Versions.OrderByDescending(v => v.N), drifted = _improve.Drifted(b) });
+        }
+
+        /// <summary>Brings in the WhatsApp desk's current rules as the version in use (a person in NexMarket only).</summary>
+        [HttpPost("playbooks/{key}/import")]
+        public async Task<IActionResult> Import(string key, CancellationToken ct)
+        {
+            if (Deny() is { } no) return no;
+            var (b, err) = await _improve.ImportAsync(key, Me, ct);
+            return err == null ? Ok(new { b!.Key, active = b.Active?.N }) : BadRequest(new { message = err });
+        }
+
+        private IActionResult? Deny()
+        {
+            if (Via == "claude") return StatusCode(403, new { message = "Claude can propose playbook changes but not approve, reject or roll them back. A person does that in NexMarket under Improve." });
+            if (!User.IsAdmin() && RoleChecks.CanonicalDashboardRole(User.RoleOf()) != RoleChecks.MarketingManager) return StatusCode(403, new { message = "Only an admin or the marketing manager can decide on playbooks." });
+            return null;
         }
 
         /// <summary>Anyone with access, Claude included, may propose. It goes live only when a person approves it.</summary>
@@ -62,8 +91,7 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpPost("playbooks/{key}/decide")]
         public async Task<IActionResult> Decide(string key, [FromBody] PlaybookDecideDto dto, CancellationToken ct)
         {
-            if (Via == "claude") return StatusCode(403, new { message = "Claude can propose playbook changes but not approve, reject or roll them back. A person does that in NexMarket under Improve." });
-            if (!User.IsAdmin() && RoleChecks.CanonicalDashboardRole(User.RoleOf()) != RoleChecks.MarketingManager) return StatusCode(403, new { message = "Only an admin or the marketing manager can decide on playbooks." });
+            if (Deny() is { } no) return no;
             var action = (dto.Action ?? "").Trim().ToLowerInvariant();
             if (action is not ("approve" or "reject" or "rollback")) return BadRequest(new { message = "Action must be approve, reject or rollback." });
             var err = await _improve.DecideAsync(key, dto.N, action, Me, ct);

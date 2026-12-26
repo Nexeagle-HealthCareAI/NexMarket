@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SeemanchalOutreach.Application.Interfaces;
 
@@ -258,7 +260,103 @@ namespace SeemanchalOutreach.Api.Services
             }
             v.DecidedBy = by; v.DecidedAt = DateTime.UtcNow;
             await SavePlaybooksAsync(list, by, ct);
+            if (action != "reject") await ApplyAsync(b, by, ct);
             return null;
+        }
+
+        /// <summary>The WhatsApp desk (Memo) answers patients with these rules: the playbook's version in use is written into the desk's settings.</summary>
+        public const string DeskKey = "whatsapp-replies";
+
+        /// <summary>Puts a playbook's version in use where its job reads it, so the change takes effect on the job's next run.</summary>
+        private async Task ApplyAsync(Playbook b, string by, CancellationToken ct)
+        {
+            if (b.Key != DeskKey || b.Active == null) return;
+            var desk = ClaudeDeskSettings.Load(_app);
+            desk.Rules = b.Active.Text;
+            desk.ChangedAt = DateTime.UtcNow;
+            await desk.SaveAsync(_app, by, ct);
+        }
+
+        /// <summary>Whether a playbook's text in use differs from what its job reads (someone edited the desk rules directly).</summary>
+        public bool Drifted(Playbook b) => b.Key == DeskKey && b.Active != null && ClaudeDeskSettings.Load(_app).RulesText.Trim() != b.Active.Text.Trim();
+
+        /// <summary>Brings in rules that are already in use (the WhatsApp desk's) as version 1, in use: nothing changes for patients.</summary>
+        public async Task<(Playbook? Book, string? Error)> ImportAsync(string key, string by, CancellationToken ct)
+        {
+            if (key != DeskKey) return (null, "Only the WhatsApp desk rules can be brought in.");
+            var list = Playbooks();
+            var b = list.FirstOrDefault(x => x.Key == key);
+            var text = ClaudeDeskSettings.Load(_app).RulesText.Trim();
+            if (b?.Active?.Text.Trim() == text) return (null, "The playbook already matches the desk rules.");
+            if (b == null) { b = new Playbook { Key = key, Title = "WhatsApp replies (Memo)", Area = "whatsapp" }; list.Add(b); }
+            foreach (var a in b.Versions.Where(x => x.Status == "active")) a.Status = "retired";
+            b.Versions.Add(new PlaybookVersion
+            {
+                N = b.Versions.Count == 0 ? 1 : b.Versions.Max(x => x.N) + 1, Text = text, Status = "active", By = by, Via = "crm",
+                Why = "The rules the WhatsApp desk uses now, brought in as they are.", DecidedBy = by, DecidedAt = DateTime.UtcNow,
+            });
+            await SavePlaybooksAsync(list, by, ct);
+            return (b, null);
+        }
+
+        // ── Daily history ──
+
+        public const string HistoryKey = "improve.history";
+
+        /// <summary>One day's figures, saved each night so the trend has history (Meta spend included, which is otherwise only read live).</summary>
+        public sealed record DayStat(string Day, int Leads, int Replied, int Booked, int Arrived, int Admitted, double? MedianReplyMinutes,
+            int? LateCallbacks, int? ChatsWaiting, decimal? GoogleAds, decimal? Meta, int AdLeads, int AdArrived);
+
+        public List<DayStat> History()
+        {
+            var raw = _app.Get(HistoryKey);
+            if (string.IsNullOrWhiteSpace(raw)) return new();
+            try { return JsonSerializer.Deserialize<List<DayStat>>(raw, Json) ?? new(); } catch (JsonException) { return new(); }
+        }
+
+        public static List<DayStat> Merge(IEnumerable<DayStat> old, IEnumerable<DayStat> add, int keep = 400) =>
+            old.Concat(add).GroupBy(d => d.Day).Select(g => g.Last()).OrderBy(d => d.Day).TakeLast(keep).ToList();
+
+        /// <summary>Saves yesterday (with call backs, chats and Meta spend as of now) and fills up to 28 missing days before it from leads alone.
+        /// Lead figures are each day's cohort as it stands now, so recent days keep filling in; they are re-saved for 7 days.</summary>
+        public async Task<int> SnapshotAsync(CancellationToken ct)
+        {
+            var yesterday = AttendanceService.TodayIst.AddDays(-1);
+            var hist = History();
+            var have = hist.ToDictionary(d => d.Day);
+            var days = Enumerable.Range(0, 28).Select(i => yesterday.AddDays(-i))
+                .Where(d => !have.ContainsKey(D(d)) || d >= yesterday.AddDays(-6)).OrderBy(d => d).ToList();
+            if (days.Count == 0) return 0;
+            var first = days[0];
+            var rows = await _db.Leads.AsNoTracking().Where(l => l.CreatedAt >= Utc(first) && l.CreatedAt < Utc(yesterday.AddDays(1)))
+                .Select(l => new LeadRow(l.Source, l.Status, l.CreatedAt, l.FirstResponseAt, l.VisitOn)).ToListAsync(ct);
+            var google = (await _db.ChannelMetrics.AsNoTracking().Where(m => m.Source == "google_ads" && m.Dimension == "" && m.Metric == "cost" && m.Date >= first && m.Date <= yesterday)
+                .Select(m => new { m.Date, m.Value }).ToListAsync(ct)).GroupBy(m => m.Date).ToDictionary(g => g.Key, g => Math.Round(g.Sum(x => x.Value)));
+            var add = new List<DayStat>();
+            foreach (var d in days)
+            {
+                var f = Figures(rows.Where(r => r.CreatedAt >= Utc(d) && r.CreatedAt < Utc(d.AddDays(1))).ToList(), d, d);
+                var ad = f.BySource.FirstOrDefault(s => s.Source == "ad");
+                var prev = have.GetValueOrDefault(D(d));
+                add.Add(new DayStat(D(d), f.Leads, f.Replied, f.Booked, f.Arrived, f.Admitted, f.MedianReplyMinutes,
+                    prev?.LateCallbacks, prev?.ChatsWaiting, google.TryGetValue(d, out var gv) ? gv : prev?.GoogleAds, prev?.Meta, ad?.Leads ?? 0, ad?.Arrived ?? 0));
+            }
+            // Yesterday's live figures: call backs late and chats waiting as of now, Meta spend for the day.
+            var y = add[^1];
+            if (y.Day == D(yesterday) && have.GetValueOrDefault(y.Day)?.LateCallbacks == null)
+            {
+                var utcNow = DateTime.UtcNow;
+                var late = await _db.Callbacks.AsNoTracking().CountAsync(c => c.Status == "open" && c.DueAt < utcNow, ct);
+                var since = utcNow.AddHours(-24);
+                var waiting = await _db.Leads.AsNoTracking().CountAsync(l => !l.OptOut && l.LastInboundAt != null && l.LastInboundAt > since && l.LastInboundAt < utcNow.AddMinutes(-30)
+                    && !_db.WaMessages.Any(m => m.Phone == l.Phone && m.Direction == "out" && m.CreatedAt > l.LastInboundAt), ct);
+                decimal? meta = null;
+                try { var (camps, _, err) = await _meta.AdsAsync(yesterday, yesterday, ct); if (err == null) meta = Math.Round(camps.Sum(c => c.Spend)); }
+                catch (Exception ex) { _log.LogInformation(ex, "Meta spend unavailable for the daily snapshot"); }
+                add[^1] = y with { LateCallbacks = late, ChatsWaiting = waiting, Meta = meta };
+            }
+            await _app.SetAsync(new Dictionary<string, string?> { [HistoryKey] = JsonSerializer.Serialize(Merge(hist, add), Json) }, Array.Empty<string>(), "system", ct);
+            return add.Count;
         }
 
         // ── Ledger ──
@@ -316,5 +414,44 @@ namespace SeemanchalOutreach.Api.Services
         public static List<LedgerEntry> Due(IEnumerable<LedgerEntry> list, DateOnly today) =>
             list.Where(e => e.Status == "open" && e.CheckOn != null && DateOnly.TryParseExact(e.CheckOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d <= today)
                 .OrderBy(e => e.CheckOn).ToList();
+    }
+}
+
+namespace SeemanchalOutreach.Api.Services
+{
+    /// <summary>Each night after 1 am (India time): saves yesterday's figures to the improvement history, once a day per organisation.</summary>
+    public class ImproveWorker : BackgroundService
+    {
+        public const string RanKey = "improve.snapshotOn";
+        private readonly IServiceScopeFactory _scopes;
+        private readonly ILogger<ImproveWorker> _log;
+        private readonly OrgDirectory _orgs;
+        public ImproveWorker(IServiceScopeFactory scopes, ILogger<ImproveWorker> log, OrgDirectory orgs) { _scopes = scopes; _log = log; _orgs = orgs; }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            try { await Task.Delay(TimeSpan.FromMinutes(4), stoppingToken); } catch (OperationCanceledException) { return; }
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    if (IstClock.NowIst.Hour >= 1)
+                    {
+                        var today = AttendanceService.TodayIst.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        await _orgs.ForEachAsync(async _ =>
+                        {
+                            using var scope = _scopes.CreateScope();
+                            var sp = scope.ServiceProvider;
+                            var app = sp.GetRequiredService<IAppSettings>();
+                            if (app.Get(RanKey) == today) return;
+                            await sp.GetRequiredService<Improve>().SnapshotAsync(stoppingToken);
+                            await app.SetAsync(new Dictionary<string, string?> { [RanKey] = today }, Array.Empty<string>(), "system", stoppingToken);
+                        });
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogInformation(ex, "Improvement snapshot failed"); }
+                try { await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); } catch (OperationCanceledException) { return; }
+            }
+        }
     }
 }
