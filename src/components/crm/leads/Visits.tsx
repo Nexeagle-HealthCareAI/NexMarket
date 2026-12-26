@@ -10,8 +10,9 @@ export interface VisitLead {
   visitOn?: string | null; visitTime?: string | null; visitDoctor?: string | null;
   remindedEveAt?: string | null; remindedMorningAt?: string | null;
 }
+export interface ReminderReply { at: string; status: string; reply?: string | null; repliedAt?: string | null; answer: 'yes' | 'no' | 'other' | 'none' }
 interface VisitsRes {
-  today: string; remindersOn: boolean; cameToday: number;
+  today: string; remindersOn: boolean; cameToday: number; reminders?: Record<string, ReminderReply>;
   comingToday: VisitLead[]; comingTomorrow: VisitLead[]; later: VisitLead[]; missed: VisitLead[];
 }
 
@@ -28,6 +29,17 @@ const came = (s: string) => s === 'arrived' || s === 'admitted';
 export function reminderNote(l: VisitLead): string {
   const sent = [l.remindedEveAt && 'evening before', l.remindedMorningAt && 'that morning'].filter(Boolean);
   return sent.length ? `Reminded ${sent.join(' and ')}` : 'Reminders: evening before and that morning';
+}
+
+/** What the person did with the last reminder: confirmed, asked for another day, wrote something, read it, or nothing yet. */
+function ReplyChip({ r }: { r?: ReminderReply }) {
+  if (!r) return null;
+  if (r.answer === 'yes') return <span className="vs-reply is-yes" title={r.reply ?? ''}>Said they’re coming</span>;
+  if (r.answer === 'no') return <span className="vs-reply is-no" title={r.reply ?? ''}>Can’t come: “{r.reply}”</span>;
+  if (r.answer === 'other') return <span className="vs-reply is-ask" title={r.reply ?? ''}>Replied: “{r.reply}”</span>;
+  if (r.status === 'read') return <span className="vs-reply">Read the reminder, no reply</span>;
+  if (r.status === 'failed') return <span className="vs-reply is-no">Reminder didn’t go</span>;
+  return <span className="vs-reply">Reminder {r.status === 'delivered' ? 'delivered' : 'sent'}, not read yet</span>;
 }
 
 type Box = 'today' | 'tomorrow' | 'missed' | 'later';
@@ -92,6 +104,7 @@ export function VisitsStrip({ ping, editable, onOpen, onChanged, toast }: {
                 <strong>{l.name}</strong>
                 <span className="crm-sub">{nice(l.visitOn!)}{l.visitTime ? `, ${niceTime(l.visitTime)}` : ''}{l.ownerName ? ` · ${l.ownerName}` : ''}</span>
                 <span className="crm-sub">{came(l.status) ? (l.status === 'admitted' ? 'Admitted' : 'Came') : shown.key === 'missed' ? 'Call to ask what happened' : reminderNote(l)}</span>
+                {!came(l.status) && <ReplyChip r={v.reminders?.[l.id]} />}
               </button>
               {editable && !came(l.status) && (
                 <span className="vs-acts">

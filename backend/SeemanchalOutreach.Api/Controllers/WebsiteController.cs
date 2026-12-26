@@ -256,6 +256,7 @@ namespace SeemanchalOutreach.Api.Controllers
             var subProblems = SiteRules.Problems(c.Type, subData, cfg.Departments, c.ImageKey != null);
             if (c.Type == "location") subProblems.AddRange(SiteRules.ExtraProblems(c, subData, await _db.SiteContents.AsNoTracking().Where(x => x.Type == "location").ToListAsync(ct)));
             if (SiteRules.CantSubmit(c, subProblems, SiteRules.DueForReview(c, cfg, AttendanceService.TodayIst)) is { } no) return No(no);
+            if (ComplianceCheck.Blocker(c.Title + "\n" + ComplianceCheck.PageText(c.Data)) is { } rule) return No(rule);
             var name = await MyNameAsync(ct);
             var review = SiteRules.NeedsReview(c.Type, cfg);
             c.Status = review ? "review" : "approved"; c.SubmittedBy = Me; c.SubmittedByName = name; c.SubmittedAt = DateTime.UtcNow; c.Note = null; c.UpdatedAt = DateTime.UtcNow;

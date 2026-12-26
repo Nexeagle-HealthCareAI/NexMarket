@@ -238,9 +238,12 @@ namespace SeemanchalOutreach.Api.Services
                     msg.LeadId = lead.Id;
                     db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "note", Text = "Asked not to be messaged on WhatsApp (STOP)." });
                 }
+                Consents.Stopped(db, phone, lead?.Id, m.Text);
                 result.Lead = lead;
                 return result;
             }
+            // The consent register: a first message is a yes to replies about their own care; writing after STOP is a yes again.
+            if (!m.Staff) await Consents.WroteAsync(db, phone, lead?.Id, conv.OptOut, ct);
             if (conv.OptOut) conv.OptOut = false; // writing to us again means they're happy to hear back
 
             var (code, camp) = ParseTags(m.Text);

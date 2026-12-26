@@ -297,6 +297,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 return _hub.Compose(post, t, post.LinkTo == "none" ? null : preview(p), post.MediaKey != null).Problems.Select(x => $"{p.Label}: {x}");
             }).ToList();
             if (problems.Count > 0) return BadRequest(new { message = string.Join(" ", problems), problems });
+            var own = string.Join("\n", targets.Select(t => t.Text).Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (ComplianceCheck.Blocker(post.Body + "\n" + own) is { } rule) return BadRequest(new { message = rule });
 
             var at = dto?.At?.ToUniversalTime();
             if (at != null && at > DateTime.UtcNow.AddMinutes(1))

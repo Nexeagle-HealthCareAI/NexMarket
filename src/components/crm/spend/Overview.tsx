@@ -7,7 +7,8 @@ import { Analytics } from './Analytics';
 import { dayText, monthText, NATURE, rs, type Data, type Person } from './shared';
 
 interface Route { key: string; label: string; spend: number; came: number; perPatient: number | null }
-interface Brought { spent: number; leads: number; came: number; perPatient: number | null; prevPerPatient: number | null; routes: Route[] }
+interface WaCost { marketing: number; utility: number; free: number; cost: number; marketingCost: number; utilityCost: number; rateMarketing: number; rateUtility: number }
+interface Brought { spent: number; leads: number; came: number; perPatient: number | null; prevPerPatient: number | null; routes: Route[]; whatsapp?: WaCost }
 
 type Tone = 'approve' | 'late' | 'owe' | 'budget';
 interface Need { key: string; tone: Tone; tag: string; title: string; sub: string; btn: string; primary?: boolean; act: () => void }
@@ -138,6 +139,28 @@ export function Overview({ data, go, openProject, openMember, onSettle, onNoBill
             )}
             <p className="crm-sub" style={{ margin: 0 }}>Salaries, rent and field visits are shared across everything, so they count in the cost per patient above but not in these rows. Ads and posters show here once their cost is entered on their tracked link.</p>
           </section>
+
+          {b?.whatsapp && (
+            <section className="crm-card sp2-box" aria-labelledby="sp2-wa">
+              <div className="sp2-head"><h2 id="sp2-wa" className="crm-h2">WhatsApp messages</h2><span className="crm-sub">About {rs(Math.round(b.whatsapp.cost))} to Meta in these dates</span></div>
+              <div className="sp2-kind">
+                <span className="sp2-kind-name"><i style={{ background: '#b45309' }} aria-hidden />Marketing</span>
+                <span className="crm-sub">{b.whatsapp.marketing.toLocaleString('en-IN')} × ₹{b.whatsapp.rateMarketing}</span>
+                <strong>{rs(Math.round(b.whatsapp.marketingCost))}</strong><span />
+              </div>
+              <div className="sp2-kind">
+                <span className="sp2-kind-name"><i style={{ background: '#2563eb' }} aria-hidden />Reminders and updates</span>
+                <span className="crm-sub">{b.whatsapp.utility.toLocaleString('en-IN')} × ₹{b.whatsapp.rateUtility}</span>
+                <strong>{rs(Math.round(b.whatsapp.utilityCost))}</strong><span />
+              </div>
+              <div className="sp2-kind">
+                <span className="sp2-kind-name"><i style={{ background: '#9ca3af' }} aria-hidden />Replies in a chat</span>
+                <span className="crm-sub">{b.whatsapp.free.toLocaleString('en-IN')} free</span>
+                <strong>₹0</strong><span />
+              </div>
+              <p className="crm-sub" style={{ margin: 0 }}>Worked out from the messages NexMarket sent, at Meta&apos;s India rates. Meta&apos;s invoice is the real figure: add it as an expense when it comes, so the cost per patient includes it.</p>
+            </section>
+          )}
         </div>
       </div>
 

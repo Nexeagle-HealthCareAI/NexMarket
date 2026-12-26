@@ -157,7 +157,10 @@ namespace SeemanchalOutreach.Api.Services
             // Partners are listed first, so a partner who is also a camp person is greeted as a partner.
             var order = Groups.Select(g => g.Code).ToList();
             var rows = (await RowsAsync(db, a, ct)).OrderBy(r => order.IndexOf(r.Group)).ToList();
-            return Pick(a, rows, await StoppedAsync(db, ct));
+            // Broadcasts also leave out everyone whose latest answer to marketing in the consent register is no.
+            var stopped = await StoppedAsync(db, ct);
+            stopped.UnionWith(await Consents.MarketingNoAsync(db, ct));
+            return Pick(a, rows, stopped);
         }
 
         /// <summary>The partner-type counts for the chosen places, whatever types are ticked (so the chips show their numbers).</summary>

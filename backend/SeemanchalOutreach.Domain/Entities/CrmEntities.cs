@@ -694,6 +694,24 @@ namespace SeemanchalOutreach.Domain.Entities
     }
 
     /// <summary>
+    /// One consent event for a phone number: a yes or a no to a kind of use (whatsapp = service messages and reminders,
+    /// marketing = broadcasts and offers, share = sharing with another centre of the chain), with how and when it was
+    /// given. Rows are never changed; the latest row for a number and kind is the current answer (data protection rules).
+    /// </summary>
+    public class ConsentRecord
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Phone { get; set; } = string.Empty;           // 91XXXXXXXXXX
+        public Guid? LeadId { get; set; }
+        public string Kind { get; set; } = "whatsapp";              // whatsapp | marketing | share
+        public bool Given { get; set; }
+        public string Source { get; set; } = "desk";                // wrote_first | stop | desk | call | form | booking | import | erase
+        public string? Note { get; set; }                           // what they said, or the notice shown
+        public string? By { get; set; }                             // agentId; null = system
+        public DateTime At { get; set; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Someone the team has to phone back: made when a patient is told "the team will call", by the desk or by Claude.
     /// Stays on the Today page until someone marks it done; late ones are flagged to the desk.
     /// </summary>

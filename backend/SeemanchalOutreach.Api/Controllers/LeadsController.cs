@@ -525,6 +525,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 .OrderBy(l => l.VisitOn).ThenBy(l => l.VisitTime).Take(400).ToListAsync(ct);
             var names = await NamesAsync(rows.Select(r => r.OwnerId), ct);
             var partners = await PartnersAsync(rows.Select(r => r.PartnerClientId), ct);
+            var replies = await ReminderReplies.ForAsync(_db, rows, ct);
             object V(Lead l) => Row(l, names, partners);
             var remindersOn = !string.Equals(_settings.Get(LeadVisits.SettingOn), "off", StringComparison.OrdinalIgnoreCase)
                 && LeadInbox.Wa(_settings, _config).Template("visit_reminder") != null;
@@ -537,7 +538,108 @@ namespace SeemanchalOutreach.Api.Controllers
                 later = rows.Where(l => l.VisitOn > today.AddDays(1)).Select(V),
                 missed = rows.Where(l => l.VisitOn < today && l.Status == "appointment").OrderByDescending(l => l.VisitOn).Select(V),
                 cameToday = rows.Count(l => l.VisitOn == today && l.Status is "arrived" or "admitted"),
+                reminders = replies.ToDictionary(r => r.Key.ToString(), r => r.Value),
             });
+        }
+
+        /// <summary>The consent register for this lead's number: the current answer for each kind, and every change.</summary>
+        [HttpGet("{id:guid}/consent")]
+        public async Task<IActionResult> Consent(Guid id, CancellationToken ct)
+        {
+            var l = await _db.Leads.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var (now, history) = await Consents.ForAsync(_db, l.Phone, ct);
+            var names = await NamesAsync(history.Select(h => h.By), ct);
+            return Ok(new
+            {
+                now,
+                history = history.Select(h => new
+                {
+                    h.Kind, kindLabel = Consents.Kinds.FirstOrDefault(k => k.Key == h.Kind).Label, h.Given, h.Source, sourceLabel = Consents.SourceLabel(h.Source),
+                    h.Note, h.At, by = h.By == null ? null : names.GetValueOrDefault(h.By) ?? h.By,
+                }),
+                optOut = l.OptOut,
+            });
+        }
+
+        public class ConsentDto { public string? Kind { get; set; } public bool Given { get; set; } public string? Source { get; set; } public string? Note { get; set; } }
+
+        /// <summary>Records a yes or a no the person gave (on a call, at the desk, on a form). A no to WhatsApp also stops all messages.</summary>
+        [HttpPost("{id:guid}/consent")]
+        public async Task<IActionResult> AddConsent(Guid id, [FromBody] ConsentDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            if (!Consents.IsKind(dto.Kind)) return BadRequest(new { message = "Which consent?" });
+            var source = dto.Source is "call" or "desk" or "form" or "booking" ? dto.Source : "desk";
+            var me = User.AgentIdOf();
+            Consents.Add(_db, l.Phone, l.Id, dto.Kind!, dto.Given, source, dto.Note, me);
+            if (dto.Kind == "whatsapp")
+            {
+                l.OptOut = !dto.Given;
+                var conv = await _db.WaConversations.FirstOrDefaultAsync(c => c.Phone == l.Phone, ct);
+                if (conv != null) conv.OptOut = !dto.Given;
+                if (!dto.Given) Consents.Add(_db, l.Phone, l.Id, "marketing", false, source, "No to WhatsApp messages", me);
+            }
+            var label = Consents.Kinds.First(k => k.Key == dto.Kind).Label;
+            _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = me, Text = $"Consent: {(dto.Given ? "yes" : "no")} to {label.ToLowerInvariant()} ({Consents.SourceLabel(source)})" });
+            await _db.SaveChangesAsync(ct);
+            return await Consent(id, ct);
+        }
+
+        /// <summary>Everything NexMarket holds about this person, as one file they can be given (their right to a copy).</summary>
+        [HttpGet("{id:guid}/export")]
+        public async Task<IActionResult> Export(Guid id, CancellationToken ct)
+        {
+            var l = await _db.Leads.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var messages = await _db.WaMessages.AsNoTracking().Where(m => m.Phone == l.Phone).OrderBy(m => m.CreatedAt)
+                .Select(m => new { m.CreatedAt, m.Direction, m.Type, m.Text }).ToListAsync(ct);
+            var activity = await _db.LeadActivities.AsNoTracking().Where(a => a.LeadId == l.Id).OrderBy(a => a.CreatedAt).Select(a => new { a.CreatedAt, a.Kind, a.Text }).ToListAsync(ct);
+            var callbacks = await _db.Callbacks.AsNoTracking().Where(c => c.Phone == l.Phone).Select(c => new { c.CreatedAt, c.Reason, c.Status, c.Outcome }).ToListAsync(ct);
+            var (consent, history) = await Consents.ForAsync(_db, l.Phone, ct);
+            _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = User.AgentIdOf(), Text = "A copy of their data was downloaded" });
+            await _db.SaveChangesAsync(ct);
+            var data = new
+            {
+                exportedAt = DateTime.UtcNow,
+                person = new { l.Name, l.Phone, l.Status, source = LeadInbox.SourceLabel(l.Source), l.CreatedAt, visitOn = l.VisitOn, followUpOn = l.FollowUpOn },
+                consent, consentHistory = history.Select(h => new { h.Kind, h.Given, source = Consents.SourceLabel(h.Source), h.Note, h.At }),
+                messages, activity, callbacks,
+            };
+            var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            return File(json, "application/json", $"data-{l.Phone}-{DateTime.UtcNow:yyyyMMdd}.json");
+        }
+
+        public class EraseDto { public string? Confirm { get; set; } }
+
+        /// <summary>
+        /// Erases a person's data on their request: name, notes, message texts and files, report readings and activity
+        /// texts are removed. The number stays only on the do-not-message list, so they are never messaged again.
+        /// Admins only; the words ERASE must be typed. It can't be undone.
+        /// </summary>
+        [HttpPost("{id:guid}/erase")]
+        public async Task<IActionResult> Erase(Guid id, [FromBody] EraseDto dto, CancellationToken ct)
+        {
+            if (!User.IsAdmin()) return StatusCode(403, new { message = "Only an admin can erase someone's data." });
+            if (!string.Equals(dto.Confirm?.Trim(), "ERASE", StringComparison.Ordinal)) return BadRequest(new { message = "Type ERASE to confirm. This can't be undone." });
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var me = User.AgentIdOf();
+            var phone = l.Phone;
+            foreach (var m in await _db.WaMessages.Where(m => m.Phone == phone).ToListAsync(ct)) { m.Text = "[erased]"; m.ParamsJson = null; }
+            foreach (var a in await _db.LeadActivities.Where(a => a.LeadId == l.Id).ToListAsync(ct)) a.Text = "[erased]";
+            foreach (var c in await _db.Callbacks.Where(c => c.Phone == phone).ToListAsync(ct)) { c.Name = "Erased"; c.Reason = "[erased]"; c.Outcome = null; if (c.Status == "open") c.Status = "cancelled"; }
+            var conv = await _db.WaConversations.FirstOrDefaultAsync(c => c.Phone == phone, ct);
+            if (conv != null) { conv.Name = "Erased"; conv.Notes = null; conv.OptOut = true; conv.Labels = "team-only"; }
+            l.Name = "Erased"; l.Note = null; l.LastMessage = null; l.OptOut = true; l.FollowUpOn = null; l.FollowUpReason = null; l.SurgeryWhat = null; l.SurgeryStage = null;
+            l.Status = "lost"; l.LostReason = "Data erased on request";
+            Consents.Add(_db, phone, l.Id, "whatsapp", false, "erase", null, me);
+            Consents.Add(_db, phone, l.Id, "marketing", false, "erase", null, me);
+            Consents.Add(_db, phone, l.Id, "share", false, "erase", null, me);
+            _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = me, Text = "Data erased on the person's request. The number is kept only so they are never messaged again." });
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { ok = true });
         }
 
         /// <summary>

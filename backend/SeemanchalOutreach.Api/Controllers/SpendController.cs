@@ -181,6 +181,7 @@ namespace SeemanchalOutreach.Api.Controllers
             }
             var now = await Of(start, end);
             var before = await Of(prevStart, prevEnd);
+            var wa = await WhatsAppCost.OfAsync(_db, IstClock.StartOfIstDayUtc(start), IstClock.StartOfIstDayUtc(end.AddDays(1)), ct);
             List<object> routes;
             try { routes = await planner.CostPerPatientAsync(ct); } catch (Exception) { routes = new(); }
             return Ok(new
@@ -189,6 +190,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 perPatient = now.Came > 0 && now.Spent > 0 ? Math.Round(now.Spent / now.Came) : (decimal?)null,
                 prevPerPatient = before.Came > 0 && before.Spent > 0 ? Math.Round(before.Spent / before.Came) : (decimal?)null,
                 routes,
+                whatsapp = wa,
             });
         }
 

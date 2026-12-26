@@ -119,6 +119,7 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<AppSetting> AppSettings { get; }
         DbSet<WaConversation> WaConversations { get; }
         DbSet<Callback> Callbacks { get; }
+        DbSet<ConsentRecord> ConsentRecords { get; }
         DbSet<UploadedContact> UploadedContacts { get; }
         DbSet<HealthCamp> HealthCamps { get; }
         DbSet<CampPatient> CampPatients { get; }

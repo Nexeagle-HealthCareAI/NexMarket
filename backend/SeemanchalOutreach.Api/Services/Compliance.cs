@@ -69,6 +69,40 @@ namespace SeemanchalOutreach.Api.Services
             return hits;
         }
 
+        /// <summary>
+        /// The firm rules a draft is stopped for before it goes public: the clear breaks of the NMC advertising guidelines
+        /// (best or number one, promised results, testimonials, running down others, price baits) and naming a medicine or
+        /// dose. Softer words (top, leading, offer) stay warnings on the Compliance tab.
+        /// </summary>
+        private static readonly (Regex Rx, string Why)[] Firm =
+        {
+            (new Regex(@"\b(the best|best (urologist|doctor|hospital|surgeon|treatment|clinic)|no\.?\s?1|number one)\b|सर्वश्रेष्ठ|सबसे अच्छे (डॉक्टर|अस्पताल)|नंबर 1|বেস্ট|সেরা", RegexOptions.IgnoreCase), "Says he or the hospital is the best or number one."),
+            (new Regex(@"\b(guarantee[ds]?|100\s?% (cure|success|result)|permanent(ly)? cure|cure[ds]? forever|no side effects?|risk[- ]free)\b|गारंटी|पक्का इलाज|100% इलाज", RegexOptions.IgnoreCase), "Promises a result."),
+            (new Regex(@"\b(testimonial|my patient (said|says)|patient (story|review)s?)\b|मरीज़? ने कहा", RegexOptions.IgnoreCase), "Uses a patient's story or words."),
+            (new Regex(@"\b(better than (other|any)|unlike other doctors)\b", RegexOptions.IgnoreCase), "Compares with other doctors or hospitals."),
+            (new Regex(@"\b(cheapest|lowest price|\d+\s?% off|discount|free (operation|surgery|treatment))\b|सबसे सस्ता|छूट", RegexOptions.IgnoreCase), "Uses a price as bait."),
+            (new Regex(@"\b\d+(\.\d+)?\s?(mg|mcg|ml|iu)\b|\b(tablet|capsule|syrup)\b|गोली|कैप्सूल|सिरप", RegexOptions.IgnoreCase), "Names a medicine or a dose."),
+        };
+
+        /// <summary>
+        /// The check before anything goes public (a website page sent for review, a post sent, a broadcast scheduled).
+        /// Null when it may go; otherwise one message naming each sentence to change and why.
+        /// </summary>
+        public static string? Blocker(string text)
+        {
+            var found = new List<string>();
+            foreach (var sentence in SentenceSplit.Split(text ?? "").Select(x => x.Trim()).Where(x => x.Length > 0))
+            {
+                var rule = Firm.FirstOrDefault(r => r.Rx.IsMatch(sentence));
+                if (rule.Rx == null) continue;
+                var shown = sentence.Length > 120 ? sentence[..120] + "\u2026" : sentence;
+                var line = $"\u201c{shown}\u201d: {rule.Why}";
+                if (!found.Contains(line)) found.Add(line);
+                if (found.Count == 5) break;
+            }
+            return found.Count == 0 ? null : "Change this before it goes out (NMC advertising rules): " + string.Join(" ", found);
+        }
+
         /// <summary>Every string inside a page's JSON, in order, so headings, paragraphs and FAQs are all read.</summary>
         private static IEnumerable<string> Strings(JsonElement e)
         {
@@ -89,7 +123,7 @@ namespace SeemanchalOutreach.Api.Services
             }
         }
 
-        private static string PageText(string json)
+        public static string PageText(string json)
         {
             try { using var d = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json); return string.Join("\n", Strings(d.RootElement)); }
             catch (JsonException) { return ""; }

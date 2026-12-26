@@ -6713,3 +6713,28 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .fu-quick .crm-chip { height: 36px; }
 .fu-date { width: auto; height: 36px; }
 .fu-op-h { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+
+/* Consent in a lead's panel */
+.cn-fact { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cn-head { display: inline-flex; align-items: center; gap: 6px; }
+.cn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cn-list li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.cn-what { flex: 1 1 200px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cn-what strong { font-size: 13px; color: var(--text); }
+.cn-what span { font-size: 12px; color: var(--text-2); font-weight: 400; }
+.cn-pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--grey-soft); color: var(--text-2); }
+.cn-pill.is-yes { background: var(--ok-soft); color: var(--ok-ink); }
+.cn-pill.is-no { background: var(--bad-soft); color: var(--bad); }
+.cn-how { flex: 1 1 140px; font-size: 12px; color: var(--text-2); font-weight: 400; }
+.cn-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cn-acts .crm-btn { display: inline-flex; align-items: center; gap: 6px; }
+.cn-src { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-2); max-width: 260px; }
+.cn-toggle { align-self: flex-start; font-size: 13px; }
+.cn-hist { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-2); font-weight: 400; display: flex; flex-direction: column; gap: 2px; }
+.cn-erase { color: var(--bad) !important; }
+
+/* Visits: what each person did with their reminder */
+.vs-reply { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--grey-soft); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-reply.is-yes { background: var(--ok-soft); color: var(--ok-ink); }
+.vs-reply.is-no { background: var(--bad-soft); color: var(--bad); }
+.vs-reply.is-ask { background: var(--warn-soft, #fff7e6); color: var(--warn-ink, #92400e); }

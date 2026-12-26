@@ -612,6 +612,8 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 c.OptOut = dto.OptOut.Value;
                 if (c.LeadId != null) { var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == c.LeadId, ct); if (l != null) l.OptOut = c.OptOut; }
+                Consents.Add(_db, c.Phone, c.LeadId, "whatsapp", !c.OptOut, "desk", c.OptOut ? "Marked as not to be messaged" : "Marked as happy to be messaged", User.AgentIdOf());
+                if (c.OptOut) Consents.Add(_db, c.Phone, c.LeadId, "marketing", false, "desk", "Marked as not to be messaged", User.AgentIdOf());
             }
             if (!string.IsNullOrWhiteSpace(dto.Name)) c.Name = dto.Name.Trim()[..Math.Min(120, dto.Name.Trim().Length)];
             if (dto.Labels != null || dto.AddLabels != null || dto.RemoveLabels != null)

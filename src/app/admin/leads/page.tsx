@@ -19,6 +19,7 @@ import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '
 import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
 import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
 import { FollowUpCard } from '@/components/crm/leads/FollowUp';
+import { ConsentCard } from '@/components/crm/leads/Consent';
 import { SendToCentre } from '@/components/crm/chain/SendToCentre';
 import { useChain } from '@/lib/crm/chain';
 
@@ -319,6 +320,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   id: string; ping: number; editable: boolean; onBack: () => void; onChanged: () => void; toast: (m: string) => void;
 }) {
   const me = useAgentStore((s) => s.agentId);
+  const { access } = useAccess();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -447,6 +449,9 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         </div>
         <div className="ld-fact-row">
           <FollowUpCard lead={l} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
+        </div>
+        <div className="ld-fact-row">
+          <ConsentCard key={l.id} leadId={l.id} phone={l.phone} editable={editable} isAdmin={!!access?.isAdmin} onChanged={() => { void load(); onChanged(); }} toast={toast} />
         </div>
         <div className="ld-fact-row">
           <label className="ld-fact">

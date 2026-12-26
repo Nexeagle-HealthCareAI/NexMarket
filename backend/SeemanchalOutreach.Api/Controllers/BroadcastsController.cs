@@ -189,6 +189,8 @@ namespace SeemanchalOutreach.Api.Controllers
             if (err != null) return BadRequest(err);
             if (BroadcastPeople.GroupsOf(dto.Audience).Count == 0) return BadRequest("Choose who to send it to.");
             var lang = BroadcastComposer.Lang(dto.Language);
+            if (ComplianceCheck.Blocker(PreviewFor(dto.Kind, lang, dto.Params, "") + "\n" + string.Join("\n", dto.Params.Where(kv => kv.Key is not ("template" or "templateLanguage" or "campId" or "headerMediaId")).Select(kv => kv.Value))) is { } rule)
+                return BadRequest(rule);
             var (people, _) = await BroadcastPeople.ResolveAsync(_db, dto.Audience, ct);
             int count = people.Count;
             if (count == 0) return BadRequest("Nobody matches this audience.");
