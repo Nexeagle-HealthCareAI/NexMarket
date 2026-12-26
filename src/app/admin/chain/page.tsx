@@ -127,8 +127,9 @@ function BoardTab() {
 }
 
 function PeopleTab({ toast }: { toast: (m: string) => void }) {
+  const current = useChain()?.current ?? '';
   const { data, error, reload } = useLoader(() => crm.get<People>('/api/v1/chain/people'));
-  const [give, setGive] = useState<{ personId?: string; agentId?: string; name: string } | null>(null);
+  const [give, setGive] = useState<{ personId?: string; agentId?: string; name: string; has: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Skeleton h={320} />;
@@ -149,7 +150,7 @@ function PeopleTab({ toast }: { toast: (m: string) => void }) {
             <div className="ch-person-head">
               <strong>{p.name}</strong>
               <span className="crm-sub">{p.centres.length} centre{p.centres.length === 1 ? '' : 's'}</span>
-              <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => setGive({ personId: p.personId, name: p.name })}>Give a centre</button>
+              <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => setGive({ personId: p.personId, name: p.name, has: p.centres.filter((c) => c.active).map((c) => c.key) })}>Give a centre</button>
             </div>
             <ul className="ch-person-list">
               {p.centres.map((c) => (
@@ -171,13 +172,13 @@ function PeopleTab({ toast }: { toast: (m: string) => void }) {
             {data.others.map((o) => (
               <li key={o.agentId}>
                 <span>{o.name}</span><Pill tone="neutral">{ROLE[o.role] ?? o.role}</Pill>
-                <button type="button" className="nt-link" onClick={() => setGive({ agentId: o.agentId, name: o.name })}>Give another centre</button>
+                <button type="button" className="nt-link" onClick={() => setGive({ agentId: o.agentId, name: o.name, has: [current] })}>Give another centre</button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {give && <GiveCentre who={give} centres={data.centres} roles={data.roles} onClose={() => setGive(null)}
+      {give && <GiveCentre who={give} centres={data.centres.filter((c) => !give.has.includes(c.key))} roles={data.roles} onClose={() => setGive(null)}
         onDone={(m) => { setGive(null); reload(); toast(m); }} />}
     </div>
   );
@@ -203,9 +204,9 @@ function GiveCentre({ who, centres, roles, onClose, onDone }: {
       actions={<><button type="button" className="crm-btn is-secondary" onClick={onClose}>Cancel</button>
         <button type="button" className="crm-btn" disabled={busy || !to} onClick={() => void save()}>{busy ? 'Saving…' : 'Give access'}</button></>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <label className="crm-field">Centre
+        {centres.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>{who.name} already works in every centre of the chain.</p> : <label className="crm-field">Centre
           <select className="crm-select" value={to} onChange={(e) => setTo(e.target.value)}>{centres.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</select>
-        </label>
+        </label>}
         <label className="crm-field">Role there
           <select className="crm-select" value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE[r] ?? r}</option>)}</select>
         </label>
