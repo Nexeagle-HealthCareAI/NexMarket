@@ -16,7 +16,7 @@ import {
   PanelLeftClose, PanelLeftOpen, Activity, Grid2x2Check, CalendarCheck, History, MessagesSquare, ChevronRight, UserPlus, Tent,
   AtSign, Search, Route, Signpost, KanbanSquare, Download, IndianRupee, Globe,
   ChevronDown,
-  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge, Gamepad2,
+  CreditCard, Waypoints, Tags, BookUser, Megaphone, Gauge, Gamepad2, TrendingUp,
 } from 'lucide-react';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
 import { FEATURES } from '@/lib/crm/features';
@@ -52,6 +52,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: '/admin/dashboard', label: 'Command centre', page: 'dashboard', icon: LayoutDashboard, phone: true },
       { href: '/admin/work', label: 'Team board', page: 'work', icon: KanbanSquare },
       { href: '/admin/ai-agents', label: 'Vita marketing agents', page: 'ai', icon: VitaIcon },
+      { href: '/admin/improve', label: 'Improve', page: 'ai', icon: TrendingUp },
       { href: '/admin/calls', label: 'Daily calls', page: 'calls', icon: PhoneCall, phone: true },
       { href: '/admin/partners', label: 'Partners', page: 'partners', icon: Users, match: ['/admin/pipeline', '/admin/duplicates'] },
       { href: '/admin/referrals', label: 'Referrals', page: 'referrals', icon: Columns3, match: ['/admin/hospital-crm', '/admin/desk'], phone: true },
