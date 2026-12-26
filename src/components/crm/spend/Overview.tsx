@@ -8,7 +8,7 @@ import { dayText, monthText, NATURE, rs, type Data, type Person } from './shared
 
 interface Route { key: string; label: string; spend: number; came: number; perPatient: number | null }
 interface WaCost { marketing: number; utility: number; free: number; cost: number; marketingCost: number; utilityCost: number; rateMarketing: number; rateUtility: number }
-interface Brought { spent: number; leads: number; came: number; perPatient: number | null; prevPerPatient: number | null; routes: Route[]; whatsapp?: WaCost }
+interface Brought { spent: number; leads: number; came: number; perPatient: number | null; prevPerPatient: number | null; routes: Route[]; whatsapp?: WaCost; whatsappMeta?: number | null }
 
 type Tone = 'approve' | 'late' | 'owe' | 'budget';
 interface Need { key: string; tone: Tone; tag: string; title: string; sub: string; btn: string; primary?: boolean; act: () => void }
@@ -142,7 +142,7 @@ export function Overview({ data, go, openProject, openMember, onSettle, onNoBill
 
           {b?.whatsapp && (
             <section className="crm-card sp2-box" aria-labelledby="sp2-wa">
-              <div className="sp2-head"><h2 id="sp2-wa" className="crm-h2">WhatsApp messages</h2><span className="crm-sub">About {rs(Math.round(b.whatsapp.cost))} to Meta in these dates</span></div>
+              <div className="sp2-head"><h2 id="sp2-wa" className="crm-h2">WhatsApp messages</h2><span className="crm-sub">{b.whatsappMeta != null ? `${rs(Math.round(b.whatsappMeta))} to Meta in these dates` : `About ${rs(Math.round(b.whatsapp.cost))} to Meta in these dates`}</span></div>
               <div className="sp2-kind">
                 <span className="sp2-kind-name"><i style={{ background: '#b45309' }} aria-hidden />Marketing</span>
                 <span className="crm-sub">{b.whatsapp.marketing.toLocaleString('en-IN')} × ₹{b.whatsapp.rateMarketing}</span>
@@ -158,7 +158,9 @@ export function Overview({ data, go, openProject, openMember, onSettle, onNoBill
                 <span className="crm-sub">{b.whatsapp.free.toLocaleString('en-IN')} free</span>
                 <strong>₹0</strong><span />
               </div>
-              <p className="crm-sub" style={{ margin: 0 }}>Worked out from the messages NexMarket sent, at Meta&apos;s India rates. Meta&apos;s invoice is the real figure: add it as an expense when it comes, so the cost per patient includes it.</p>
+              <p className="crm-sub" style={{ margin: 0 }}>{b.whatsappMeta != null
+                ? <>The total is Meta&apos;s own figure (WhatsApp → Billing); the rows are counted from the messages NexMarket sent. Add Meta&apos;s invoice as an expense when it comes, so the cost per patient includes it.</>
+                : <>Worked out from the messages NexMarket sent, at Meta&apos;s India rates, because Meta&apos;s figure couldn&apos;t be read. Meta&apos;s invoice is the real figure: add it as an expense when it comes.</>}</p>
             </section>
           )}
         </div>

@@ -12,8 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   Sun, Users, MessageCircle, MapPin, Building2, Landmark, Network, ShieldCheck, LogOut, Menu, MoreHorizontal,
   PanelLeftClose, PanelLeftOpen, History, MessagesSquare, ChevronRight, UserPlus, Tent,
-  AtSign, Search, KanbanSquare, IndianRupee, Globe, ChevronDown, Megaphone, TrendingUp,
+  AtSign, Search, KanbanSquare, IndianRupee, Globe, ChevronDown, Megaphone, TrendingUp, Settings2,
 } from 'lucide-react';
+import { LANGS, setLang, useT, type Lang } from '@/lib/i18n';
 import { crm, logout as apiLogout, setSessionExpiredHandler } from '@/lib/sync/api-client';
 import { useLiveEvents } from '@/lib/crm/live';
 import { usePresenceBeat } from '@/lib/crm/presence';
@@ -129,6 +130,13 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { label: 'Departments & doctors', icon: Building2, tabs: one('/admin/departments', 'Departments & doctors', 'departments') },
       { label: 'Users & roles', icon: ShieldCheck, tabs: one('/admin/users', 'Users & roles', 'users') },
+      { label: 'Clinic settings', icon: Settings2, tabs: [
+        { href: '/admin/setup', label: 'Set up', page: 'admin' },
+        { href: '/admin/plan', label: 'Plan', page: 'admin' },
+        { href: '/admin/security', label: 'Sign-in security', page: 'everyone' },
+        { href: '/admin/software', label: 'Hospital software', page: 'admin' },
+        { href: '/admin/data-protection', label: 'Data protection', page: 'admin' },
+      ] },
       { label: 'Activity log', icon: History, tabs: [
         { href: '/admin/audit', label: 'Activity', page: 'admin' },
         { href: '/admin/sync', label: 'Sync health', page: 'admin' },
@@ -193,6 +201,7 @@ function tabActive(pathname: string, tab: NavTab): boolean {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
+  const { t } = useT();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useSidebarCollapsed(); // desktop
@@ -398,7 +407,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className={`crm-nav-group${isOpen ? '' : ' is-shut'}${here ? ' is-here' : ''}`} key={g.group}>
               <button type="button" className="crm-nav-head" aria-expanded={isOpen} aria-controls={id}
                 onClick={() => { if (!here) setGroupOpen(g.group, !isOpen); }} title={here ? 'The page you are on is in this section' : undefined}>
-                <span className="crm-nav-label">{g.group}</span>
+                <span className="crm-nav-label">{t(g.group)}</span>
                 {!isOpen && waiting > 0 && <span className="crm-nav-badge is-lead" aria-label={`${waiting} waiting`}>{waiting > 99 ? '99+' : waiting}</span>}
                 {!isOpen && <span className="crm-nav-count" aria-hidden>{g.items.length}</span>}
                 <ChevronDown size={15} className="crm-nav-chev" aria-hidden />
@@ -408,9 +417,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 const Icon = item.icon;
                 const active = current === item;
                 return (
-                  <Link key={item.href} href={item.href} className="crm-nav-item" aria-current={active ? 'page' : undefined} title={item.label}>
+                  <Link key={item.href} href={item.href} className="crm-nav-item" aria-current={active ? 'page' : undefined} title={t(item.label)}>
                     <Icon size={18} strokeWidth={2} aria-hidden />
-                    <span className="crm-nav-text">{item.label}</span>
+                    <span className="crm-nav-text">{t(item.label)}</span>
                     {badgeOf(item) > 0 && <span className={`crm-nav-badge${item.badge === 'chat' ? '' : ' is-lead'}`} aria-label={`${badgeOf(item)} ${item.badge === 'leads' ? 'new' : 'unread'}`}>{badgeOf(item) > 99 ? '99+' : badgeOf(item)}</span>}
                   </Link>
                 );
@@ -438,10 +447,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <header className="crm-topnav">
           <CentreSwitcher />
           <nav className="crm-crumbs" aria-label="Breadcrumb">
-            <span>{groups.find((g) => g.items.includes(current as never))?.group ?? 'NexEagle'}</span>
+            <span>{t(groups.find((g) => g.items.includes(current as never))?.group ?? 'NexEagle')}</span>
             <ChevronRight size={14} aria-hidden />
-            <strong>{current?.label ?? offMenu?.label ?? 'Today'}</strong>
-            {current && currentTab && current.tabs.length > 1 && currentTab.label !== current.label && <><ChevronRight size={14} aria-hidden /><span>{currentTab.label}</span></>}
+            <strong>{t(current?.label ?? offMenu?.label ?? 'Today')}</strong>
+            {current && currentTab && current.tabs.length > 1 && currentTab.label !== current.label && <><ChevronRight size={14} aria-hidden /><span>{t(currentTab.label)}</span></>}
           </nav>
           <span style={{ flex: 1 }} />
           {chatAllowed && (
@@ -450,6 +459,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {chatUnread > 0 && <span className="nt-count">{chatUnread > 99 ? '99+' : chatUnread}</span>}
             </button>
           )}
+          <LangSwitch />
           <NotificationBell placement="nav" />
           <span className="crm-top-user" title={`${name ?? agentId} · ${roleLabel}`}>
             <span className="crm-avatar" aria-hidden="true">{initials(name)}</span>
@@ -461,7 +471,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Image src="/brand/nexeagle-mark.png" alt="NexEagle" width={34} height={34} className="crm-brand-mark" style={{ width: 34, height: 34 }} priority unoptimized />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <span style={{ fontSize: 12, color: '#aeb7ca', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>NexEagle · {orgName()}</span>
-            <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700, fontSize: 16 }}>{current?.label ?? offMenu?.label ?? 'Today'}</span>
+            <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700, fontSize: 16 }}>{t(current?.label ?? offMenu?.label ?? 'Today')}</span>
           </div>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }} className="crm-top-bell">
             <CentreSwitcher compact />
@@ -476,7 +486,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="crm-section">
             <nav className="crm-tabs crm-section-tabs" aria-label={current.label}>
               {current.tabs.map((tab) => (
-                <Link key={tab.href} href={tab.href} className="crm-tab" aria-current={tab === currentTab ? 'page' : undefined}>{tab.label}</Link>
+                <Link key={tab.href} href={tab.href} className="crm-tab" aria-current={tab === currentTab ? 'page' : undefined}>{t(tab.label)}</Link>
               ))}
             </nav>
           </div>
@@ -494,7 +504,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           return (
             <Link key={item.href} href={item.href} aria-current={current === item ? 'page' : undefined}>
               <Icon size={22} aria-hidden />
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}
@@ -515,7 +525,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               return (
                 <Link key={item.href} href={item.href} aria-current={current === item ? 'page' : undefined}>
                   <Icon size={22} aria-hidden />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })}
@@ -526,5 +536,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </>
       )}
     </div>
+  );
+}
+
+/** English, Hindi or Bengali, for this person: kept on this browser and with their account. */
+function LangSwitch() {
+  const { lang, t } = useT();
+  const pick = (l: Lang) => { setLang(l); void crm.put('/api/v1/me/language', { language: l }).catch(() => undefined); };
+  return (
+    <label className="crm-lang" title={t('Language')}>
+      <span className="crm-sr">{t('Language')}</span>
+      <select value={lang} onChange={(e) => pick(e.target.value as Lang)}>
+        {LANGS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
+      </select>
+    </label>
   );
 }

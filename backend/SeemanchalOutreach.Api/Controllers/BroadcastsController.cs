@@ -183,7 +183,7 @@ namespace SeemanchalOutreach.Api.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] BroadcastRequestDto dto, CancellationToken ct)
+        public async Task<IActionResult> Create([FromBody] BroadcastRequestDto dto, [FromServices] Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopes, CancellationToken ct)
         {
             var err = Check(dto.Kind, dto.Params);
             if (err != null) return BadRequest(err);
@@ -194,6 +194,8 @@ namespace SeemanchalOutreach.Api.Controllers
             var (people, _) = await BroadcastPeople.ResolveAsync(_db, dto.Audience, ct);
             int count = people.Count;
             if (count == 0) return BadRequest("Nobody matches this audience.");
+            var plan = await Plans.CurrentAsync(scopes, ct);
+            if (plan.Plan != null && Plans.CantBroadcast(plan, await Plans.UsageAsync(_db, scopes, ct), count, DateTime.UtcNow) is string limit) return BadRequest(limit);
             if (dto.Params.TryGetValue("campId", out var cid) && Guid.TryParse(cid, out var campGuid)
                 && !await _db.HealthCamps.AnyAsync(c => c.Id == campGuid && c.Status != "cancelled", ct)) return BadRequest("That health camp wasn't found.");
             if (dto.ScheduledAt is DateTime when && when.ToUniversalTime() > DateTime.UtcNow.AddDays(28) && dto.Params.ContainsKey("headerMediaId"))

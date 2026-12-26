@@ -20,6 +20,7 @@ import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
 import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
 import { FollowUpCard } from '@/components/crm/leads/FollowUp';
 import { ConsentCard } from '@/components/crm/leads/Consent';
+import { AbhaCard } from '@/components/crm/leads/Abha';
 import { SendToCentre } from '@/components/crm/chain/SendToCentre';
 import { useChain } from '@/lib/crm/chain';
 
@@ -36,6 +37,7 @@ interface Lead {
   visitOn?: string | null; visitTime?: string | null; visitDoctor?: string | null; remindedEveAt?: string | null; remindedMorningAt?: string | null;
   followUpOn?: string | null; followUpReason?: string | null; recallSentAt?: string | null; followUpBooked?: boolean;
   surgeryStage?: string | null; surgeryWhat?: string | null; surgeryStageAt?: string | null;
+  abhaNumber?: string | null; abhaAddress?: string | null; abhaConsentAt?: string | null;
 }
 interface ListRes {
   items: Lead[]; total: number; page: number; pageSize: number;
@@ -449,6 +451,9 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         </div>
         <div className="ld-fact-row">
           <FollowUpCard lead={l} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
+        </div>
+        <div className="ld-fact-row">
+          <AbhaCard key={`abha-${l.id}`} leadId={l.id} number={l.abhaNumber} address={l.abhaAddress} consentAt={l.abhaConsentAt} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
         </div>
         <div className="ld-fact-row">
           <ConsentCard key={l.id} leadId={l.id} phone={l.phone} editable={editable} isAdmin={!!access?.isAdmin} onChanged={() => { void load(); onChanged(); }} toast={toast} />

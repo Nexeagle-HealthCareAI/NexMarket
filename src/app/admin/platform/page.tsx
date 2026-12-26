@@ -6,8 +6,8 @@ import { crm } from '@/lib/sync/api-client';
 import { useAccess } from '@/lib/crm/access';
 import { Empty, ErrorBox, fmt, friendlyError, Modal, PageHead, Pill, Skeleton, useLoader, useToast, type Tone } from '@/components/crm/ui';
 
-interface Org { key: string; name: string; kinds: string[]; status: string; createdAt?: string | null; first: boolean }
-interface OrgList { items: Org[]; kinds: Record<string, string> }
+interface Org { key: string; name: string; kinds: string[]; status: string; createdAt?: string | null; first: boolean; plan?: string | null; trialEndsAt?: string | null; trialOver?: boolean }
+interface OrgList { items: Org[]; kinds: Record<string, string>; plans?: { key: string; name: string }[] }
 interface Admin { agentId: string; name: string; phoneEnd: string; isActive: boolean; mustChangePassword: boolean; lastActiveAt?: string | null }
 interface Detail { users: number; activeUsers: number; lastActiveAt?: string | null; admins: Admin[] }
 
@@ -27,6 +27,15 @@ export default function PlatformPage() {
   const [busy, setBusy] = useState(false);
 
   if (access && !access.isPlatformOwner) return <Empty title="This page is for the people who run the platform.">Ask a NexEagle admin if you need something changed for your organisation.</Empty>;
+
+  const setPlan = async (o: Org, plan: string) => {
+    if (!plan) return;
+    try {
+      await crm.post(`/api/v1/platform/orgs/${o.key}/plan`, { plan });
+      showToast(`${o.name}: plan set to ${(data?.plans ?? []).find((p) => p.key === plan)?.name ?? plan}.`);
+      await reload();
+    } catch (e) { showToast(friendlyError(e)); }
+  };
 
   const setStatus = async () => {
     if (!confirm) return;
@@ -48,7 +57,7 @@ export default function PlatformPage() {
           <div style={{ overflowX: 'auto' }}>
             <table className="crm-table" style={{ minWidth: 720 }}>
               <thead>
-                <tr><th style={{ width: 36 }}><span className="crm-sr">Open</span></th><th>Organisation</th><th>Sign-in name</th><th>Type</th><th>Signed up</th><th>Status</th><th><span className="crm-sr">Actions</span></th></tr>
+                <tr><th style={{ width: 36 }}><span className="crm-sr">Open</span></th><th>Organisation</th><th>Sign-in name</th><th>Type</th><th>Signed up</th><th>Plan</th><th>Status</th><th><span className="crm-sr">Actions</span></th></tr>
               </thead>
               <tbody>
                 {data.items.map((o) => {
@@ -67,6 +76,22 @@ export default function PlatformPage() {
                       <td style={{ fontVariantNumeric: 'tabular-nums' }}>{o.key}</td>
                       <td>{o.kinds.map((k) => data.kinds[k] ?? k).join(', ') || '—'}</td>
                       <td>{o.createdAt ? fmt.date(o.createdAt) : '—'}</td>
+                      <td>
+                        {o.first ? <span className="crm-sub">No limits</span> : (
+                          <>
+                            <label className="crm-sr" htmlFor={`plan-${o.key}`}>Plan for {o.name}</label>
+                            <select id={`plan-${o.key}`} className="crm-select" value={o.plan ?? ''} onChange={(e) => void setPlan(o, e.target.value)}>
+                              {!o.plan && <option value="">No plan (no limits)</option>}
+                              {(data.plans ?? []).map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+                            </select>
+                            {o.plan === 'trial' && o.trialEndsAt && (
+                              <small className={o.trialOver ? 'pf-late' : 'crm-sub'} style={{ display: 'block' }}>
+                                {o.trialOver ? 'Trial ended ' : 'Trial ends '}{fmt.date(o.trialEndsAt)}
+                              </small>
+                            )}
+                          </>
+                        )}
+                      </td>
                       <td><Pill tone={st.tone} dot>{st.label}</Pill></td>
                       <td style={{ textAlign: 'right' }}>
                         {!o.first && o.status === 'active' && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setConfirm({ org: o, to: 'paused' })}><Pause size={14} aria-hidden /> Pause</button>}
@@ -76,7 +101,7 @@ export default function PlatformPage() {
                     isOpen && (
                       <tr key={`${o.key}-detail`}>
                         <td />
-                        <td colSpan={6} style={{ background: '#fbfcfe' }}><OrgDetail org={o} onGiven={setGiven} toast={showToast} /></td>
+                        <td colSpan={7} style={{ background: '#fbfcfe' }}><OrgDetail org={o} onGiven={setGiven} toast={showToast} /></td>
                       </tr>
                     ),
                   ];

@@ -611,6 +611,12 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime? AdsAdmittedSentAt { get; set; }
 
         // The day the person said they'll come (from 1HMS, the WhatsApp booking chat or the desk), and the reminders sent for it.
+        /// <summary>The patient's 14-digit ABHA number (Ayushman Bharat Health Account), digits only, with their yes.</summary>
+        public string? AbhaNumber { get; set; }
+        /// <summary>The patient's ABHA address, e.g. name@abdm.</summary>
+        public string? AbhaAddress { get; set; }
+        /// <summary>When the patient agreed to share their ABHA with the hospital.</summary>
+        public DateTime? AbhaConsentAt { get; set; }
         public DateOnly? VisitOn { get; set; }
         public string? VisitTime { get; set; }                     // HH:mm, if a time was given
         public string? VisitDoctor { get; set; }
@@ -691,6 +697,38 @@ namespace SeemanchalOutreach.Domain.Entities
         public string? Notes { get; set; }
         public DateTime? NotesAt { get; set; }
         public string? NotesBy { get; set; }
+    }
+
+    /// <summary>
+    /// A personal-data breach case (DPDP Rules, Rule 7): what happened, and when each step was done — contained, the
+    /// Board told at once, the people affected told, the full report to the Board within 72 hours, closed.
+    /// </summary>
+    public class BreachCase
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Title { get; set; } = string.Empty;
+        /// <summary>When the hospital became aware of it: the 72 hours count from here.</summary>
+        public DateTime FoundAt { get; set; } = DateTime.UtcNow;
+        public string? FoundBy { get; set; }
+        public string? What { get; set; }
+        public string? DataInvolved { get; set; }
+        public int? PeopleAffected { get; set; }
+        public string? LikelyHarm { get; set; }
+        public string? Where { get; set; }
+        public string? Cause { get; set; }
+        public string? Measures { get; set; }
+        public string? Responsible { get; set; }
+        public string? Prevention { get; set; }
+        public string? PeopleToldHow { get; set; }
+        public string? Lessons { get; set; }
+        public DateTime? ContainedAt { get; set; }
+        public DateTime? BoardFirstAt { get; set; }
+        public DateTime? PeopleToldAt { get; set; }
+        public DateTime? BoardFullAt { get; set; }
+        public DateTime? ClosedAt { get; set; }
+        public string OpenedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     }
 
     /// <summary>
@@ -2139,6 +2177,10 @@ namespace SeemanchalOutreach.Domain.Entities
         public Guid? ChainId { get; set; }
         /// <summary>The town the centre is in, for the centre switcher and the chain board.</summary>
         public string? Town { get; set; }
+        /// <summary>trial | clinic | hospital | chain (null = no plan set: treated as unlimited, as before plans).</summary>
+        public string? Plan { get; set; }
+        /// <summary>When the free trial ends (only for the trial plan).</summary>
+        public DateTime? TrialEndsAt { get; set; }
     }
 
     /// <summary>

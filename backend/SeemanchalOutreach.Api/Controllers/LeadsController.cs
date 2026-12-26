@@ -14,6 +14,8 @@ using SeemanchalOutreach.Domain.Entities;
 
 namespace SeemanchalOutreach.Api.Controllers
 {
+    public class AbhaDto { public string? Number { get; set; } public string? Address { get; set; } public bool Consent { get; set; } }
+
     public class NewLeadDto
     {
         public string Name { get; set; } = string.Empty;
@@ -678,6 +680,26 @@ namespace SeemanchalOutreach.Api.Controllers
 
         public class FollowUpDto { public string? Date { get; set; } public int? Days { get; set; } public string? Reason { get; set; } }
 
+        /// <summary>The patient's ABHA number and address, typed from their card with their yes. Blank clears it.</summary>
+        [HttpPut("{id:guid}/abha")]
+        public async Task<IActionResult> SetAbha(Guid id, [FromBody] AbhaDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var (num, numErr) = Abha.Number(dto.Number);
+            if (numErr != null) return BadRequest(new { message = numErr, field = "number" });
+            var (addr, addrErr) = Abha.AddressOf(dto.Address);
+            if (addrErr != null) return BadRequest(new { message = addrErr, field = "address" });
+            if ((num != null || addr != null) && !dto.Consent) return BadRequest(new { message = "Tick that the patient agreed to share their ABHA with the hospital.", field = "consent" });
+            var had = l.AbhaNumber != null || l.AbhaAddress != null;
+            l.AbhaNumber = num; l.AbhaAddress = addr;
+            l.AbhaConsentAt = num != null || addr != null ? (l.AbhaConsentAt ?? DateTime.UtcNow) : null;
+            _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = User.AgentIdOf(), CreatedAt = DateTime.UtcNow,
+                Text = num != null || addr != null ? (had ? "ABHA changed" : "ABHA added, with the patient's yes") : "ABHA removed" });
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { abhaNumber = Abha.Show(l.AbhaNumber), abhaAddress = l.AbhaAddress, abhaConsentAt = l.AbhaConsentAt });
+        }
+
         /// <summary>Sets when the doctor wants them back: a date, or a number of days from today. An empty date clears it.</summary>
         [HttpPut("{id:guid}/followup")]
         public async Task<IActionResult> SetFollowUp(Guid id, [FromBody] FollowUpDto dto, CancellationToken ct)
@@ -909,6 +931,7 @@ namespace SeemanchalOutreach.Api.Controllers
             followUpOn = l.FollowUpOn?.ToString("yyyy-MM-dd"), followUpReason = l.FollowUpReason, recallSentAt = l.RecallSentAt,
             followUpBooked = l.FollowUpOn != null && FollowUps.Booked(l),
             surgeryStage = l.SurgeryStage, surgeryWhat = l.SurgeryWhat, surgeryStageAt = l.SurgeryStageAt,
+            abhaNumber = Abha.Show(l.AbhaNumber), abhaAddress = l.AbhaAddress, abhaConsentAt = l.AbhaConsentAt,
         };
     }
 

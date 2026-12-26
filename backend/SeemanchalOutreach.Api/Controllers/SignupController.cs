@@ -250,6 +250,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     if (row != null && row.Status != "failed" && row.Status != "setting_up")
                         return Conflict(new { message = "Please check the form.", fields = new Dictionary<string, string> { ["orgKey"] = "This name is already taken. Choose another." } });
                     if (row == null) { row = new Organisation { Key = key, CreatedAt = DateTime.UtcNow }; db.Organisations.Add(row); }
+                    row.Plan ??= Plans.Trial; row.TrialEndsAt ??= DateTime.UtcNow.AddDays(Plans.TrialDays);
                     row.Name = orgName;
                     row.Database = org.Database;
                     row.Status = "setting_up";

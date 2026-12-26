@@ -367,9 +367,14 @@ namespace SeemanchalOutreach.Api.Controllers
         /// </summary>
         [HttpPost]
         [PageAccess(Pages.Users)]
-        public async Task<ActionResult<object>> Onboard([FromBody] OnboardAgentRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<object>> Onboard([FromBody] OnboardAgentRequest request, [FromServices] Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopes, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+            // The plan's limit on people (no limit for organisations without a plan).
+            var plan = await SeemanchalOutreach.Api.Services.Plans.CurrentAsync(scopes, cancellationToken);
+            if (plan.Plan != null && SeemanchalOutreach.Api.Services.Plans.CantAddPerson(plan, await SeemanchalOutreach.Api.Services.Plans.UsageAsync(_db, scopes, cancellationToken), DateTime.UtcNow) is string full)
+                return BadRequest(new { message = full });
 
             // Dashboard accounts (Admin, Marketing manager, Hospital representative) can
             // only be created by an Admin; anyone with Users & roles edit can onboard field agents.

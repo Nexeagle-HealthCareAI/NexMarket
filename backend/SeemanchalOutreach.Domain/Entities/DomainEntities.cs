@@ -45,6 +45,14 @@ namespace SeemanchalOutreach.Domain.Entities
         // for "last seen" in chat. Written at most once a minute by the presence heartbeat.
         public DateTime? LastActiveAt { get; set; }
         public string? LastActiveOn { get; set; }
+        /// <summary>The authenticator-app key, encrypted (null = no sign-in code).</summary>
+        public string? MfaSecret { get; set; }
+        /// <summary>When the sign-in code was turned on (null while it is only being set up).</summary>
+        public DateTime? MfaEnabledAt { get; set; }
+        /// <summary>Hashes of the unused backup codes, separated by commas.</summary>
+        public string? MfaBackupHashes { get; set; }
+        /// <summary>The language this person reads the app in: en, hi or bn.</summary>
+        public string? Language { get; set; }
     }
 
     // One row per (AgentId, DeviceId) — lets an agent stay logged in on more than

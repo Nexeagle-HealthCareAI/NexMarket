@@ -182,6 +182,23 @@ namespace SeemanchalOutreach.Api.Controllers
             var now = await Of(start, end);
             var before = await Of(prevStart, prevEnd);
             var wa = await WhatsAppCost.OfAsync(_db, IstClock.StartOfIstDayUtc(start), IstClock.StartOfIstDayUtc(end.AddDays(1)), ct);
+            // Meta's own figure, day by day from WhatsApp › Billing, when it can be read (up to three months back).
+            decimal? waMeta = null;
+            try
+            {
+                if (HttpContext.RequestServices.GetService(typeof(WaBillingService)) is WaBillingService billing && end.DayNumber - start.DayNumber <= 92)
+                {
+                    decimal sum = 0; var ok = true;
+                    for (var mo = new DateOnly(start.Year, start.Month, 1); mo <= end; mo = mo.AddMonths(1))
+                    {
+                        var r = await billing.ReportAsync(mo.Year, mo.Month, false, ct);
+                        if (r.Error != null) { ok = false; break; }
+                        sum += r.Days.Where(d => DateOnly.TryParse(d.Date, out var dd) && dd >= start && dd <= end).Sum(d => d.Cost);
+                    }
+                    if (ok) waMeta = Math.Round(sum, 2);
+                }
+            }
+            catch (Exception) { waMeta = null; }
             List<object> routes;
             try { routes = await planner.CostPerPatientAsync(ct); } catch (Exception) { routes = new(); }
             return Ok(new
@@ -191,6 +208,7 @@ namespace SeemanchalOutreach.Api.Controllers
                 prevPerPatient = before.Came > 0 && before.Spent > 0 ? Math.Round(before.Spent / before.Came) : (decimal?)null,
                 routes,
                 whatsapp = wa,
+                whatsappMeta = waMeta,
             });
         }
 

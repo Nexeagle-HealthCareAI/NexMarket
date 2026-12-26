@@ -133,6 +133,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<WaConversation> WaConversations => Set<WaConversation>();
         public DbSet<Callback> Callbacks => Set<Callback>();
         public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+        public DbSet<BreachCase> BreachCases => Set<BreachCase>();
         public DbSet<UploadedContact> UploadedContacts => Set<UploadedContact>();
         public DbSet<HealthCamp> HealthCamps => Set<HealthCamp>();
         public DbSet<CampPatient> CampPatients => Set<CampPatient>();
@@ -798,6 +799,12 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => new { e.Phone, e.Kind, e.At });
                 entity.HasIndex(e => e.LeadId);
+            });
+            modelBuilder.Entity<BreachCase>(entity =>
+            {
+                entity.ToTable("breach_cases");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.FoundAt);
             });
             modelBuilder.Entity<UploadedContact>(entity =>
             {

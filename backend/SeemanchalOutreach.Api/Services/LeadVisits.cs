@@ -228,6 +228,22 @@ namespace SeemanchalOutreach.Api.Services
                             var n = await FollowUps.SweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), stoppingToken);
                             if (n > 0) _logger.LogInformation("Sent {Count} follow-up recalls", n);
                         });
+                    // Once each evening, before the feedback questions: who came, from MocDoc, where a hospital uses it.
+                    if (mins >= 18 * 60 + 30 && mins < 21 * 60)
+                        await _orgs.ForEachAsync(async _ =>
+                        {
+                            using var scope = _scopes.CreateScope();
+                            var sp = scope.ServiceProvider;
+                            var settings = sp.GetRequiredService<IAppSettings>();
+                            var cfg = MocDocConfig.Load(settings);
+                            var today = DateOnly.FromDateTime(IstClock.NowIst).ToString("yyyy-MM-dd");
+                            if (!cfg.Ready || settings.Get(Setup.SoftwareKey) != "mocdoc" || settings.Get("mocdoc.lastAuto") == today) return;
+                            await settings.SetAsync(new Dictionary<string, string?> { ["mocdoc.lastAuto"] = today }, Array.Empty<string>(), "system", stoppingToken);
+                            var (rows, err) = await sp.GetRequiredService<MocDocClient>().BookedAsync(cfg, DateOnly.FromDateTime(IstClock.NowIst), stoppingToken);
+                            if (err != null) { _logger.LogWarning("MocDoc evening pull: {Error}", err); return; }
+                            var r = await Arrivals.ApplyAsync(sp.GetRequiredService<IMarketingDbContext>(), rows, "MocDoc", "system", stoppingToken);
+                            if (r.MarkedArrived > 0) _logger.LogInformation("MocDoc: {Count} marked as came", r.MarkedArrived);
+                        });
                     if (mins >= 19 * 60 && mins < 21 * 60)
                         await _orgs.ForEachAsync(async _ =>
                         {

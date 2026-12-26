@@ -85,6 +85,8 @@ builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.CallbackWorker
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.DoctorAlertService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.VisitFeedbackReplies>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.ReportReader>();
+builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.Mfa>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.MocDocClient>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.VisitBookingService>();
 builder.Services.AddHttpClient("anthropic", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));

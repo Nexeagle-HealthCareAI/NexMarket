@@ -11,6 +11,7 @@ import { useAgentStore } from '@/store/agent-store';
 import type { LocalContact, LocalVisit, LocalShift, LocalReferral, LocalPanchayat } from '@/lib/db/schema';
 import PwaInstallPrompt from '@/components/PwaInstallPrompt';
 import NexMarketLogo from '@/components/NexMarketLogo';
+import { setLang } from '@/lib/i18n';
 
 // Why the last session on this browser ended (a newer sign-in on another device of the same kind, etc.).
 const outListeners = new Set<() => void>();
@@ -63,6 +64,11 @@ export default function LoginPage() {
   const [capsLock, setCapsLock] = useState(false);
   const [remember, setRemember] = useState(true);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  // The second step: the password was right, now the 6-digit code from the authenticator app.
+  const [codeStep, setCodeStep] = useState(false);
+  const [code, setCode] = useState('');
+  const [trustDevice, setTrustDevice] = useState(true);
+  const [useBackup, setUseBackup] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   // The User ID used last time on this browser (never the password).
@@ -117,7 +123,14 @@ export default function LoginPage() {
       }
       setOrg(wanted);
       const deviceId = await getOrCreateDeviceId();
-      const auth = await loginWithPassword(targetId, targetPass, deviceId);
+      const auth = await loginWithPassword(targetId, targetPass, deviceId, codeStep ? code : undefined, trustDevice);
+      if (auth.mfaRequired) {
+        setCodeStep(true);
+        setIsInitializing(false);
+        setTimeout(() => document.getElementById('code-input')?.focus(), 0);
+        return;
+      }
+      if (auth.language === 'hi' || auth.language === 'bn' || auth.language === 'en') setLang(auth.language);
       try { if (remember) localStorage.setItem(LAST_USER_KEY, targetId); else localStorage.removeItem(LAST_USER_KEY); } catch { /* storage off */ }
 
       // Persist to Dexie syncState for sync engine — no token here, the JWT
@@ -208,6 +221,8 @@ export default function LoginPage() {
       try { if (!next && new URLSearchParams(window.location.search).get('next') === 'claude') next = '/connect/claude'; } catch { /* no address */ }
       if (auth.mustChangePassword) {
         router.push('/change-password');
+      } else if (auth.mfaSetupRequired) {
+        router.push('/admin/security?setup=1');
       } else if (next.startsWith('/connect/')) {
         router.push(next);
       } else if (isDashboardRole(auth.role)) {
@@ -266,6 +281,35 @@ export default function LoginPage() {
               <span>Getting your data ready.</span>
             </div>
           ) : (
+            codeStep ? (
+            <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && lockLeft === 0) void performLogin(userId.trim(), password); }} className="lg-form" noValidate>
+              <p className="lg-help" style={{ margin: 0 }}><strong>{useBackup ? 'Type one of your backup codes' : 'Enter the 6-digit code'}</strong></p>
+              <p className="lg-help" style={{ margin: 0 }}>{useBackup ? 'Each backup code works once.' : 'Open your authenticator app (Google Authenticator, Microsoft Authenticator or similar) and type the code shown for NexMarket.'}</p>
+              <label className="lg-field">
+                <span>{useBackup ? 'Backup code' : 'Code'}</span>
+                <input id="code-input" type="text" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code"
+                  inputMode={useBackup ? 'text' : 'numeric'} autoCapitalize="characters" spellCheck={false} maxLength={useBackup ? 12 : 9} required />
+              </label>
+              <label className="lg-check">
+                <input type="checkbox" checked={trustDevice} onChange={(e) => setTrustDevice(e.target.checked)} />
+                <span>Don’t ask again on this computer for 30 days</span>
+              </label>
+              {error && (
+                <div className="lg-note is-bad" role="alert">
+                  {lockLeft > 0 ? <>Too many wrong tries. Try again in <strong>{mmss}</strong>.</> : error}
+                </div>
+              )}
+              <button type="submit" className="lg-submit" disabled={isLoading || lockLeft > 0 || !code.trim()}>
+                {isLoading ? 'Signing in…' : 'Sign in'}
+              </button>
+              <p className="lg-help">
+                <button type="button" className="lg-linkbtn" onClick={() => { setUseBackup(!useBackup); setCode(''); setError(''); }}>{useBackup ? 'Use the app’s code instead' : 'Use a backup code instead'}</button>
+                {' · '}
+                <button type="button" className="lg-linkbtn" onClick={() => { setCodeStep(false); setCode(''); setError(''); }}>Back</button>
+              </p>
+              <p className="lg-help">Lost your phone? Ask an admin to reset your sign-in code from Settings › Security.</p>
+            </form>
+            ) : (
             <form onSubmit={handleFormSubmit} className="lg-form" noValidate>
               <label className="lg-field">
                 <span>Organisation</span>
@@ -321,6 +365,7 @@ export default function LoginPage() {
               <p className="lg-help">New here? <Link href="/signup">Create an account for your organisation</Link></p>
               <p className="lg-help"><Link href={`/forgot${org.trim() ? `?org=${encodeURIComponent(org.trim().toLowerCase())}` : ''}`}>Forgot your password?</Link> Never share your password, even with the NexMarket team.</p>
             </form>
+            )
           )}
         </div>
         <p className="lg-foot">Secured sign-in · sessions end on other devices of the same kind when you sign in here</p>

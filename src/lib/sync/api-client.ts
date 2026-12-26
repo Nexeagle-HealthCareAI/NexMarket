@@ -82,6 +82,12 @@ export interface AuthResponse {
   /** The organisation's name and its everyday word (hospital, clinic, lab…). */
   orgName?: string; orgFirst?: boolean; orgPlace?: string;
   profileCompleted?: boolean;
+  /** The password was right; now the 6-digit code from the authenticator app is needed (no session yet). */
+  mfaRequired?: boolean;
+  /** Signed in, but this person's role must set up a sign-in code first. */
+  mfaSetupRequired?: boolean;
+  /** The language this person reads the app in. */
+  language?: 'en' | 'hi' | 'bn' | null;
 }
 
 // ─── Admin: Agents ─────────────────────────────────────────────────────────────
@@ -487,17 +493,22 @@ export interface LoginRequestBody {
   userId: string;
   password: string;
   deviceId: string;
+  code?: string;
+  remember?: boolean;
 }
 
 export async function loginWithPassword(
   userId: string,
   pass: string,
   deviceId: string,
+  code?: string,
+  rememberDevice?: boolean,
 ): Promise<AuthResponse> {
   return post<LoginRequestBody, AuthResponse>('/api/v1/auth/login', {
     userId,
     password: pass,
     deviceId,
+    ...(code ? { code, remember: !!rememberDevice } : {}),
   }, true);
 }
 

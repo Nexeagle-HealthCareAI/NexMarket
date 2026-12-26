@@ -12,6 +12,8 @@ using SeemanchalOutreach.Domain.Entities;
 
 namespace SeemanchalOutreach.Api.Controllers
 {
+    public class LanguageDto { public string? Language { get; set; } }
+
     /// <summary>The signed-in agent's own attendance and leave (used by the phone app).</summary>
     [ApiController]
     [Authorize]
@@ -35,6 +37,28 @@ namespace SeemanchalOutreach.Api.Controllers
 
         private static bool TryDate(string? s, out DateOnly d) =>
             DateOnly.TryParseExact(s ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
+
+        /// <summary>The language this person reads the app in: en, hi (Hindi) or bn (Bengali).</summary>
+        [HttpPut("language")]
+        public async Task<IActionResult> SetLanguage([FromBody] LanguageDto dto, CancellationToken ct)
+        {
+            var lang = (dto.Language ?? "").Trim().ToLowerInvariant();
+            if (lang is not ("en" or "hi" or "bn")) return BadRequest(new { message = "Pick English, Hindi or Bengali." });
+            var me = User.AgentIdOf();
+            var a = await _db.Agents.FirstOrDefaultAsync(x => x.AgentId == me, ct);
+            if (a == null) return NotFound();
+            a.Language = lang;
+            await _db.SaveChangesAsync(ct);
+            return Ok(new { language = lang });
+        }
+
+        [HttpGet("language")]
+        public async Task<IActionResult> GetLanguage(CancellationToken ct)
+        {
+            var me = User.AgentIdOf();
+            var lang = await _db.Agents.AsNoTracking().Where(x => x.AgentId == me).Select(x => x.Language).FirstOrDefaultAsync(ct);
+            return Ok(new { language = lang ?? "en" });
+        }
 
         [HttpGet("attendance")]
         public async Task<IActionResult> Attendance([FromQuery] string? month, CancellationToken ct)

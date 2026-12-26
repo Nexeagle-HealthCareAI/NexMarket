@@ -18,6 +18,7 @@ using SeemanchalOutreach.Domain.Entities;
 namespace SeemanchalOutreach.Api.Controllers
 {
     public class OrgStatusDto { public string? Status { get; set; } }
+    public class OrgPlanDto { public string? Plan { get; set; } public DateTime? TrialEndsAt { get; set; } }
 
     /// <summary>Who runs the platform: an admin of the first organisation (the one whose database holds the list of the others).</summary>
     public static class Platform
@@ -72,13 +73,13 @@ namespace SeemanchalOutreach.Api.Controllers
             var db = scope.ServiceProvider.GetRequiredService<IMarketingDbContext>();
             var rows = (await db.Organisations.AsNoTracking().OrderByDescending(o => o.CreatedAt).ToListAsync(ct))
                 .Where(o => o.Key != _orgs.Default.Key).ToList();   // the first organisation's own row only holds its chain and town
-            var first = new { key = _orgs.Default.Key, name = _orgs.Default.Name, kinds = Array.Empty<string>(), status = "active", createdAt = (DateTime?)null, first = true };
+            var first = new { key = _orgs.Default.Key, name = _orgs.Default.Name, kinds = Array.Empty<string>(), status = "active", createdAt = (DateTime?)null, first = true, plan = (string?)null, trialEndsAt = (DateTime?)null, trialOver = false };
             var others = rows.Select(o => new
             {
                 key = o.Key, name = o.Name, kinds = (o.Kinds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-                status = o.Status, createdAt = (DateTime?)o.CreatedAt, first = false,
+                status = o.Status, createdAt = (DateTime?)o.CreatedAt, first = false, plan = o.Plan, trialEndsAt = o.TrialEndsAt, trialOver = o.Plan == Plans.Trial && o.TrialEndsAt != null && o.TrialEndsAt <= DateTime.UtcNow,
             });
-            return Ok(new { items = new[] { first }.Concat(others), kinds = Signup.Kinds.ToDictionary(k => k.Key, k => k.Label) });
+            return Ok(new { items = new[] { first }.Concat(others), kinds = Signup.Kinds.ToDictionary(k => k.Key, k => k.Label), plans = Plans.All.Select(p => new { p.Key, p.Name }) });
         }
 
         private async Task<Organisation?> RowAsync(string key, CancellationToken ct)
@@ -142,6 +143,49 @@ namespace SeemanchalOutreach.Api.Controllers
             _orgs.Refresh();
             _log.LogInformation("Organisation {Org} set to {Status} by {Who}", row.Key, want, User.AgentIdOf());
             return Ok(new { key = row.Key, status = row.Status });
+        }
+
+        /// <summary>Change an organisation's plan (no payment here). On the trial, the end date can be moved.</summary>
+        [HttpPost("orgs/{key}/plan")]
+        public async Task<IActionResult> SetPlan(string key, [FromBody] OrgPlanDto dto, CancellationToken ct)
+        {
+            if (!Owner) return Hidden();
+            var plan = Plans.Find(dto?.Plan);
+            if (plan == null) return BadRequest(new { message = "Choose a plan." });
+            var k = OrgNames.Key(key);
+            Organisation? row;
+            using (OrgScope.Enter(null))
+            {
+                using var scope = _scopes.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<IMarketingDbContext>();
+                row = k == null ? null : await db.Organisations.FirstOrDefaultAsync(o => o.Key == k, ct);
+                if (row == null || row.Key == _orgs.Default.Key) return NotFound(new { message = "That organisation was not found." });
+                row.Plan = plan.Key;
+                if (plan.Key == Plans.Trial)
+                {
+                    var end = dto!.TrialEndsAt?.ToUniversalTime() ?? row.TrialEndsAt ?? DateTime.UtcNow.AddDays(Plans.TrialDays);
+                    if (end < DateTime.UtcNow.AddDays(-1) || end > DateTime.UtcNow.AddDays(366)) return BadRequest(new { message = "Pick a trial end within the next year." });
+                    row.TrialEndsAt = end;
+                }
+                else row.TrialEndsAt = null;
+                await db.SaveChangesAsync(ct);
+            }
+            // Written in that organisation's own activity log too, so its admins see who changed it.
+            var org = InfoOf(row);
+            if (org != null)
+            {
+                try
+                {
+                    using var enter = OrgScope.Enter(org);
+                    using var scope = _scopes.CreateScope();
+                    var odb = scope.ServiceProvider.GetRequiredService<IMarketingDbContext>();
+                    odb.AuditLogs.Add(new AuditLog { Action = "update", Entity = "Plan", EntityId = row.Key, ActorId = "nexeagle", ActorName = "NexEagle", Source = "crm", Summary = $"Plan set to {plan.Name}" + (row.TrialEndsAt is DateTime t ? $", trial until {t:dd MMM yyyy}" : "") });
+                    await odb.SaveChangesAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Could not log the plan change in {Org}", org.Key); }
+            }
+            _log.LogInformation("Organisation {Org} plan set to {Plan} by {Who}", row.Key, plan.Key, User.AgentIdOf());
+            return Ok(new { key = row.Key, plan = row.Plan, trialEndsAt = row.TrialEndsAt });
         }
 
         /// <summary>

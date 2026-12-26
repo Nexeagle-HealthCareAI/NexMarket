@@ -30,6 +30,12 @@ namespace SeemanchalOutreach.Api.Controllers
         public string Password { get; set; } = string.Empty;
 
         public string? DeviceId { get; set; }                // client-generated, stable per install; echoed back
+
+        /// <summary>The 6-digit sign-in code (or a backup code), on the second try when the first answered mfaRequired.</summary>
+        public string? Code { get; set; }
+
+        /// <summary>Don't ask for the code again on this browser for 30 days.</summary>
+        public bool Remember { get; set; }
     }
 
     public class RefreshRequestDto
@@ -83,7 +89,7 @@ namespace SeemanchalOutreach.Api.Controllers
             string.Equals(Request.Headers["X-Client"].ToString(), "mobile", StringComparison.OrdinalIgnoreCase);
 
         [HttpPost("login")]
-        public async Task<ActionResult<object>> Login([FromBody] LoginRequestDto request, CancellationToken cancellationToken)
+        public async Task<ActionResult<object>> Login([FromBody] LoginRequestDto request, [FromServices] Mfa mfa, [FromServices] IAppSettings settings, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
@@ -132,6 +138,41 @@ namespace SeemanchalOutreach.Api.Controllers
             {
                 return Unauthorized(new { message = "This account has been switched off. Ask your admin." });
             }
+            // The second step: a code from the authenticator app, unless this browser was trusted for 30 days.
+            if (agent.MfaEnabledAt != null && agent.MfaSecret != null)
+            {
+                var trustName = Mfa.TrustCookie + "_" + new string(agent.AgentId.Where(char.IsLetterOrDigit).ToArray());
+                var trusted = !IsMobileClient && mfa.Trusted(Request.Cookies.TryGetValue(trustName, out var tv) ? tv : null, agent.AgentId, agent.MfaSecret, DateTime.UtcNow);
+                if (!trusted)
+                {
+                    if (string.IsNullOrWhiteSpace(request.Code)) return Ok(new { mfaRequired = true });
+                    var secret = mfa.Decrypt(agent.MfaSecret);
+                    var codeOk = secret != null && Mfa.Check(secret, request.Code, DateTime.UtcNow);
+                    var usedBackup = false;
+                    if (!codeOk && mfa.UseBackup(agent.AgentId, agent.MfaBackupHashes, request.Code) is string left)
+                    {
+                        agent.MfaBackupHashes = left; codeOk = true; usedBackup = true;
+                    }
+                    if (!codeOk)
+                    {
+                        var (codeFails, codeUntil) = LoginGuard.Fail(_cache, lockKey);
+                        _db.AuditLogs.Add(AuthAudit.Event(HttpContext, agent, "sign_in_failed", $"Wrong sign-in code ({codeFails} of {LoginGuard.MaxFails})", request.DeviceId, DeviceKinds.Detect(Request)));
+                        await _db.SaveChangesAsync(cancellationToken);
+                        if (codeUntil != null) return StatusCode(StatusCodes.Status423Locked, new { message = LoginGuard.LockedMessage(codeUntil.Value), lockedUntil = codeUntil });
+                        return Unauthorized(new { message = "That code didn't work. Type the newest code from the app; if it still fails, check that your phone's clock is set automatically.", mfaRequired = true });
+                    }
+                    if (usedBackup)
+                        _db.AuditLogs.Add(AuthAudit.Event(HttpContext, agent, "sign_in_backup_code", "Signed in with a backup code", request.DeviceId, DeviceKinds.Detect(Request)));
+                    if (request.Remember && !IsMobileClient)
+                    {
+                        var until = DateTime.UtcNow.AddDays(Mfa.TrustDays);
+                        Response.Cookies.Append(trustName, mfa.TrustToken(agent.AgentId, agent.MfaSecret, until),
+                            new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Expires = until, IsEssential = true });
+                    }
+                }
+            }
+            var mfaSetupRequired = agent.MfaEnabledAt == null && !IsMobileClient && Mfa.Required(Mfa.Policy(settings), agent.Role);
+
             LoginGuard.Reset(_cache, lockKey);
 
             string deviceId = string.IsNullOrWhiteSpace(request.DeviceId)
@@ -172,6 +213,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 signedOutElsewhere = replaced.Count,
                 profileCompleted = agent.ProfileCompleted,
                 mustChangePassword = agent.MustChangePassword,
+                mfaSetupRequired,
+                language = agent.Language,
                 orgName = OrgText.Name,
                 orgFirst = OrgText.IsFirst,
                 orgPlace = OrgText.Place,
