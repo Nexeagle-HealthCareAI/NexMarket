@@ -485,8 +485,9 @@ namespace SeemanchalOutreach.Api.Services
             var key = CurrentKey;
             var inChain = await PlatformAsync(db => db.ChainMembers.AsNoTracking().Where(m => m.ChainId == mine.ChainId && m.OrgKey == key).Select(m => m.AgentId).ToListAsync(ct));
             var all = await InCentreAsync(OrgScope.Current ?? _orgs.Default, sp => sp.GetRequiredService<IMarketingDbContext>().Agents.AsNoTracking()
-                .Where(a => a.IsActive && RoleChecks.IsDashboardRole(a.Role)).Select(a => new { a.AgentId, a.Name, a.Role }).ToListAsync(ct));
-            return all.Where(a => !inChain.Contains(a.AgentId)).Select(a => (a.AgentId, a.Name, a.Role)).ToList();
+                .Where(a => a.IsActive).Select(a => new { a.AgentId, a.Name, a.Role }).ToListAsync(ct));
+            // The role check is C#, so it runs after the rows are read (EF can't turn it into SQL).
+            return all.Where(a => RoleChecks.IsDashboardRole(a.Role) && !inChain.Contains(a.AgentId)).Select(a => (a.AgentId, a.Name, a.Role)).ToList();
         }
 
         /// <summary>Gives a person (by their chain person id, or a User ID in this centre) access to another centre with a role there.</summary>
