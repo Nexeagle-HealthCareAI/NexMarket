@@ -126,7 +126,7 @@ function AddDoc({ onClose, onAdded }: { onClose: () => void; onAdded: () => void
         <input className="crm-input" type="file" accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name.replace(/\.[^.]+$/, '')); }} />
       </label>
       <label className="crm-field">Name the desk will see
-        <input className="crm-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Dr Noori OPD timings" />
+        <input className="crm-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="OPD timings" />
       </label>
       {err && <p className="crm-error" role="alert">{err}</p>}
     </Modal>

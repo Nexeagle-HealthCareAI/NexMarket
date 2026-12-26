@@ -209,7 +209,7 @@ namespace SeemanchalOutreach.Api.Controllers
         public async Task<IActionResult> CreateMemo([FromBody] MemoNewDto dto, CancellationToken ct)
         {
             var title = Trim(dto.Title, 120);
-            if (title == null) return No("Give the Memo video a short title (the week's topic).");
+            if (title == null) return No("Give the mascot video a short title (the week's topic).");
             var lang = VideoStudio.Langs.Contains(dto.Lang) ? dto.Lang! : "hi";
             var plan = dto.Plan ?? MemoStudio.Sample(title);
             if (string.IsNullOrWhiteSpace(plan.Topic)) plan.Topic = title;
@@ -352,7 +352,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (v.Status is "uploading" or "uploaded" or "transcribing") return No("Wait until the clip has been written out.");
             if (v.Status is "waiting" or "approved" or "scheduled" or "posted") return No("This video is with the doctor or already approved. Take it back first.");
             if (v.Status == "rendering") return No("A version is being made right now. Wait for it to finish.");
-            if (v.Kind == "memo") return No("This is a Memo video: save its scenes with PUT memo.");
+            if (v.Kind == "memo") return No("This is a mascot video: save its scenes with PUT memo.");
             if (dto.Plan == null) return No("Send the plan.");
             var problems = VideoStudio.Tidy(dto.Plan, v.Seconds);
             if (problems.Count > 0) return BadRequest(new { message = string.Join(" ", problems), problems });
@@ -548,9 +548,9 @@ namespace SeemanchalOutreach.Api.Controllers
         [HttpGet("assets/memo")]
         public async Task<IActionResult> MemoFile(CancellationToken ct)
         {
-            if (_app.Get(VideoAssets.MemoKey) is not { Length: > 0 } key) return NotFound(new { message = "No Memo picture yet." });
+            if (_app.Get(VideoAssets.MemoKey) is not { Length: > 0 } key) return NotFound(new { message = "No mascot picture yet." });
             var f = await _files.OpenAsync(key, ct);
-            return f == null ? NotFound(new { message = "No Memo picture yet." }) : File(f.Value.Content, "image/png");
+            return f == null ? NotFound(new { message = "No mascot picture yet." }) : File(f.Value.Content, "image/png");
         }
 
         /// <summary>Memo, the mascot, for the weekly videos: a PNG with a clear background, standing, facing the camera.</summary>
@@ -558,12 +558,12 @@ namespace SeemanchalOutreach.Api.Controllers
         [RequestSizeLimit(12_000_000)]
         public async Task<IActionResult> SetMemo([FromForm] IFormFile file, CancellationToken ct)
         {
-            if (file == null || file.Length == 0) return No("Choose Memo's picture.");
+            if (file == null || file.Length == 0) return No("Choose the mascot's picture.");
             if (file.Length > 10_000_000) return No("The picture can be up to 10 MB.");
             await using var s = file.OpenReadStream();
             var head = new byte[8];
             await s.ReadAsync(head, ct);
-            if (!(head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G')) return No("Upload Memo as a PNG with a clear background (not a JPG or a WhatsApp photo).");
+            if (!(head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G')) return No("Upload the mascot as a PNG with a clear background (not a JPG or a WhatsApp photo).");
             s.Position = 0;
             var key = await _files.SaveAsync("brand-videos/assets", "memo.png", s, "image/png", ct);
             await _app.SetAsync(new Dictionary<string, string?> { [VideoAssets.MemoKey] = key }, Array.Empty<string>(), Me, ct);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarCheck, CalendarClock, RefreshCw, Search, X } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { friendlyError, Modal, Pill, Skeleton, type Tone } from '@/components/crm/ui';
+import { practice } from '@/lib/crm/access';
 
 export interface HmsSetup {
   ready: boolean; apiUrl: string; hasKey: boolean; keyUnreadable: boolean;
@@ -248,7 +249,7 @@ function HmsSetupModal({ setup, onClose, onSaved }: { setup: HmsSetup; onClose: 
   const [apiUrl, setApiUrl] = useState(setup.apiUrl);
   const [key, setKey] = useState('');
   const [clearKey, setClearKey] = useState(false);
-  const [q, setQ] = useState('Noori');
+  const [q, setQ] = useState(() => practice().doctor.split(' ').pop() ?? '');
   const [docs, setDocs] = useState<HmsDoctor[] | null>(null);
   const [docErr, setDocErr] = useState<string | null>(null);
   const [pick, setPick] = useState<{ id: string; name: string } | null>(setup.doctorId ? { id: setup.doctorId, name: setup.doctorName ?? '' } : null);

@@ -109,7 +109,7 @@ export function BrandWeekly({ toast, view = 'week', onAllPosts }: { toast: (m: s
                     <button type="button" className="crm-btn is-sm" onClick={() => void copy(c.text, `${label(data.channels, plat)} text`)}>Copy</button>
                     <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setOpen(i.id)}>Open</button>
                   </div>
-                  {!ok && <span className="crm-sub bs-over">Not approved yet. Wait for Dr Noori before posting.</span>}
+                  {!ok && <span className="crm-sub bs-over">Not approved yet. Wait for the doctor before posting.</span>}
                   <pre className="bs-plat-text">{c.text}</pre>
                 </div>
               );

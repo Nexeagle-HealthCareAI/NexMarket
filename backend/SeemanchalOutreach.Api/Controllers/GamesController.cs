@@ -350,11 +350,23 @@ namespace SeemanchalOutreach.Api.Controllers
             var name = await MyNameAsync(ct);
             var g = new Game
             {
-                Slug = key, Specialty = "Urology", Language = "hi", DoctorName = "Dr Md Taquedis Noori",
-                DoctorLines = "MCh (Urology), IPGMER & SSKM, Kolkata · मूत्र रोग विशेषज्ञ\nGlisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया",
-                WhatsApp = "919234606330", WhatsAppText = "नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए", AskVillage = true,
+                Slug = key, Specialty = "Urology", Language = "hi", AskVillage = true,
                 CreatedByName = name, UpdatedByName = name,
             };
+            if (OrgText.IsFirst)
+            {
+                g.DoctorName = "Dr Md Taquedis Noori";
+                g.DoctorLines = "MCh (Urology), IPGMER & SSKM, Kolkata · मूत्र रोग विशेषज्ञ\nGlisan Akbari SuperSpeciality Hospital, लाइन बाज़ार, पूर्णिया";
+                g.WhatsApp = "919234606330";
+                g.WhatsAppText = "नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए";
+            }
+            else
+            {
+                var names = PracticeProfile.Current;
+                g.DoctorName = names.Doctor;
+                g.DoctorLines = string.Join("\n", new[] { names.DoctorTitle, names.HospitalInTown }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                g.WhatsAppText = "नमस्ते, मुझे अपॉइंटमेंट चाहिए";
+            }
             if (key == "sehat")
             {
                 g.Title = "सेहत का पेनल्टी शूटआउट"; g.Template = "penalty"; g.Questions = StarterGames.SehatQuestions;

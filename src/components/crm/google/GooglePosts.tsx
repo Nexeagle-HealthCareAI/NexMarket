@@ -130,7 +130,7 @@ export function GooglePosts({ canEdit, canApprove, toast }: { canEdit: boolean; 
         <div className="crm-card gp-stat">
           <span className="crm-sub">Waiting for approval</span>
           <strong>{data.counts.waiting}</strong>
-          <span className="crm-sub">{canApprove ? 'Open one to approve it' : 'Dr Noori approves these'}</span>
+          <span className="crm-sub">{canApprove ? 'Open one to approve it' : 'The doctor approves these'}</span>
         </div>
         <div className="crm-card gp-stat">
           <span className="crm-sub">On Google</span>

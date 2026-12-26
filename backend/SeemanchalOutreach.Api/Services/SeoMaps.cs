@@ -172,7 +172,7 @@ namespace SeemanchalOutreach.Api.Services
         }
 
         private static bool IsDoctor(Hit h, ListingSnapshot snap) =>
-            (!string.IsNullOrEmpty(snap.PlaceId) && h.PlaceId == snap.PlaceId) || h.Name.Contains("Taquedis", StringComparison.OrdinalIgnoreCase);
+            (!string.IsNullOrEmpty(snap.PlaceId) && h.PlaceId == snap.PlaceId) || ((OrgText.IsFirst ? "Taquedis" : PracticeProfile.Current.NameMark) is { } mark && h.Name.Contains(mark, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Google Places API (New) Text Search near the town: an approximation of the map, not the map itself.</summary>
         private async Task<(List<Hit>, string?)> PlacesAsync(Town town, string word, CancellationToken ct)
@@ -296,7 +296,7 @@ namespace SeemanchalOutreach.Api.Services
             {
                 var before = runs[1].Points.FirstOrDefault(x => x.Town == p.Town && x.Keyword == p.Keyword && x.Error == null);
                 if (before?.Rank is not int b) continue;
-                if (p.Rank == null) yield return $"Dr Noori dropped out of the map results for “{p.Keyword}” from {p.Town} (was {b}).";
+                if (p.Rank == null) yield return $"{PracticeProfile.Current.DoctorShort} dropped out of the map results for “{p.Keyword}” from {p.Town} (was {b}).";
                 else if (p.Rank - b >= 3) yield return $"Map position for “{p.Keyword}” from {p.Town} fell to {p.Rank} from {b}.";
             }
         }

@@ -165,7 +165,15 @@ namespace SeemanchalOutreach.Api.Services
             if (string.IsNullOrWhiteSpace(raw)) return new SeoCrawl();
             try { return JsonSerializer.Deserialize<SeoCrawl>(raw, Json) ?? new SeoCrawl(); } catch (JsonException) { return new SeoCrawl(); }
         }
-        public List<SeoTarget> Targets() { var t = Load<List<SeoTarget>>(TargetsKey, () => new()); return t.Count > 0 ? t : DefaultTargets; }
+        public List<SeoTarget> Targets()
+        {
+            var t = Load<List<SeoTarget>>(TargetsKey, () => new());
+            if (t.Count > 0) return t;
+            if (OrgText.IsFirst) return DefaultTargets;
+            // Another organisation starts with its doctor's name only; the team adds the searches it wants to win.
+            var names = PracticeProfile.Current;
+            return names.NameMark == null ? new() : new() { new() { Label = $"{names.Doctor} (name)", Match = names.NameMark.ToLowerInvariant(), Town = "Name" } };
+        }
         public Task SaveTargetsAsync(List<SeoTarget> t, string by, CancellationToken ct) => Save(TargetsKey, t, by, ct);
         public Dictionary<string, DateTime> Done() => Load(DoneKey, () => new Dictionary<string, DateTime>());
         public async Task MarkDoneAsync(string key, string by, CancellationToken ct)
@@ -503,7 +511,7 @@ namespace SeemanchalOutreach.Api.Services
                 var share = (double)idxPages.Count(i => i.State == "indexed") / idxPages.Count;
                 parts.Add(new("indexing", "Pages in Google", Math.Round(15 * share, 1), 15, true, $"{idxPages.Count(i => i.State == "indexed")} of {idxPages.Count} pages are in Google."));
                 foreach (var i in idx.Items.Where(i => i.State == "not_indexed"))
-                    todos.Add(new($"index:{i.Path}", "Indexing", $"Get {i.Path} into Google", SiteIndexing.Explain(i), "Talha: Request indexing in Search Console; Claude: links to it", Weight(i.Path, 90), i.Path, ItemOf(i.Path), "#77"));
+                    todos.Add(new($"index:{i.Path}", "Indexing", $"Get {i.Path} into Google", SiteIndexing.Explain(i), "The team: Request indexing in Search Console; Claude: links to it", Weight(i.Path, 90), i.Path, ItemOf(i.Path), "#77"));
                 foreach (var i in idx.Items.Where(i => i.State == "should_hide"))
                     todos.Add(new($"hide:{i.Path}", "Indexing", $"Take {i.Path} out of Google", SiteIndexing.Explain(i), "Developer", 85, i.Path, null, "#81"));
             }
@@ -578,7 +586,7 @@ namespace SeemanchalOutreach.Api.Services
                 parts.Add(new("reviews", "Google reviews", Math.Round(score, 1), 15, true, $"{rating:0.0} stars from {reviews.Count}; {reviews.Count(r => r.ReplyText == null)} without a reply; {recent} new in 30 days."));
                 var unanswered = reviews.Count(r => r.ReplyText == null);
                 if (unanswered > 0) todos.Add(new("reviews-reply", "Google listing", $"Reply to {unanswered} reviews", "Replies show people the doctor is reachable; the 9 am job replies to 20 a day.", "Claude (daily job)", 50, null, null, "#42"));
-                if (recent < 10) todos.Add(new("reviews-ask", "Google listing", "Ask more patients for a review", $"{recent} new reviews in 30 days. Fresh reviews help the map position; send a review request from the Google listing tab to people who came for a visit.", "Talha", 45, null, null, "#80"));
+                if (recent < 10) todos.Add(new("reviews-ask", "Google listing", "Ask more patients for a review", $"{recent} new reviews in 30 days. Fresh reviews help the map position; send a review request from the Google listing tab to people who came for a visit.", "The team", 45, null, null, "#80"));
                 foreach (var r in reviews.Where(r => r.Stars <= 3 && r.ReplyText == null && r.PostedAt >= DateTime.UtcNow.AddDays(-30)).Take(3))
                     alerts.Add(new("review", $"A {r.Stars}-star review on {r.PostedAt:d MMM} has no reply yet.", "bad"));
             }
@@ -661,14 +669,14 @@ namespace SeemanchalOutreach.Api.Services
             var (ascore, ameasured, anote) = _authority.Score();
             parts.Add(new("authority", "Authority", ascore, 10, ameasured, anote));
             foreach (var d in _authority.Dirs().Where(d => d.Status is "wrong" or "missing"))
-                todos.Add(new($"dir:{d.Site}", "Authority", d.Status == "missing" ? $"Add Dr Noori on {d.Site}" : $"Correct Dr Noori's entry on {d.Site}",
-                    (d.Note ?? (d.Status == "missing" ? "No entry found." : "Details differ from the Google listing.")) + " Name, address, phone and hours must match the Google listing word for word.", "Talha", d.Status == "wrong" ? 58 : 52, null, null, "#66"));
+                todos.Add(new($"dir:{d.Site}", "Authority", d.Status == "missing" ? $"Add {PracticeProfile.Current.DoctorShort} on {d.Site}" : $"Correct {PracticeProfile.Current.DoctorShort}'s entry on {d.Site}",
+                    (d.Note ?? (d.Status == "missing" ? "No entry found." : "Details differ from the Google listing.")) + " Name, address, phone and hours must match the Google listing word for word.", "The team", d.Status == "wrong" ? 58 : 52, null, null, "#66"));
             var lastMonth = _authority.Answers().Select(x => x.Month).DefaultIfEmpty("").Max();
             if (!string.IsNullOrEmpty(lastMonth))
             {
                 var wrong = _authority.Answers().Where(x => x.Month == lastMonth && !string.IsNullOrWhiteSpace(x.Wrong)).ToList();
                 foreach (var w in wrong.Take(3))
-                    todos.Add(new($"ai-wrong:{w.QuestionId}:{w.Month}", "AI answers", "An AI answer has a wrong fact about Dr Noori", $"{w.Engine}: {w.Wrong}. Correct it at the source it cites ({string.Join(", ", w.Sources.Take(2))}).", "Talha", 55, null, null, "#82"));
+                    todos.Add(new($"ai-wrong:{w.QuestionId}:{w.Month}", "AI answers", $"An AI answer has a wrong fact about {PracticeProfile.Current.DoctorShort}", $"{w.Engine}: {w.Wrong}. Correct it at the source it cites ({string.Join(", ", w.Sources.Take(2))}).", "The team", 55, null, null, "#82"));
             }
 
 

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using SeemanchalOutreach.Application.Interfaces;
+
 namespace SeemanchalOutreach.Api.Services
 {
     /// <summary>One scene of a Memo video: what is on screen and what Memo says (shown as captions until he has a voice).</summary>
@@ -53,7 +55,7 @@ namespace SeemanchalOutreach.Api.Services
         {
             var problems = new List<string>();
             p.Topic = (p.Topic ?? "").Trim();
-            if (p.Scenes.Count is < 2 or > 8) problems.Add("A Memo video has 2 to 8 scenes.");
+            if (p.Scenes.Count is < 2 or > 8) problems.Add("A mascot video has 2 to 8 scenes.");
             foreach (var (s, i) in p.Scenes.Select((s, i) => (s, i + 1)))
             {
                 s.Kind = (s.Kind ?? "").Trim().ToLowerInvariant();
@@ -69,7 +71,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (s.Seconds <= 0) s.Seconds = Math.Round(need, 1);
                 s.Seconds = Math.Clamp(s.Seconds, 2.5, 20);
             }
-            if (Length(p) > 90) problems.Add("Keep a Memo video under a minute and a half.");
+            if (Length(p) > 90) problems.Add("Keep a mascot video under a minute and a half.");
             if (p.Music != null) p.Music.Volume = Math.Clamp(p.Music.Volume, 0.02, 0.6);
             return problems;
         }
@@ -105,6 +107,16 @@ namespace SeemanchalOutreach.Api.Services
             "closing" => new("0x12322F", "FFFFFF", "1E7F7A", "12322F", "B9DCD7"),
             _ => new("0xFFF4E6", "3A1D12", "1E7F7A", "3A1D12", "FFFFFF"),
         };
+
+        /// <summary>The line at the top of a question scene: "Memo के साथ सेहत की बात", with this organisation's mascot name.</summary>
+        private static string Banner
+        {
+            get
+            {
+                var name = PracticeProfile.Current.AssistantName;
+                return OrgText.IsFirst ? "Memo के साथ सेहत की बात" : string.IsNullOrWhiteSpace(name) || name == "the assistant" ? "सेहत की बात" : $"{name} के साथ सेहत की बात";
+            }
+        }
 
         /// <summary>Where Memo stands in a scene: width, left, top (before the bounce).</summary>
         public static (int Width, int X, int Y) MemoPlace(string kind) => kind switch
@@ -186,7 +198,7 @@ namespace SeemanchalOutreach.Api.Services
                         {
                             Shape(over, a, b, "FFFFFF", Rect(60, 70, 830, 100, 50));
                             Shape(over, a, b, "F07A55", Circle(118, 120, 30));
-                            Text(over, a, b, 168, 120, 4, 44, look.Ink, "Memo के साथ सेहत की बात");
+                            Text(over, a, b, 168, 120, 4, 44, look.Ink, Banner);
                             Text(over, a + 0.2, b, 64, 245, 7, 50, look.Accent, s.Label);
                         }
                         Text(over, a + 0.35, b, 64, 310, 7, 118, look.Ink, s.Title ?? "", 950, true);

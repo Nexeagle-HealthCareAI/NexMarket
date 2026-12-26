@@ -5,6 +5,7 @@ import { KeyRound, MapPinned } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Modal, Pill, friendlyError, useLoader } from '@/components/crm/ui';
 import { when } from './shared';
+import { doc } from '@/lib/crm/access';
 
 interface MapPoint { town: string; keyword: string; rank?: number | null; results: number; top3: string[]; error?: string | null }
 interface Competitor { name: string; category?: string | null; rating?: number | null; reviews?: number | null; seen: number; best: number; average: number; isDoctor: boolean }
@@ -70,7 +71,7 @@ function Settings({ data, onClose, onSaved, toast }: { data: MapsData; onClose: 
   );
 }
 
-/** Ranks → map position by town and the listings around Dr Noori's. Off until an admin turns on a paid provider. */
+/** Ranks → map position by town and the listings around the doctor's. Off until an admin turns on a paid provider. */
 export function SeoMapCard({ editable, isAdmin, toast }: { editable: boolean; isAdmin: boolean; toast: (m: string) => void }) {
   const { data, reload } = useLoader(() => crm.get<MapsData>('/api/v1/seo/maps'), []);
   const [settings, setSettings] = useState(false);
@@ -97,7 +98,7 @@ export function SeoMapCard({ editable, isAdmin, toast }: { editable: boolean; is
       </div>
       {!data.ready && (
         <p className="crm-sub" style={{ margin: 0 }}>
-          Off. This shows where Dr Noori appears on Google Maps when people in {data.towns.slice(0, 5).join(', ')} and other towns search “{data.words.join('”, “')}”, and which listings show above him. It needs a paid data service; nothing is charged until an admin chooses one and saves its key.
+          Off. This shows where {doc()} appears on Google Maps when people in {data.towns.slice(0, 5).join(', ')} and other towns search “{data.words.join('”, “')}”, and which listings show above. It needs a paid data service; nothing is charged until an admin chooses one and saves its key.
         </p>
       )}
       {data.drops.length > 0 && <ul className="seo-alerts">{data.drops.map((d) => <li key={d}><Pill tone="bad">Drop</Pill> {d}</li>)}</ul>}
@@ -124,12 +125,12 @@ export function SeoMapCard({ editable, isAdmin, toast }: { editable: boolean; is
         </table></div>
       )}
       {run && run.competitors.length > 0 && <>
-        <h3 className="ws-h2" style={{ fontSize: 15 }}>Listings that show near Dr Noori&apos;s</h3>
+        <h3 className="ws-h2" style={{ fontSize: 15 }}>Listings that show near {doc()}&apos;s</h3>
         <div className="crm-table-wrap"><table className="crm-table">
           <thead><tr><th>Listing</th><th>Category</th><th>Rating</th><th>Reviews</th><th>Average place</th><th>Best</th><th>Shown in</th></tr></thead>
           <tbody>{run.competitors.map((c) => (
             <tr key={c.name} className={c.isDoctor ? 'seo-me' : ''}>
-              <td>{c.isDoctor ? <strong>{c.name} (Dr Noori)</strong> : c.name}</td><td className="crm-sub">{c.category ?? '–'}</td>
+              <td>{c.isDoctor ? <strong>{c.name} ({doc()})</strong> : c.name}</td><td className="crm-sub">{c.category ?? '–'}</td>
               <td className="ws-num">{c.rating?.toFixed(1) ?? '–'}</td><td className="ws-num">{c.reviews ?? '–'}</td>
               <td className="ws-num">{c.average}</td><td className="ws-num">{c.best}</td><td className="ws-num">{c.seen} of {run.points.length}</td>
             </tr>
@@ -152,7 +153,7 @@ export function SeoLinksCard() {
       <h2 className="ws-h2">Links to the website (full data) <span className="crm-sub">{l ? `checked ${when(l.at)}` : ''}</span></h2>
       {!l ? (
         <p className="crm-sub" style={{ margin: 0 }}>
-          {data.linksOn ? 'Not checked yet; it runs with the Monday map check.' : 'Off. Full links data comes from DataForSEO\'s Backlinks plan (paid, monthly minimum), turned on in Ranks → Map position. Until then, the monthly check above finds pages naming Dr Noori for free.'}
+          {data.linksOn ? 'Not checked yet; it runs with the Monday map check.' : `Off. Full links data comes from DataForSEO's Backlinks plan (paid, monthly minimum), turned on in Ranks → Map position. Until then, the monthly check above finds pages naming ${doc()} for free.`}
         </p>
       ) : l.error ? <p className="ws-warn">{l.error}</p> : <>
         <div className="seo-figs">

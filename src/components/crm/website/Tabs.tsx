@@ -408,7 +408,7 @@ export function SetupTab({ setup, onChanged, say }: { setup: Setup; onChanged: (
         {setup.keyUnreadable && <div className="ws-banner">The saved key can&apos;t be read any more (the server&apos;s encryption key changed). Paste it again.</div>}
         <div className="ms-form">
           <div className="ms-two">
-            <label className="crm-field">Repository (owner/name, or its GitHub address)<input className="crm-input" value={f.repo} onChange={(e) => up('repo', e.target.value)} placeholder="NexEagle-HealthcareAI/Glisan_akbari_web" /></label>
+            <label className="crm-field">Repository (owner/name, or its GitHub address)<input className="crm-input" value={f.repo} onChange={(e) => up('repo', e.target.value)} placeholder="your-organisation/your-website" /></label>
             <label className="crm-field">Website address<input className="crm-input" value={f.siteUrl} onChange={(e) => up('siteUrl', e.target.value)} placeholder="https://glisanhospitalpurnia.in" inputMode="url" /></label>
           </div>
           <div className="ms-two">

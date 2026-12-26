@@ -5,6 +5,7 @@ import { BarChart3, Copy, Gamepad2, Pencil, Plus, Sparkles } from 'lucide-react'
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, Modal, Pill, Skeleton, copyText, useLoader, useToast } from '@/components/crm/ui';
 import { STATUS, TEMPLATES, gameLink, pct, type GameRow } from './shared';
+import { OrgFirst, practice } from '@/lib/crm/access';
 
 interface ListRes { items: GameRow[]; canReview: boolean; hasSehat: boolean; hasNayaSaal: boolean }
 
@@ -84,7 +85,8 @@ function NewGame({ onClose, onMade }: { onClose: () => void; onMade: (id: string
     try {
       const r = await crm.post<{ id: string }>('/api/v1/games', {
         title, slug, template, specialty: 'Urology', language: 'hi', askVillage: true, questions: [],
-        doctorName: 'Dr Md Taquedis Noori', whatsApp: '9234606330', whatsAppText: 'नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए',
+        ...(OrgFirst() ? { doctorName: 'Dr Md Taquedis Noori', whatsApp: '9234606330', whatsAppText: 'नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए' }
+          : { doctorName: practice().doctor, whatsApp: '', whatsAppText: 'नमस्ते, मुझे अपॉइंटमेंट चाहिए' }),
       });
       onMade(r.id);
     } catch (e) { setErr(friendlyError(e)); setBusy(false); }

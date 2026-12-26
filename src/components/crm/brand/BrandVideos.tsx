@@ -40,7 +40,7 @@ interface Assets { logo: boolean; memo: boolean; music: MusicItem[] }
 const STATUS: Record<string, { l: string; tone: Tone }> = {
   uploading: { l: 'Uploading', tone: 'neutral' }, uploaded: { l: 'Uploaded', tone: 'neutral' }, transcribing: { l: 'Writing out the words', tone: 'neutral' },
   ready: { l: 'Ready to edit', tone: 'info' }, rendering: { l: 'Making a version', tone: 'info' }, review: { l: 'Ready to check', tone: 'warn' },
-  waiting: { l: 'Waiting for Dr Noori', tone: 'warn' }, sent_back: { l: 'Sent back', tone: 'bad' }, approved: { l: 'Approved', tone: 'ok' },
+  waiting: { l: 'Waiting for the doctor', tone: 'warn' }, sent_back: { l: 'Sent back', tone: 'bad' }, approved: { l: 'Approved', tone: 'ok' },
   scheduled: { l: 'Scheduled', tone: 'info' }, posted: { l: 'Posted', tone: 'ok' }, failed: { l: 'Something failed', tone: 'bad' },
 };
 const BUSY = new Set(['uploading', 'uploaded', 'transcribing', 'rendering']);
@@ -52,10 +52,10 @@ const PLATFORMS = [
 ];
 const SHAPES = [{ k: '9x16', l: 'Tall · Reels, Shorts' }, { k: '16x9', l: 'Wide · YouTube' }, { k: '1x1', l: 'Square' }];
 const CHIPS_CLIP = ['Cut the pauses', 'Bigger captions', 'Make a 30-second version', 'Start with the strongest line', 'Add the OPD card at the end'];
-const CHIPS_MEMO = ['Make it shorter', 'Simpler words', 'Change the topic', 'Add one more tip', 'Cuter lines for Memo'];
-const SCENE_KINDS = [{ k: 'question', l: 'The question' }, { k: 'explain', l: 'Memo explains' }, { k: 'remember', l: 'One thing to remember' }, { k: 'closing', l: 'Closing card' }];
-const STEPS = ['Uploaded', 'Words written out', 'Editing', 'Dr Noori approves', 'Scheduled', 'Posted'];
-const MEMO_STEPS = ['Scenes written', 'Editing', 'Dr Noori approves', 'Scheduled', 'Posted'];
+const CHIPS_MEMO = ['Make it shorter', 'Simpler words', 'Change the topic', 'Add one more tip', 'Cuter lines for the mascot'];
+const SCENE_KINDS = [{ k: 'question', l: 'The question' }, { k: 'explain', l: 'The mascot explains' }, { k: 'remember', l: 'One thing to remember' }, { k: 'closing', l: 'Closing card' }];
+const STEPS = ['Uploaded', 'Words written out', 'Editing', 'Doctor approves', 'Scheduled', 'Posted'];
+const MEMO_STEPS = ['Scenes written', 'Editing', 'Doctor approves', 'Scheduled', 'Posted'];
 
 const fileUrl = (p?: string | null) => (p ? `${API_ORIGIN}${p}` : undefined);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -102,7 +102,7 @@ function toggleLine(keep: Range[], line: Line, cut: boolean, total: number): Ran
 const isKept = (keep: Range[], l: Line) => keep.length === 0 || keep.some((k) => l.from >= k.from - 0.2 && l.to <= k.to + 0.2);
 
 /**
- * Videos: the doctor's clip goes up as it was shot, or Memo's weekly video is written scene by scene. Claude (through the
+ * Videos: the doctor's clip goes up as it was shot, or the mascot's weekly video is written scene by scene. Claude (through the
  * connector) or the team makes the edit; he approves one version; it goes out on the day picked.
  */
 export function BrandVideos({ toast }: { toast: (m: string) => void }) {
@@ -131,14 +131,14 @@ export function BrandVideos({ toast }: { toast: (m: string) => void }) {
     { k: 'all', l: 'All', test: () => true },
     { k: 'me', l: 'Needs me', test: needsMe },
     { k: 'doctor', l: 'With the doctor', test: (v) => v.status === 'waiting' },
-    { k: 'memo', l: 'Memo', test: (v) => v.kind === 'memo' },
+    { k: 'memo', l: 'Mascot', test: (v) => v.kind === 'memo' },
     { k: 'posted', l: 'Posted', test: (v) => v.status === 'posted' || v.status === 'scheduled' },
   ];
   const shown = data.videos.filter((FILTERS.find((f) => f.k === filter) ?? FILTERS[0]).test);
   const n = (s: string[]) => data.videos.filter((v) => s.includes(v.status)).length;
 
   const newMemo = async () => {
-    const title = window.prompt('This week\'s Memo topic (for example: पानी, पथरी से बचाव)');
+    const title = window.prompt('This week\'s mascot video topic (for example: पानी, पथरी से बचाव)');
     if (!title?.trim()) return;
     setMakingMemo(true);
     try { const v = await crm.post<Summary>('/api/v1/brand/videos/memo', { title: title.trim(), lang: 'hi' }); setOpen(v.id); }
@@ -153,10 +153,10 @@ export function BrandVideos({ toast }: { toast: (m: string) => void }) {
   return (
     <div className="bs-stack">
       <div className="bv-head">
-        <div><h2 className="crm-h" style={{ margin: 0 }}>Videos</h2><span className="crm-sub">His clips and Memo&apos;s weekly video, edited, approved and posted from one place</span></div>
+        <div><h2 className="crm-h" style={{ margin: 0 }}>Videos</h2><span className="crm-sub">The doctor&apos;s clips and the mascot&apos;s weekly video, edited, approved and posted from one place</span></div>
         <span style={{ flex: 1 }} />
-        {data.canEdit && <button type="button" className="crm-btn is-sm is-ghost" onClick={() => setShowAssets((x) => !x)}><ImagePlus size={15} aria-hidden /> Logo, Memo and music</button>}
-        {data.canEdit && <button type="button" className="crm-btn is-sm is-ghost" disabled={makingMemo} onClick={() => void newMemo()}><Smile size={15} aria-hidden /> New Memo video</button>}
+        {data.canEdit && <button type="button" className="crm-btn is-sm is-ghost" onClick={() => setShowAssets((x) => !x)}><ImagePlus size={15} aria-hidden /> Logo, mascot and music</button>}
+        {data.canEdit && <button type="button" className="crm-btn is-sm is-ghost" disabled={makingMemo} onClick={() => void newMemo()}><Smile size={15} aria-hidden /> New mascot video</button>}
       </div>
       {showAssets && <AssetsPanel toast={toast} />}
 
@@ -171,7 +171,7 @@ export function BrandVideos({ toast }: { toast: (m: string) => void }) {
         {file && <UploadForm file={file} chunkBytes={data.chunkBytes} maxBytes={data.maxBytes} toast={toast} onCancel={() => setFile(null)} onDone={(id) => { setFile(null); setOpen(id); }} />}
         <div className="bv-kpis">
           <div className="bv-kpi"><span>Being edited</span><strong>{n(['uploaded', 'transcribing', 'ready', 'rendering', 'review', 'sent_back'])}</strong></div>
-          <div className={`bv-kpi ${data.waiting ? 'is-warn' : ''}`}><span>Waiting for Dr Noori</span><strong>{data.waiting}</strong></div>
+          <div className={`bv-kpi ${data.waiting ? 'is-warn' : ''}`}><span>Waiting for the doctor</span><strong>{data.waiting}</strong></div>
           <div className="bv-kpi"><span>Scheduled</span><strong>{n(['approved', 'scheduled'])}</strong></div>
           <div className="bv-kpi"><span>Posted</span><strong>{n(['posted'])}</strong></div>
         </div>
@@ -184,7 +184,7 @@ export function BrandVideos({ toast }: { toast: (m: string) => void }) {
         })}
       </div>
 
-      {data.videos.length === 0 && <Empty title="No videos yet">Upload his clip as recorded, or start this week&apos;s Memo video. Then ask Claude in plain words how to edit it.</Empty>}
+      {data.videos.length === 0 && <Empty title="No videos yet">Upload the doctor&apos;s clip as recorded, or start this week&apos;s mascot video. Then ask Claude in plain words how to edit it.</Empty>}
       {data.videos.length > 0 && shown.length === 0 && <p className="crm-sub">Nothing here right now.</p>}
       <div className="bv-grid">
         {shown.map((v) => {
@@ -194,7 +194,7 @@ export function BrandVideos({ toast }: { toast: (m: string) => void }) {
               <span className="bv-thumb">
                 {v.poster ? <img src={fileUrl(v.poster)} alt="" loading="lazy" /> : v.kind === 'memo' ? <Smile size={28} aria-hidden /> : <Film size={28} aria-hidden />}
                 {v.seconds > 0 && <span className="bv-len">{mmss(v.seconds)}</span>}
-                {v.kind === 'memo' && <span className="bv-kind">Memo</span>}
+                {v.kind === 'memo' && <span className="bv-kind">Mascot</span>}
               </span>
               <span className="bv-tile-body">
                 <strong>{v.title}</strong>
@@ -324,7 +324,7 @@ function VideoDetail({ id, toast, onBack }: { id: string; toast: (m: string) => 
 
   const primary = (() => {
     if (data.canEdit && (v.status === 'review' || v.status === 'sent_back') && v.latestVersion > 0)
-      return <button type="button" className="crm-btn" disabled={busyAct !== null} onClick={() => void act('submit', () => crm.post(`/api/v1/brand/videos/${id}/submit`, { version: v.latestVersion }), 'Sent to Dr Noori.')}><Send size={15} aria-hidden /> Send version {v.latestVersion} to Dr Noori</button>;
+      return <button type="button" className="crm-btn" disabled={busyAct !== null} onClick={() => void act('submit', () => crm.post(`/api/v1/brand/videos/${id}/submit`, { version: v.latestVersion }), 'Sent to the doctor.')}><Send size={15} aria-hidden /> Send version {v.latestVersion} to the doctor</button>;
     return null;
   })();
 
@@ -332,7 +332,7 @@ function VideoDetail({ id, toast, onBack }: { id: string; toast: (m: string) => 
     <div className="bs-stack">
       <div className="bv-head">
         <button type="button" className="crm-btn is-sm is-ghost" onClick={onBack}><ArrowLeft size={15} aria-hidden /> All videos</button>
-        <h2 className="crm-h bv-title">{isMemo && <span className="bv-kind is-inline">Memo</span>}{v.title}</h2>
+        <h2 className="crm-h bv-title">{isMemo && <span className="bv-kind is-inline">Mascot</span>}{v.title}</h2>
         <Pill tone={st.tone}>{v.status === 'review' ? `Version ${v.latestVersion} ready to check` : st.l}</Pill>
         <span style={{ flex: 1 }} />
         {primary}
@@ -349,12 +349,12 @@ function VideoDetail({ id, toast, onBack }: { id: string; toast: (m: string) => 
 
       {BUSY.has(v.status) && (
         <div className="crm-card bv-note"><Clapperboard size={18} aria-hidden />
-          <span>{v.status === 'rendering' ? (isMemo ? 'Making Memo\'s video. About half a minute.' : 'Making the new version. About a minute for each shape.') : v.status === 'uploading' ? 'The upload did not finish. Upload the clip again.' : 'Writing out what he says, word by word, so the pauses and slips can be cut. About a minute.'}</span>
+          <span>{v.status === 'rendering' ? (isMemo ? 'Making the mascot video. About half a minute.' : 'Making the new version. About a minute for each shape.') : v.status === 'uploading' ? 'The upload did not finish. Upload the clip again.' : 'Writing out what he says, word by word, so the pauses and slips can be cut. About a minute.'}</span>
         </div>
       )}
       {v.status === 'failed' && <div className="crm-error" role="alert">{v.error ?? 'Something failed.'}</div>}
       {v.status === 'ready' && v.error && <div className="crm-card bv-note"><span>{v.error}</span></div>}
-      {v.status === 'sent_back' && v.note && <div className="crm-card bv-note is-bad"><Undo2 size={18} aria-hidden /><span><strong>Dr Noori sent it back:</strong> {v.note}</span></div>}
+      {v.status === 'sent_back' && v.note && <div className="crm-card bv-note is-bad"><Undo2 size={18} aria-hidden /><span><strong>The doctor sent it back:</strong> {v.note}</span></div>}
 
       <div className="bv-cols">
         <div className="bv-main">
@@ -372,7 +372,7 @@ function VideoDetail({ id, toast, onBack }: { id: string; toast: (m: string) => 
               <select className="crm-select" aria-label="Music" value={memo.music?.key ?? ''} onChange={(e) => editMemo({ ...memo, music: e.target.value ? { key: e.target.value, volume: memo.music?.volume ?? 0.18 } : null })}>
                 <option value="">No music</option>{music.map((m) => <option key={m.key} value={m.key}>{m.name}{m.mood ? ` (${m.mood})` : ''}</option>)}
               </select>
-              <p className="crm-sub">Memo has no voice yet: what he says shows in the bar at the bottom. His voice comes once the Sarvam key is added.</p>
+              <p className="crm-sub">The mascot has no voice yet: what it says shows in the bar at the bottom. A voice comes once the Sarvam key is added.</p>
             </section>
           )}
           <Versions data={data} />
@@ -383,8 +383,8 @@ function VideoDetail({ id, toast, onBack }: { id: string; toast: (m: string) => 
 
       <section className="crm-card bv-card">
         <h3 className="crm-h">Approval and posting</h3>
-        {v.status === 'waiting' && !data.canApprove && <p className="crm-sub">With Dr Noori. He sees it in Brand Studio and gets a notification.</p>}
-        {(v.status === 'review' || v.status === 'sent_back') && <p className="crm-sub">Check the version, write the posting text, then send it to Dr Noori with the button at the top.</p>}
+        {v.status === 'waiting' && !data.canApprove && <p className="crm-sub">With the doctor, who sees it in Brand Studio and gets a notification.</p>}
+        {(v.status === 'review' || v.status === 'sent_back') && <p className="crm-sub">Check the version, write the posting text, then send it to the doctor with the button at the top.</p>}
         {data.canEdit && (v.status === 'approved' || v.status === 'scheduled') && <ScheduleBox id={id} v={v} versions={data.versions.filter((x) => x.n === v.approvedVersion)} toast={toast} onDone={reload} />}
         {v.status === 'posted' && <p className="crm-sub">Posted on {v.platforms?.split(',').map((p) => PLATFORMS.find((x) => x.k === p)?.l ?? p).join(', ')}.</p>}
         <div className="bv-actions">
@@ -417,7 +417,7 @@ function Player({ data }: { data: Detail }) {
             {latest.map((x) => <button key={x.shape} type="button" role="tab" aria-selected={cur?.shape === x.shape} className={cur?.shape === x.shape ? 'is-on' : ''} onClick={() => setShape(x.shape)}>{SHAPES.find((s) => s.k === x.shape)?.l ?? x.label}</button>)}
           </div>
         )}
-        {latest.length <= 1 && <h3 className="crm-h" style={{ margin: 0 }}>{v.latestVersion > 0 ? `Version ${v.latestVersion}` : v.kind === 'memo' ? 'Memo\'s video' : 'The clip'}</h3>}
+        {latest.length <= 1 && <h3 className="crm-h" style={{ margin: 0 }}>{v.latestVersion > 0 ? `Version ${v.latestVersion}` : v.kind === 'memo' ? 'The mascot video' : 'The clip'}</h3>}
         <span style={{ flex: 1 }} />
         {data.finishedSeconds != null && <span className="crm-sub">{v.kind === 'memo' ? `${mmss(data.finishedSeconds)} long` : `${mmss(data.finishedSeconds)} after cuts, from ${mmss(v.seconds)}`}</span>}
         {cur && <a className="crm-sub" href={fileUrl(cur.url)} download>Download</a>}
@@ -467,7 +467,7 @@ function MemoScenes({ plan, editable, onChange }: { plan: MemoPlan; editable: bo
   const total = plan.scenes.reduce((a, s) => a + s.seconds, 0) - 0.4 * Math.max(0, plan.scenes.length - 1);
   return (
     <section className="crm-card bv-card">
-      <div className="bv-row"><h3 className="crm-h" style={{ margin: 0 }}>Memo&apos;s scenes</h3><span className="crm-sub">{plan.scenes.length} scenes · about {mmss(Math.max(0, total))}</span></div>
+      <div className="bv-row"><h3 className="crm-h" style={{ margin: 0 }}>Scenes</h3><span className="crm-sub">{plan.scenes.length} scenes · about {mmss(Math.max(0, total))}</span></div>
       <div className="bv-scenes">
         {plan.scenes.map((s, i) => (
           <fieldset key={i} className={`bv-scene is-${s.kind}`} disabled={!editable}>
@@ -479,13 +479,13 @@ function MemoScenes({ plan, editable, onChange }: { plan: MemoPlan; editable: bo
             </legend>
             {s.kind !== 'closing' && <label className="crm-field">Small line on top<input className="crm-input" maxLength={30} value={s.label ?? ''} onChange={(e) => set(i, { label: e.target.value })} /></label>}
             {s.kind !== 'explain' && <label className="crm-field">{s.kind === 'closing' ? 'Goodbye line' : 'Big title'}<input className="crm-input" maxLength={40} value={s.title ?? ''} onChange={(e) => set(i, { title: e.target.value })} /></label>}
-            {s.kind === 'question' && <label className="crm-field">Memo&apos;s speech bubble<input className="crm-input" maxLength={18} value={s.bubble ?? ''} onChange={(e) => set(i, { bubble: e.target.value })} /></label>}
+            {s.kind === 'question' && <label className="crm-field">Speech bubble<input className="crm-input" maxLength={18} value={s.bubble ?? ''} onChange={(e) => set(i, { bubble: e.target.value })} /></label>}
             {s.kind !== 'question' && (
               <label className="crm-field">{s.kind === 'explain' ? 'Points, one per line (up to 4)' : s.kind === 'remember' ? 'The line under the title' : 'Card lines, one per line (the last one is highlighted)'}
                 <textarea className="crm-textarea" rows={s.kind === 'closing' ? 5 : 3} defaultValue={s.lines.join('\n')} onBlur={(e) => set(i, { lines: lines(e.target.value) })} />
               </label>
             )}
-            <label className="crm-field">What Memo says, one sentence per line
+            <label className="crm-field">What the mascot says, one sentence per line
               <textarea className="crm-textarea" rows={2} defaultValue={s.say.join('\n')} onBlur={(e) => set(i, { say: lines(e.target.value) })} />
             </label>
           </fieldset>
@@ -612,7 +612,7 @@ function PostTexts({ id, data, locked, toast, onSaved }: { id: string; data: Det
   };
   return (
     <section className="crm-card bv-card">
-      <div className="bv-row"><h3 className="crm-h" style={{ margin: 0 }}>Posting text</h3><span className="crm-sub">Dr Noori sees these with the video when he approves it</span></div>
+      <div className="bv-row"><h3 className="crm-h" style={{ margin: 0 }}>Posting text</h3><span className="crm-sub">The doctor sees these with the video when approving it</span></div>
       <div className="bv-texts">
         {texts.map((t, i) => {
           const p = PLATFORMS.find((x) => x.k === t.platform)!;
@@ -681,7 +681,7 @@ function ScheduleBox({ id, v, versions, toast, onDone }: { id: string; v: Summar
   );
 }
 
-/* ─── The hospital's logo, Memo and music for every video ────────────────────────────────────── */
+/* ─── The hospital's logo, mascot and music for every video ────────────────────────────────────── */
 
 function AssetsPanel({ toast }: { toast: (m: string) => void }) {
   const { data, reload } = useLoader(() => crm.get<Assets>('/api/v1/brand/videos/assets'), []);
@@ -692,7 +692,7 @@ function AssetsPanel({ toast }: { toast: (m: string) => void }) {
   const upPng = async (kind: 'logo' | 'memo', f?: File) => {
     if (!f) return;
     setBusy(true);
-    try { const fd = new FormData(); fd.append('file', f); await crm.upload(`/api/v1/brand/videos/assets/${kind}`, fd); toast(kind === 'memo' ? 'Memo saved.' : 'Logo saved.'); await reload(); }
+    try { const fd = new FormData(); fd.append('file', f); await crm.upload(`/api/v1/brand/videos/assets/${kind}`, fd); toast(kind === 'memo' ? 'Mascot saved.' : 'Logo saved.'); await reload(); }
     catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
   const upMusic = async () => {
@@ -717,9 +717,9 @@ function AssetsPanel({ toast }: { toast: (m: string) => void }) {
         <input type="file" accept="image/png" aria-label="Logo PNG" disabled={busy} onChange={(e) => void upPng('logo', e.target.files?.[0])} />
       </div>
       <div>
-        <h3 className="crm-h"><Smile size={16} aria-hidden /> Memo</h3>
-        <p className="crm-sub">{data?.memo ? 'Memo is saved. Upload another picture to replace him.' : 'Not uploaded yet.'} The original PNG with a clear background, standing and facing the camera.</p>
-        <input type="file" accept="image/png" aria-label="Memo PNG" disabled={busy} onChange={(e) => void upPng('memo', e.target.files?.[0])} />
+        <h3 className="crm-h"><Smile size={16} aria-hidden /> Mascot</h3>
+        <p className="crm-sub">{data?.memo ? 'The mascot is saved. Upload another picture to replace it.' : 'Not uploaded yet.'} The original PNG with a clear background, standing and facing the camera.</p>
+        <input type="file" accept="image/png" aria-label="Mascot PNG" disabled={busy} onChange={(e) => void upPng('memo', e.target.files?.[0])} />
       </div>
       <div className="bv-assets-wide">
         <h3 className="crm-h"><Music size={16} aria-hidden /> Music under the voice</h3>

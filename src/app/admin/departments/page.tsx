@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { Building2, Pencil, Plus, Stethoscope } from 'lucide-react';
+import { BadgeInfo, Building2, Pencil, Plus, Stethoscope } from 'lucide-react';
+import { PracticeNames } from '@/components/crm/PracticeNames';
 import { PageTabs, usePageTab } from '@/components/crm/PageTabs';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, orgName, useAccess, place, hasOpd } from '@/lib/crm/access';
@@ -18,7 +19,7 @@ export default function DepartmentsPageWrap() {
 }
 
 function DepartmentsPage() {
-  const [tab, setTab] = usePageTab(['doctors', 'departments'] as const, 'doctors');
+  const [tab, setTab] = usePageTab(['doctors', 'departments', 'names'] as const, 'doctors');
   const { access } = useAccess();
   const editable = canEdit(access, 'departments');
   const depts = useLoader(() => crm.get<Department[]>('/api/v1/departments?includeInactive=true'));
@@ -39,7 +40,10 @@ function DepartmentsPage() {
       <PageTabs label="Departments and doctors" value={tab} onChange={setTab} tabs={[
         { key: 'doctors', label: 'Doctors', icon: Stethoscope, count: doctors.data?.length },
         { key: 'departments', label: 'Departments', icon: Building2, count: depts.data?.length },
+        { key: 'names', label: 'Names', icon: BadgeInfo },
       ]} />
+
+      {tab === 'names' && <PracticeNames toast={showToast} />}
 
       {tab === 'departments' && (
         <section className="crm-card" aria-labelledby="dept-h">

@@ -131,6 +131,24 @@ namespace SeemanchalOutreach.Api.Services
         };
 
         /// <summary>Asked on the listing's "Ask about this place" (Ask Maps) once a month: the facts patients ask before coming.</summary>
+        /// <summary>Starting questions for any other organisation: its doctor and hospital by name; the team adds the searches it cares about.</summary>
+        public static (List<AiQuestion> Search, List<AiQuestion> Maps) GeneralQuestions(PracticeProfile p)
+        {
+            var town = string.IsNullOrWhiteSpace(p.City) ? "" : " in " + p.City;
+            var search = new List<AiQuestion>();
+            if (!string.IsNullOrWhiteSpace(p.DoctorName)) search.Add(new() { Id = "q1", Text = $"Who is {p.DoctorName}?", Lang = "en" });
+            if (!string.IsNullOrWhiteSpace(p.HospitalName)) search.Add(new() { Id = "q2", Text = $"Is {p.HospitalName}{town} a good hospital?", Lang = "en" });
+            if (!string.IsNullOrWhiteSpace(p.DoctorTitle) && town.Length > 0) search.Add(new() { Id = "q3", Text = $"Who is a good {p.DoctorTitle.Split(' ')[^1].ToLowerInvariant()}{town}?", Lang = "en" });
+            var maps = new List<AiQuestion>
+            {
+                new() { Id = "m2", Text = "What are the OPD timings?", Lang = "en", Where = "maps" },
+                new() { Id = "m5", Text = "How do I book an appointment?", Lang = "en", Where = "maps" },
+                new() { Id = "m6", Text = "Is there parking and an emergency service?", Lang = "en", Where = "maps" },
+            };
+            if (!string.IsNullOrWhiteSpace(p.DoctorName)) maps.Insert(1, new() { Id = "m3", Text = $"Does {p.DoctorName} sit here every day?", Lang = "en", Where = "maps" });
+            return (search, maps);
+        }
+
         public static readonly List<AiQuestion> DefaultMapsQuestions = new()
         {
             new() { Id = "m1", Text = "Which doctor treats kidney stones here?", Lang = "en", Where = "maps" },
@@ -205,9 +223,10 @@ namespace SeemanchalOutreach.Api.Services
         public List<AiQuestion> Questions()
         {
             var q = Load(QuestionKey, () => new List<AiQuestion>());
-            if (q.Count == 0) q = DefaultQuestions.ToList();
+            var (search, maps) = OrgText.IsFirst ? (DefaultQuestions, DefaultMapsQuestions) : GeneralQuestions(PracticeProfile.Current);
+            if (q.Count == 0) q = search.ToList();
             foreach (var x in q) if (x.Where is not ("search" or "maps")) x.Where = "search";
-            if (q.All(x => x.Where != "maps")) q.AddRange(DefaultMapsQuestions.Where(m => q.All(x => x.Id != m.Id)));
+            if (q.All(x => x.Where != "maps")) q.AddRange(maps.Where(m => q.All(x => x.Id != m.Id)));
             return q;
         }
         public Task SaveQuestionsAsync(List<AiQuestion> q, string by, CancellationToken ct) => Save(QuestionKey, q, by, ct);

@@ -152,8 +152,8 @@ namespace SeemanchalOutreach.Api.Services
         {
             var name = _settings.Get(Controllers.BrandController.DoctorNameKey);
             var title = _settings.Get(Controllers.BrandController.DoctorTitleKey);
-            if (string.IsNullOrWhiteSpace(name) && OrgText.IsFirst) name = "Dr Md Taquedis Noori";
-            if (string.IsNullOrWhiteSpace(title) && OrgText.IsFirst) title = "MCh Urologist, Purnia";
+            if (string.IsNullOrWhiteSpace(name)) name = PracticeProfile.Current.DoctorName;
+            if (string.IsNullOrWhiteSpace(title)) title = OrgText.IsFirst ? "MCh Urologist, Purnia" : PracticeProfile.Current.DoctorTitle;
             return (name?.Trim() ?? "", title?.Trim() ?? "");
         }
 

@@ -2,6 +2,7 @@
 
 import { Copy } from 'lucide-react';
 import { Pill, useCopy } from '@/components/crm/ui';
+import { doc, practice } from '@/lib/crm/access';
 
 export interface ReportData {
   month: string; from: string; to: string; partial: boolean; comparedDays: number; scoreStart?: number | null; scoreEnd?: number | null;
@@ -27,7 +28,7 @@ function change(now: number, before: number, lowerIsBetter: boolean) {
 
 /** The report as plain text, to paste into WhatsApp or an email. */
 function asText(r: ReportData) {
-  const lines = [`SEO report for Dr Md Taquedis Noori: ${monthText(r.month)}${r.partial ? ` (so far, to ${r.to})` : ''}`];
+  const lines = [`SEO report for ${practice().doctor || practice().hospital}: ${monthText(r.month)}${r.partial ? ` (so far, to ${r.to})` : ''}`];
   if (r.scoreEnd != null) lines.push(`SEO score: ${r.scoreStart ?? r.scoreEnd} at the start, ${r.scoreEnd} now (out of 100).`);
   lines.push('', `Against the same ${r.comparedDays} days of the month before:`);
   r.figures.forEach((f) => lines.push(`- ${f.label}: ${fmt(f.now)} (${fmt(f.before)} before)`));
@@ -36,8 +37,8 @@ function asText(r: ReportData) {
   lines.push(`Reviews: ${r.reviews.count} new${r.reviews.stars ? `, ${r.reviews.stars} stars on average` : ''}, ${r.reviews.replied} replied.`);
   const dirs = r.directories.filter((d) => d.status !== 'correct');
   lines.push(`Directories: ${r.directories.length - dirs.length} of ${r.directories.length} correct${dirs.length ? `; to fix: ${dirs.map((d) => `${d.site} (${d.status})`).join(', ')}` : ''}.`);
-  if (r.mentions.length) lines.push(`New pages naming Dr Noori: ${r.mentions.length} (${r.mentions.filter((m) => m.links).length} link to the website).`);
-  if (r.ai.asked) lines.push(`AI answers: ${r.ai.named} of ${r.ai.asked} name Dr Noori.`);
+  if (r.mentions.length) lines.push(`New pages naming ${doc()}: ${r.mentions.length} (${r.mentions.filter((m) => m.links).length} link to the website).`);
+  if (r.ai.asked) lines.push(`AI answers: ${r.ai.named} of ${r.ai.asked} name ${doc()}.`);
   if (r.slowPages.length) lines.push(`Slow on phones: ${r.slowPages.join(', ')}.`);
   lines.push(`To-do items finished this month: ${r.todosDone}.`);
   return lines.join('\n');
@@ -93,8 +94,8 @@ export function SeoReportView({ data, toast }: { data: ReportData; toast: (m: st
           <li><Pill tone={r.listing.toFix.length ? 'warn' : 'ok'}>Listing</Pill> {r.listing.ok} of {r.listing.total} items in order{r.listing.toFix.length ? `; to fix: ${r.listing.toFix.join(', ')}` : ''}.</li>
           <li><Pill tone="info">Reviews</Pill> {r.reviews.count} new{r.reviews.stars ? `, ${r.reviews.stars} stars on average` : ''}; {r.reviews.replied} replied.</li>
           <li><Pill tone={r.directories.some((d) => d.status !== 'correct') ? 'warn' : 'ok'}>Directories</Pill> {r.directories.filter((d) => d.status === 'correct').length} of {r.directories.length} correct{r.directories.filter((d) => d.status !== 'correct').length ? `; ${r.directories.filter((d) => d.status !== 'correct').map((d) => `${d.site} (${d.status})`).join(', ')}` : ''}.</li>
-          <li><Pill tone="info">Mentions</Pill> {r.mentions.length} new pages naming Dr Noori or the hospital, {r.mentions.filter((m) => m.links).length} linking to the website.</li>
-          <li><Pill tone={r.ai.asked && r.ai.named < r.ai.asked / 2 ? 'warn' : 'info'}>AI answers</Pill> {r.ai.asked ? `${r.ai.named} of ${r.ai.asked} answers name Dr Noori` : 'not checked this month'}{r.ai.wrong.length ? `; ${r.ai.wrong.length} with a wrong fact` : ''}.</li>
+          <li><Pill tone="info">Mentions</Pill> {r.mentions.length} new pages naming {doc()} or the hospital, {r.mentions.filter((m) => m.links).length} linking to the website.</li>
+          <li><Pill tone={r.ai.asked && r.ai.named < r.ai.asked / 2 ? 'warn' : 'info'}>AI answers</Pill> {r.ai.asked ? `${r.ai.named} of ${r.ai.asked} answers name ${doc()}` : 'not checked this month'}{r.ai.wrong.length ? `; ${r.ai.wrong.length} with a wrong fact` : ''}.</li>
           {r.slowPages.length > 0 && <li><Pill tone="warn">Speed</Pill> Slow on phones: {r.slowPages.join(', ')}.</li>}
           <li><Pill tone="ok">Done</Pill> {r.todosDone} to-do items finished this month.</li>
         </ul>

@@ -288,7 +288,7 @@ namespace SeemanchalOutreach.Api.Services
             var b = list.FirstOrDefault(x => x.Key == key);
             var text = ClaudeDeskSettings.Load(_app).RulesText.Trim();
             if (b?.Active?.Text.Trim() == text) return (null, "The playbook already matches the desk rules.");
-            if (b == null) { b = new Playbook { Key = key, Title = "WhatsApp replies (Memo)", Area = "whatsapp" }; list.Add(b); }
+            if (b == null) { b = new Playbook { Key = key, Title = "WhatsApp replies", Area = "whatsapp" }; list.Add(b); }
             foreach (var a in b.Versions.Where(x => x.Status == "active")) a.Status = "retired";
             b.Versions.Add(new PlaybookVersion
             {

@@ -90,8 +90,8 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var name = _app.Get(BrandController.DoctorNameKey);
             var title = _app.Get(BrandController.DoctorTitleKey);
-            if (string.IsNullOrWhiteSpace(name) && OrgText.IsFirst) name = "Dr Md Taquedis Noori";
-            if (string.IsNullOrWhiteSpace(title) && OrgText.IsFirst) title = "MCh Urology, Consultant Urologist and Kidney Transplant Surgeon, Purnia";
+            if (string.IsNullOrWhiteSpace(name)) name = PracticeProfile.Current.DoctorName;
+            if (string.IsNullOrWhiteSpace(title)) title = OrgText.IsFirst ? "MCh Urology, Consultant Urologist and Kidney Transplant Surgeon, Purnia" : PracticeProfile.Current.DoctorTitle;
             return (name?.Trim() ?? "", title?.Trim() ?? "");
         }
 

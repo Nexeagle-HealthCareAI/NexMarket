@@ -259,7 +259,7 @@ export function WaSetup({ onSaved }: { onSaved?: () => void }) {
             <textarea className="crm-textarea" rows={3} value={form.autoReply} onChange={set('autoReply')} maxLength={1000}
               placeholder="धन्यवाद! हमारी टीम आपको जल्द ही कॉल करेगी। Thank you, our desk will call you shortly." />
           </Field>
-          <Field label="Welcome picture with the instant reply (optional)" hint="A public https link to a JPG or PNG, e.g. Memo waving hello. Goes on top of the instant reply. Leave empty for text only." server={fromServer('autoReplyImage')}>
+          <Field label="Welcome picture with the instant reply (optional)" hint="A public https link to a JPG or PNG, e.g. the assistant waving hello. Goes on top of the instant reply. Leave empty for text only." server={fromServer('autoReplyImage')}>
             <input className="crm-input" type="url" value={form.autoReplyImage} onChange={set('autoReplyImage')} maxLength={500}
               placeholder="https://nexmarket.nexeagle.com/brand/memo-welcome.jpg" />
           </Field>

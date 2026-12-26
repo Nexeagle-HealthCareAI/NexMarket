@@ -21,7 +21,13 @@ export interface AccessMe {
   orgFirst?: boolean;
   /** The everyday word for this kind of organisation: hospital, clinic, lab, pharmacy… */
   orgPlace?: string;
+  /** The doctor, hospital and assistant names (Departments & doctors → Names). */
+  practice?: PracticeNames;
   pages: Record<PageKey, number>; // 0 none, 1 view, 2 edit
+}
+
+export interface PracticeNames {
+  doctor: string; doctorShort: string; doctorTitle: string; hospital: string; hospitalShort: string; city: string; assistant: string;
 }
 
 export const DASHBOARD_ROLES = ['admin', 'marketingmanager', 'hospitalrep', 'digitalmarketing'];
@@ -70,13 +76,41 @@ export function orgName(form: 'short' | 'full' = 'short'): string {
   return 'Glisan Akbari Hospital';
 }
 
+/** The first organisation's names, used until the server's arrive. */
+const FIRST_NAMES: PracticeNames = {
+  doctor: 'Dr Md Taquedis Noori', doctorShort: 'Dr Noori', doctorTitle: 'MCh Urologist', hospital: 'Glisan Akbari Super Speciality Hospital',
+  hospitalShort: 'Glisan Akbari Hospital', city: 'Purnia', assistant: 'Memo',
+};
+
 /**
- * The doctor this organisation markets as its face, or null. The first organisation is built around
- * Dr Md Taquedis Noori, so patient-facing wording names him first and the hospital second.
+ * The doctor, hospital and assistant names this organisation uses, from Departments & doctors → Names. Another
+ * organisation that hasn't filled them in gets neutral words ("the doctor", "the assistant").
+ */
+export function practice(): PracticeNames {
+  if (cached?.practice) return cached.practice;
+  if (cached && cached.orgFirst === false) return { doctor: '', doctorShort: 'the doctor', doctorTitle: '', hospital: orgName('full'), hospitalShort: orgName(), city: '', assistant: 'the assistant' };
+  return FIRST_NAMES;
+}
+
+/** True for the first organisation, which keeps the wording it always had (before the server answers, too). */
+export function OrgFirst(): boolean { return !cached || cached.orgFirst !== false; }
+
+/** The doctor in an everyday sentence: "Dr Noori", or "the doctor". */
+export function doc(): string { return practice().doctorShort || 'the doctor'; }
+/** The same at the start of a sentence or a label: "Dr Noori", "The doctor". */
+export function Doc(): string { const d = doc(); return d.charAt(0).toUpperCase() + d.slice(1); }
+/** The WhatsApp assistant's name: "Memo", or "the assistant". */
+export function assistant(): string { return practice().assistant || 'the assistant'; }
+/** The same at the start of a sentence or a label. */
+export function Assistant(): string { const a = assistant(); return a.charAt(0).toUpperCase() + a.slice(1); }
+
+/**
+ * The doctor this organisation markets as its face, or null when no doctor's name is set.
  */
 export function brandDoctor(): { name: string; short: string; title: string } | null {
-  if (cached && cached.orgFirst === false) return null;
-  return { name: 'Dr Md Taquedis Noori', short: 'Dr Noori', title: 'MCh Urologist, Purnea' };
+  const p = practice();
+  if (!p.doctor) return null;
+  return { name: p.doctor, short: p.doctorShort, title: [p.doctorTitle, p.city].filter(Boolean).join(', ') };
 }
 
 // ─── The organisation's everyday word ("hospital", "clinic", "lab"…) ───────────

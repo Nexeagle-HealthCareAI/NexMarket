@@ -645,7 +645,8 @@ namespace SeemanchalOutreach.Api.Services
             var mp3 = Path.Combine(VideoStudio.WorkDir(), $"aud-{v.Id:N}.mp3");
             var (code, err) = await VideoStudio.RunAsync("ffmpeg", new[] { "-y", "-hide_banner", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3 }, TimeSpan.FromMinutes(10), ct);
             if (code != 0) throw new InvalidOperationException("Couldn't take the sound out of the clip: " + err.Trim());
-            var hint = v.Lang switch
+            var names = PracticeProfile.Current;
+            var hint = !OrgText.IsFirst ? string.Join(", ", new[] { names.Doctor, names.DoctorTitle, names.City, names.HospitalName }.Where(x => !string.IsNullOrWhiteSpace(x))) + "." : v.Lang switch
             {
                 "hinglish" => "Dr Taquedis Noori, urologist, Purnia, pathri, kidney stone, prostate, peshab, Glisan Akbari hospital.",
                 "en" => "Dr Taquedis Noori, urologist, Purnia, kidney stone, prostate, urine infection, Glisan Akbari hospital.",
@@ -748,10 +749,10 @@ namespace SeemanchalOutreach.Api.Services
             if (problems.Count > 0) throw new InvalidOperationException(string.Join(" ", problems));
             if (app.Get(VideoAssets.MemoKey) is not { Length: > 0 } memoKey)
             {
-                v.Status = "ready"; v.Error = "Upload Memo's picture first (Brand Studio → Videos → Logo and music → Memo)."; v.WorkStartedAt = null; v.Attempts = 0;
+                v.Status = "ready"; v.Error = "Upload the mascot's picture first (Brand Studio → Videos → Logo and music → Mascot)."; v.WorkStartedAt = null; v.Attempts = 0;
                 v.UpdatedAt = DateTime.UtcNow; await db.SaveChangesAsync(ct); return;
             }
-            var memo = await AssetFileAsync(files, memoKey, "memo", ct) ?? throw new InvalidOperationException("Memo's picture is no longer stored. Upload it again.");
+            var memo = await AssetFileAsync(files, memoKey, "memo", ct) ?? throw new InvalidOperationException("The mascot's picture is no longer stored. Upload it again.");
             string? music = plan.Music?.Key is { Length: > 0 } mk ? await AssetFileAsync(files, mk, "music", ct) : null;
             var dir = VideoStudio.WorkDir();
             var versions = VideoStudio.Versions(v);

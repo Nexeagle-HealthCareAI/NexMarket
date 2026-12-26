@@ -5,6 +5,7 @@ import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Modal, Pill, friendlyError } from '@/components/crm/ui';
 import { when } from './shared';
+import { doc } from '@/lib/crm/access';
 
 export interface DirRow {
   site: string; status: string; url?: string | null; name?: string | null; address?: string | null; phone?: string | null; hours?: string | null;
@@ -22,7 +23,7 @@ const STATUS: Record<string, ['ok' | 'warn' | 'bad' | 'neutral', string]> = {
 };
 const KINDS = ['news', 'directory', 'social', 'partner', 'college', 'association', 'other'];
 
-/** Authority: Dr Noori's entries on the directories (and the official HPR record), and pages elsewhere that name him or link to the website. */
+/** Authority: the doctor's entries on the directories (and the official HPR record), and pages elsewhere that name him or link to the website. */
 export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: AuthorityData; editable: boolean; onChanged: () => void; toast: (m: string) => void }) {
   const [edit, setEdit] = useState<DirRow | null>(null);
   const [adding, setAdding] = useState(false);
@@ -58,7 +59,7 @@ export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: Au
           <div><strong>{data.measured ? data.score.toFixed(1) : '–'}</strong><span>of 10 for authority</span></div>
           <div><strong>{data.directories.filter((d) => d.status === 'correct').length} / {data.directories.length}</strong><span>directories correct</span></div>
           <div><strong>{data.mentions.filter((x) => x.links).length}</strong><span>pages linking to the website</span></div>
-          <div><strong>{data.mentions.length}</strong><span>pages naming Dr Noori or the hospital</span></div>
+          <div><strong>{data.mentions.length}</strong><span>pages naming {doc()} or the hospital</span></div>
         </div>
         <p className="crm-sub" style={{ margin: 0 }}>{data.note} Claude checks every directory and looks for new mentions on the 1st of each month; anyone can correct an entry here.</p>
       </section>
@@ -87,7 +88,7 @@ export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: Au
 
       <section className="crm-card ws-card" aria-label="Mentions">
         <div className="ws-card-head">
-          <h2 className="ws-h2">Pages that name Dr Noori or the hospital</h2>
+          <h2 className="ws-h2">Pages that name {doc()} or the hospital</h2>
           {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setAdding(true)}><Plus size={14} aria-hidden /> Add a page</button>}
         </div>
         <p className="crm-sub" style={{ margin: 0 }}>News, camp coverage, IMA, partner clinics, colleges. A page that links to the website counts most; ask the publisher for a link when it only names him.</p>
@@ -99,7 +100,7 @@ export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: Au
                 <div>
                   <div className="seo-todo-head">
                     <a className="ws-link" href={x.url} target="_blank" rel="noreferrer">{x.title}</a>
-                    <span className="seo-todo-tags"><Pill tone="info">{x.kind}</Pill>{x.links ? <Pill tone="ok">Links to the website</Pill> : <Pill tone="warn">No link</Pill>}{x.namesDoctor && <Pill tone="neutral">Names Dr Noori</Pill>}
+                    <span className="seo-todo-tags"><Pill tone="info">{x.kind}</Pill>{x.links ? <Pill tone="ok">Links to the website</Pill> : <Pill tone="warn">No link</Pill>}{x.namesDoctor && <Pill tone="neutral">Names {doc()}</Pill>}
                       {editable && <button type="button" className="ws-link" aria-label="Remove" onClick={() => void remove(x.id)}><Trash2 size={13} /></button>}</span>
                   </div>
                   <p className="crm-sub">Found {new Date(x.foundAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{x.note ? ` · ${x.note}` : ''}</p>
@@ -111,7 +112,7 @@ export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: Au
       </section>
 
       {edit && (
-        <Modal title={`${edit.site}: Dr Noori's entry`} onClose={() => setEdit(null)}>
+        <Modal title={`${edit.site}: ${doc()}'s entry`} onClose={() => setEdit(null)}>
           <div className="seo-form">
             <label className="seo-field"><span>Status</span>
               <select className="crm-input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
@@ -128,13 +129,13 @@ export function SeoAuthorityTab({ data, editable, onChanged, toast }: { data: Au
         </Modal>
       )}
       {adding && (
-        <Modal title="Add a page that names Dr Noori" onClose={() => setAdding(false)}>
+        <Modal title={`Add a page that names ${doc()}`} onClose={() => setAdding(false)}>
           <div className="seo-form">
             <label className="seo-field"><span>Address (https://…)</span><input className="crm-input" value={m.url} onChange={(e) => setM({ ...m, url: e.target.value })} /></label>
             <label className="seo-field"><span>Title</span><input className="crm-input" value={m.title} onChange={(e) => setM({ ...m, title: e.target.value })} /></label>
             <label className="seo-field"><span>Kind</span><select className="crm-input" value={m.kind} onChange={(e) => setM({ ...m, kind: e.target.value })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
             <label className="seo-check"><input type="checkbox" checked={m.links} onChange={(e) => setM({ ...m, links: e.target.checked })} /> Links to the hospital&apos;s website</label>
-            <label className="seo-check"><input type="checkbox" checked={m.namesDoctor} onChange={(e) => setM({ ...m, namesDoctor: e.target.checked })} /> Names Dr Noori himself</label>
+            <label className="seo-check"><input type="checkbox" checked={m.namesDoctor} onChange={(e) => setM({ ...m, namesDoctor: e.target.checked })} /> Names {doc()}</label>
             <label className="seo-field"><span>Note</span><input className="crm-input" value={m.note} onChange={(e) => setM({ ...m, note: e.target.value })} /></label>
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>

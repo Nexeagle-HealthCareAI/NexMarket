@@ -66,8 +66,9 @@ namespace SeemanchalOutreach.Api.Controllers
 
         /// <summary>The signed-in user's role and page access — drives the dashboard menu.</summary>
         [HttpGet("me")]
-        public async Task<IActionResult> Me()
+        public async Task<IActionResult> Me([FromServices] IAppSettings settings)
         {
+            var names = PracticeProfile.Load(settings);
             var role = User.RoleOf();
             var canonical = RoleChecks.CanonicalDashboardRole(role);
             return Ok(new
@@ -80,6 +81,9 @@ namespace SeemanchalOutreach.Api.Controllers
                 orgName = SeemanchalOutreach.Application.Interfaces.OrgText.Name,
                 orgFirst = SeemanchalOutreach.Application.Interfaces.OrgText.IsFirst,
                 orgPlace = SeemanchalOutreach.Application.Interfaces.OrgText.Place,
+                // The doctor, hospital and assistant names the screens use (Departments & doctors → Names).
+                practice = new { doctor = names.Doctor, doctorShort = names.DoctorShort, doctorTitle = names.DoctorTitle, hospital = names.HospitalName,
+                    hospitalShort = names.HospitalShort, city = names.City, assistant = names.AssistantName },
                 // Runs the platform: sees the Organisations screen.
                 isPlatformOwner = Platform.IsOwner(User, SeemanchalOutreach.Application.Interfaces.OrgScope.Current),
                 pages = await _perms.GetLevelsAsync(role),

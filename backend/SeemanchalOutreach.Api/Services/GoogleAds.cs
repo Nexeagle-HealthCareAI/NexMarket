@@ -584,7 +584,7 @@ namespace SeemanchalOutreach.Api.Services
             if (d.Goal == "form")
             {
                 var key = await EnsureLeadKeyAsync("system", ct);
-                var business = _settings.Get("site.siteName") ?? "Glisan Akbari Hospital";
+                var business = _settings.Get("site.siteName") ?? PracticeProfile.Current.HospitalShort;
                 var asset = R("assets", n0++);
                 ops.Add(new { assetOperation = new { create = new { resourceName = asset, finalUrls = new[] { finalUrl }, leadFormAsset = LeadForm(d, site ?? "", webhookUrl, key, business) } } });
                 ops.Add(new { campaignAssetOperation = new { create = new { campaign, asset, fieldType = "LEAD_FORM" } } });

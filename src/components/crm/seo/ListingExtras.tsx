@@ -81,7 +81,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
           <h2 className="ws-h2">Changes to the listing <span className="crm-sub">({open.length} waiting)</span></h2>
           {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ field: 'description', text: '', otherPhones: '', days: DAYS.slice(0, 6), open: '10:00', close: '16:00', services: '', dates: '', closed: false, why: '' })}><Plus size={14} aria-hidden /> Propose a change</button>}
         </div>
-        <p className="crm-sub" style={{ margin: 0 }}>Claude and the team propose; nothing changes on Google until Dr Noori or an admin presses Apply. Google may take a while to show it, or ask to review it.</p>
+        <p className="crm-sub" style={{ margin: 0 }}>Claude and the team propose; nothing changes on Google until the doctor or an admin presses Apply. Google may take a while to show it, or ask to review it.</p>
         {open.length === 0 && done.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>No changes proposed yet.</p> : (
           <ul className="seo-checks">
             {[...open, ...done].map((e) => {

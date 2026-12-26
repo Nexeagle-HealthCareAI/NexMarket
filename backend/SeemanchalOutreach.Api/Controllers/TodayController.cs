@@ -124,7 +124,7 @@ namespace SeemanchalOutreach.Api.Controllers
                     var check = vids.Where(v => v.Status is "review" or "sent_back" or "failed").ToList();
                     if (check.Count > 0)
                         items.Add(new("videos", check.Count == 1 ? (check[0].Status == "sent_back" ? "A video was sent back with changes" : check[0].Status == "failed" ? "A video needs another try" : "A video version is ready to check") : $"{check.Count} videos need you",
-                            Names(check.Select(v => (v.Kind == "memo" ? "Memo: " : "") + v.Title), check.Count), "Brand Studio", "/admin/brand?tab=videos", "Watch", "warn", check.Count));
+                            Names(check.Select(v => (v.Kind == "memo" ? "Mascot video: " : "") + v.Title), check.Count), "Brand Studio", "/admin/brand?tab=videos", "Watch", "warn", check.Count));
                 }
                 if (review >= Pages.Edit)
                 {

@@ -6561,3 +6561,9 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
   .crm-section-tabs .crm-tab { height: 40px; padding: 0 12px; font-size: 13.5px; }
   .crm-section + .crm-page, .crm-section + main { padding-top: 14px; }
 }
+
+/* ─── Departments & doctors → Names ─────────────────────────────────────── */
+.pn-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: 6px; }
+.pn-grid .pn-wide { grid-column: 1 / -1; }
+.pn-hint { font-weight: 400; font-size: 12px; }
+.pn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }

@@ -342,6 +342,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+SeemanchalOutreach.Api.Services.PracticeProfile.Store = app.Services.GetRequiredService<SeemanchalOutreach.Application.Interfaces.IAppSettings>();
 
 // Auto-apply EF Core migrations on boot. Fine for this dev-stage deployment
 // (single instance, no concurrent-migration risk); revisit with an explicit

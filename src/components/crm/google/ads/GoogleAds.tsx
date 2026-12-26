@@ -28,7 +28,7 @@ type View = { kind: 'list' } | { kind: 'campaign'; id: string } | { kind: 'edit'
 /**
  * Google → Google Ads: the hospital's Google Ads run from the CRM. Each campaign's switch and budget change it on Google
  * straight away; spend comes from Google, leads and patients from the CRM. New Search campaigns are made here, checked,
- * approved by Dr Noori and only then sent to Google.
+ * approved by the doctor and only then sent to Google.
  */
 export function GoogleAds({ range, toast }: { range: DateRangeValue; toast: (m: string) => void }) {
   const params = useSearchParams();
@@ -132,7 +132,7 @@ function GAdsList({ range, meta, toast, onOpen }: { range: DateRangeValue; meta:
 
           {data.drafts.length > 0 && (
             <section className="crm-card so-card">
-              <div className="so-bar"><h2 className="crm-h2" style={{ margin: 0 }}>Not on Google yet</h2><span className="crm-sub">Drafts made here. Dr Noori approves each one before it can spend.</span></div>
+              <div className="so-bar"><h2 className="crm-h2" style={{ margin: 0 }}>Not on Google yet</h2><span className="crm-sub">Drafts made here. The doctor approves each one before it can spend.</span></div>
               <ul className="mad-drafts">
                 {data.drafts.map((d) => {
                   const st = DRAFT_STATUS[d.status] ?? DRAFT_STATUS.draft;

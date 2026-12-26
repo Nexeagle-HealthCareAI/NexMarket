@@ -5,6 +5,7 @@ import { CalendarPlus, CheckCircle2, MessageCircle, NotebookPen, PhoneCall, Plus
 import { crm } from '@/lib/sync/api-client';
 import { Empty, ErrorBox, friendlyError, Modal, Pill, Skeleton } from '@/components/crm/ui';
 import { showPhone, when } from './shared';
+import { doc, Doc } from '@/lib/crm/access';
 
 export interface LabelOption { key: string; label: string; hint: string }
 export interface OpenCallBack { id: string; dueAt: string; reason: string; late: boolean; assignedTo?: string | null; createdBy?: string | null }
@@ -115,10 +116,10 @@ export function BookVisitForm({ phone, name, onClose, onDone }: { phone: string;
             <label className="crm-field"><span>Day</span><input className="crm-input" type="date" value={f.date} min={istToday()} onChange={(e) => set('date', e.target.value)} /></label>
             <label className="crm-field"><span>Time (optional)</span><input className="crm-input" type="time" value={f.time} onChange={(e) => set('time', e.target.value)} /></label>
           </div>
-          {!friday && <p className="wa-book-warn">Dr Noori is in Kishanganj only on Fridays.</p>}
+          {!friday && <p className="wa-book-warn">{Doc()} is in Kishanganj only on Fridays.</p>}
           <label className="crm-field"><span>Problem, in plain words (for the doctor)</span><input className="crm-input" value={f.reason} maxLength={200} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. Pathri, dard 2 hafte se" /></label>
           <label className="wa-book-check"><input type="checkbox" checked={f.confirm} onChange={(e) => set('confirm', e.target.checked)} /> Send the confirmation on WhatsApp (with the address and map pin for Purnia)</label>
-          <label className="wa-book-check"><input type="checkbox" checked={f.alertDoctor} onChange={(e) => set('alertDoctor', e.target.checked)} /> Tell Dr Noori about the visit</label>
+          <label className="wa-book-check"><input type="checkbox" checked={f.alertDoctor} onChange={(e) => set('alertDoctor', e.target.checked)} /> Tell {doc()} about the visit</label>
           {err && <ErrorBox message={err} />}
         </div>
       )}

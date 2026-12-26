@@ -13,7 +13,7 @@ const n0 = new Intl.NumberFormat('en-IN');
 
 /**
  * A new Google Search campaign, step by step: what people should do, where and in which language, keywords, the ad, budget
- * and dates. Saved as you type; the checks on the right must be clear before it can go to Dr Noori.
+ * and dates. Saved as you type; the checks on the right must be clear before it can go to the doctor.
  */
 export function GAdsEditor({ id, meta, toast, onBack, onApprove }: { id: string; meta: GMeta; toast: (m: string) => void; onBack: () => void; onApprove: (id: string) => void }) {
   const [d, setD] = useState<GDraft | null>(null);
@@ -61,7 +61,7 @@ export function GAdsEditor({ id, meta, toast, onBack, onApprove }: { id: string;
   const submit = async () => {
     if (!(await flush())) return;
     setBusy('submit');
-    try { const r = await crm.post<GDraft>(`/api/v1/google/ads/drafts/${id}/submit`, {}); setD(r); toast('Sent to Dr Noori for approval.'); onApprove(id); }
+    try { const r = await crm.post<GDraft>(`/api/v1/google/ads/drafts/${id}/submit`, {}); setD(r); toast('Sent to the doctor for approval.'); onApprove(id); }
     catch (e) { toast(friendlyError(e)); await load(); } finally { setBusy(null); }
   };
   const googleCheck = async () => {
@@ -80,7 +80,7 @@ export function GAdsEditor({ id, meta, toast, onBack, onApprove }: { id: string;
         <span className="crm-sub">{saving === 'saving' ? 'Saving…' : saving === 'saved' ? 'Saved' : ''}</span>
       </div>
       {d.status === 'changes' && d.reviewNote && (
-        <div className="mad-banner"><AlertTriangle size={18} aria-hidden /><span><strong>Dr Noori asked for changes:</strong> {d.reviewNote}</span></div>
+        <div className="mad-banner"><AlertTriangle size={18} aria-hidden /><span><strong>The doctor asked for changes:</strong> {d.reviewNote}</span></div>
       )}
       {d.status === 'failed' && d.error && <div className="mad-banner"><AlertTriangle size={18} aria-hidden /><span><strong>Google refused it:</strong> {d.error}</span></div>}
 
@@ -180,12 +180,12 @@ export function GAdsEditor({ id, meta, toast, onBack, onApprove }: { id: string;
             {editable && (
               <>
                 <button type="button" className="crm-btn" disabled={!check || check.problems.length > 0 || busy != null || d.status === 'review'} onClick={() => void submit()}>
-                  <Send size={15} aria-hidden /> {d.status === 'review' ? 'With Dr Noori' : 'Send to Dr Noori for approval'}
+                  <Send size={15} aria-hidden /> {d.status === 'review' ? 'With the doctor' : 'Send to the doctor for approval'}
                 </button>
                 <button type="button" className="crm-btn is-secondary is-sm" disabled={!check || check.problems.length > 0 || busy != null || !meta.ready} onClick={() => void googleCheck()}>
                   <ShieldCheck size={14} aria-hidden /> Ask Google to check it (nothing is made)
                 </button>
-                <span className="crm-sub">{check && check.problems.length > 0 ? 'Fix the red items first. ' : ''}Nothing goes to Google until Dr Noori approves it.</span>
+                <span className="crm-sub">{check && check.problems.length > 0 ? 'Fix the red items first. ' : ''}Nothing goes to Google until the doctor approves it.</span>
               </>
             )}
           </section>

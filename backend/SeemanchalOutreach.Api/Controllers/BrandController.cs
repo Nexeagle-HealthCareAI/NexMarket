@@ -67,13 +67,13 @@ namespace SeemanchalOutreach.Api.Controllers
 
         public const string DoctorNameKey = "brand.doctorName", DoctorTitleKey = "brand.doctorTitle";
 
-        /// <summary>The doctor the answers are written for. The first organisation is built around Dr Md Taquedis Noori.</summary>
+        /// <summary>The doctor the answers are written for: Brand Studio's own setting, else the doctor in Departments &amp; doctors → Names.</summary>
         private (string Name, string Title) Doctor()
         {
             var name = _app.Get(DoctorNameKey);
             var title = _app.Get(DoctorTitleKey);
-            if (string.IsNullOrWhiteSpace(name) && OrgText.IsFirst) name = "Dr Md Taquedis Noori";
-            if (string.IsNullOrWhiteSpace(title) && OrgText.IsFirst) title = "MCh Urology, Consultant Urologist and Kidney Transplant Surgeon, Purnia";
+            if (string.IsNullOrWhiteSpace(name)) name = PracticeProfile.Current.DoctorName;
+            if (string.IsNullOrWhiteSpace(title)) title = OrgText.IsFirst ? "MCh Urology, Consultant Urologist and Kidney Transplant Surgeon, Purnia" : PracticeProfile.Current.DoctorTitle;
             return (name?.Trim() ?? "", title?.Trim() ?? "");
         }
 

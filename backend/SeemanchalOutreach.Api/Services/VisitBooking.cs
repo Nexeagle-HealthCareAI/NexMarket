@@ -86,7 +86,7 @@ namespace SeemanchalOutreach.Api.Services
             if (x.Date > today.AddDays(60)) return "Pick a day up to 60 days ahead.";
             var place = (x.Place ?? "purnia").Trim().ToLowerInvariant();
             if (place is not ("purnia" or "kishanganj")) return "The place is purnia or kishanganj.";
-            if (IsKishanganj(place) && x.Date.DayOfWeek != DayOfWeek.Friday) return $"Dr Noori is in Kishanganj only on Fridays; {x.Date:dddd d MMM} isn't a Friday.";
+            if (IsKishanganj(place) && x.Date.DayOfWeek != DayOfWeek.Friday) return $"{PracticeProfile.Current.DoctorShort} is in Kishanganj only on Fridays; {x.Date:dddd d MMM} isn't a Friday.";
             if (!string.IsNullOrWhiteSpace(x.Time) && !TimeSpan.TryParseExact(x.Time.Trim(), new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out _)) return "Give the time as HH:mm.";
             if (x.Age is < 0 or > 120) return "Check the age.";
             return null;
@@ -100,7 +100,7 @@ namespace SeemanchalOutreach.Api.Services
             var lines = new List<string>();
             if (kishanganj)
             {
-                lines.Add($"✅ {name} ji, aapka appointment {day} ko Kishanganj mein Dr Noori ke saath tay ho gaya hai. Dopahar 2 se shaam 6 baje ke beech aaiye.");
+                lines.Add($"✅ {name} ji, aapka appointment {day} ko Kishanganj mein {PracticeProfile.Current.DoctorShort} ke saath tay ho gaya hai. Dopahar 2 se shaam 6 baje ke beech aaiye.");
                 lines.Add("📍 Sarkar Medical, Bijli Office ke saamne, Marwari College Road, Madina Market ke paas, Kishanganj");
             }
             else
@@ -256,7 +256,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (reason != null) points.Add(reason.Length > 190 ? reason[..190] : reason);
                 points.AddRange((x.Points ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)).Take(6 - points.Count));
                 var a = await _alerts.SendAsync(new DoctorAlertService.Input { Phone = phone, Kind = AlertKinds.Booked, Problem = visit, Points = points }, by, null, ct);
-                if (a.Ok) res.Done("doctor", "Dr Noori was told about the visit.");
+                if (a.Ok) res.Done("doctor", $"{PracticeProfile.Current.DoctorShort} was told about the visit.");
                 else if (a.Code == "already") res.Skip("doctor", a.Message ?? "Already told.");
                 else res.Fail("doctor", a.Message ?? "The alert didn't go.");
             }

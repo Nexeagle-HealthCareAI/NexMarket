@@ -29,7 +29,7 @@ export function GAdPreview({ d, mix = 0 }: { d: GDraft; mix?: number }) {
 }
 
 /**
- * Dr Noori's approval: the ad as people will see it, everything it targets, the most it can spend, the checks, and when it
+ * The doctor's approval: the ad as people will see it, everything it targets, the most it can spend, the checks, and when it
  * starts. Approving sends it to Google; sending it back asks for changes with a note.
  */
 export function GAdsApprove({ id, meta, toast, onBack, onEdit, onCampaign }: {
@@ -70,7 +70,7 @@ export function GAdsApprove({ id, meta, toast, onBack, onEdit, onCampaign }: {
 
   const steps = [
     { l: 'Draft checked', done: true },
-    { l: 'Dr Noori approves', done: d.status === 'published' || d.status === 'failed' },
+    { l: 'Doctor approves', done: d.status === 'published' || d.status === 'failed' },
     { l: 'Sent to Google', done: d.status === 'published' },
     { l: 'Google reviews the ad (up to 1 working day)', done: false },
     { l: 'Running', done: false },
@@ -153,7 +153,7 @@ export function GAdsApprove({ id, meta, toast, onBack, onEdit, onCampaign }: {
               )}
             </section>
           )}
-          {waiting && !meta.canApprove && <section className="crm-card mad-sec"><span className="crm-sub">Waiting for Dr Noori (or another approver) to approve it. Nothing goes to Google before that.</span></section>}
+          {waiting && !meta.canApprove && <section className="crm-card mad-sec"><span className="crm-sub">Waiting for the doctor (or another approver) to approve it. Nothing goes to Google before that.</span></section>}
         </aside>
       </div>
     </div>

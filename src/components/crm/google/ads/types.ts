@@ -43,7 +43,7 @@ export const REASON_TEXT: Record<string, string> = {
 };
 
 export const DRAFT_STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'neutral' }> = {
-  draft: { label: 'Draft', tone: 'neutral' }, review: { label: 'Waiting for Dr Noori', tone: 'warn' }, changes: { label: 'Sent back for changes', tone: 'bad' },
+  draft: { label: 'Draft', tone: 'neutral' }, review: { label: 'Waiting for the doctor', tone: 'warn' }, changes: { label: 'Sent back for changes', tone: 'bad' },
   failed: { label: 'Google refused it', tone: 'bad' }, published: { label: 'On Google', tone: 'ok' },
 };
 

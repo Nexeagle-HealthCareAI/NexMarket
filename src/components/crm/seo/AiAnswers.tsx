@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Modal, Pill, friendlyError } from '@/components/crm/ui';
+import { doc } from '@/lib/crm/access';
 
 export interface AiQuestion { id: string; text: string; lang: string; where?: 'search' | 'maps' }
 export interface AiAnswer {
@@ -146,7 +147,7 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
   const maps = data.questions.filter((q) => q.where === 'maps');
   const searchAnswers = answers.filter((a) => search.some((q) => q.id === a.questionId));
   const named = searchAnswers.filter((a) => a.namesDoctor).length;
-  // The sources AI tools cite most this month: where to make sure Dr Noori's facts are right.
+  // The sources AI tools cite most this month: where to make sure the doctor's facts are right.
   const sources = useMemo(() => {
     const c = new Map<string, number>();
     answers.forEach((a) => a.sources.forEach((s) => c.set(host(s), (c.get(host(s)) ?? 0) + 1)));
@@ -186,7 +187,7 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
                 <div key={a.id} className="seo-answer">
                   <div className="seo-todo-tags">
                     <Pill tone="info">{a.engine}</Pill>
-                    {a.namesDoctor ? <Pill tone="ok">Names Dr Noori</Pill> : <Pill tone="warn">Doesn&apos;t name Dr Noori</Pill>}
+                    {a.namesDoctor ? <Pill tone="ok">Names {doc()}</Pill> : <Pill tone="warn">Doesn&apos;t name {doc()}</Pill>}
                     {a.namesHospital && <Pill tone="neutral">Names the hospital</Pill>}
                     {a.firstNamed && !a.namesDoctor && <span className="crm-sub">Named first: {a.firstNamed}</span>}
                   </div>
@@ -209,7 +210,7 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
 
       <section className="crm-card ws-card">
         <div className="ws-card-head">
-          <h2 className="ws-h2">Do AI tools name Dr Noori?</h2>
+          <h2 className="ws-h2">Do AI tools name {doc()}?</h2>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {data.months.length > 0 && <select className="crm-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">{data.months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>}
             {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setAns({ ...blankAnswer, questionId: data.questions[0]?.id ?? '', engine: engines[1] ?? '' })}><Plus size={14} aria-hidden /> Add an answer</button>}
@@ -217,7 +218,7 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
           </div>
         </div>
         <div className="seo-figs">
-          <div><strong>{searchAnswers.length ? `${named} / ${searchAnswers.length}` : '–'}</strong><span>answers that name Dr Noori</span></div>
+          <div><strong>{searchAnswers.length ? `${named} / ${searchAnswers.length}` : '–'}</strong><span>answers that name {doc()}</span></div>
           <div><strong>{searchAnswers.filter((a) => a.namesHospital).length}</strong><span>name the hospital</span></div>
           <div><strong>{answers.filter((a) => a.wrong).length}</strong><span>with a wrong fact</span></div>
           <div><strong>{data.questions.length}</strong><span>set questions</span></div>
@@ -225,7 +226,7 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
         <p className="crm-sub" style={{ margin: 0 }}>
           Claude asks each question on the 1st of the month with its own web search and saves a short summary. The team can add what Google AI Mode, Copilot or ChatGPT answered; answers vary by person and day, so read them as a sign, not a rank.
         </p>
-        {sources.length > 0 && <p className="crm-sub" style={{ margin: 0 }}>Most cited sources: {sources.map(([h, n]) => `${h} (${n})`).join(' · ')}. Dr Noori&apos;s facts on these sites matter most.</p>}
+        {sources.length > 0 && <p className="crm-sub" style={{ margin: 0 }}>Most cited sources: {sources.map(([h, n]) => `${h} (${n})`).join(' · ')}. {doc()}&apos;s facts on these sites matter most.</p>}
       </section>
 
       <section className="crm-card ws-card" aria-label="Answers from AI search tools">
@@ -248,9 +249,9 @@ export function SeoAiTab({ data, editable, onChanged, toast }: { data: AiData; e
           <div className="seo-form">
             <label className="seo-field"><span>Question</span><select className="crm-input" value={ans.questionId} onChange={(e) => setAns({ ...ans, questionId: e.target.value })}>{data.questions.map((q) => <option key={q.id} value={q.id}>{q.where === 'maps' ? 'Listing: ' : ''}{q.text}</option>)}</select></label>
             <label className="seo-field"><span>Which tool answered</span><select className="crm-input" value={ans.engine} onChange={(e) => setAns({ ...ans, engine: e.target.value })}>{engines.map((x) => <option key={x}>{x}</option>)}</select></label>
-            <label className="seo-check"><input type="checkbox" checked={ans.namesDoctor} onChange={(e) => setAns({ ...ans, namesDoctor: e.target.checked })} /> Names Dr Noori</label>
+            <label className="seo-check"><input type="checkbox" checked={ans.namesDoctor} onChange={(e) => setAns({ ...ans, namesDoctor: e.target.checked })} /> Names {doc()}</label>
             <label className="seo-check"><input type="checkbox" checked={ans.namesHospital} onChange={(e) => setAns({ ...ans, namesHospital: e.target.checked })} /> Names the hospital</label>
-            <label className="seo-field"><span>Who it named first, if not Dr Noori</span><input className="crm-input" value={ans.firstNamed} onChange={(e) => setAns({ ...ans, firstNamed: e.target.value })} /></label>
+            <label className="seo-field"><span>Who it named first, if not {doc()}</span><input className="crm-input" value={ans.firstNamed} onChange={(e) => setAns({ ...ans, firstNamed: e.target.value })} /></label>
             <label className="seo-field"><span>What it said, in two or three sentences</span><textarea className="crm-textarea" rows={3} value={ans.summary} onChange={(e) => setAns({ ...ans, summary: e.target.value })} /></label>
             <label className="seo-field"><span>A wrong fact, if any</span><input className="crm-input" value={ans.wrong} onChange={(e) => setAns({ ...ans, wrong: e.target.value })} /></label>
             <label className="seo-field"><span>Sources it showed, one address per line</span><textarea className="crm-textarea" rows={2} value={ans.sources} onChange={(e) => setAns({ ...ans, sources: e.target.value })} /></label>

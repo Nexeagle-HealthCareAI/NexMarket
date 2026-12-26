@@ -48,13 +48,13 @@ function Detail({ k, canDecide, toast, onChanged }: { k: string; canDecide: bool
       <div className="im-detail-head">
         <h3 className="im-h2">{data.title}</h3>
         <Pill tone="neutral">{AREA_LABEL[data.area] ?? data.area}</Pill>
-        {data.key === DESK_KEY && <span className="crm-sub">Memo answers WhatsApp with this.</span>}
+        {data.key === DESK_KEY && <span className="crm-sub">The WhatsApp assistant answers with this.</span>}
       </div>
 
       {data.drifted && (
         <div className="im-alert" role="status">
           <TriangleAlert size={16} aria-hidden="true" />
-          <span>The WhatsApp desk rules were edited directly since this version was approved, so Memo is not using it word for word.</span>
+          <span>The WhatsApp desk rules were edited directly since this version was approved, so the assistant is not using it word for word.</span>
           {canDecide && <button type="button" className="crm-btn is-secondary is-sm" disabled={busy} onClick={() => void act(`/api/v1/improve/playbooks/${k}/import`, {}, 'Desk rules brought in as the version in use.')}>Bring the desk rules in</button>}
         </div>
       )}
@@ -78,7 +78,7 @@ function Detail({ k, canDecide, toast, onChanged }: { k: string; canDecide: bool
               <>
                 <button type="button" className="crm-btn" disabled={busy} onClick={() => void decide(p.n, 'approve')}>Approve and use</button>
                 <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void decide(p.n, 'reject')}>Turn down</button>
-                <span className="crm-sub">{data.key === DESK_KEY ? 'Memo uses it from the next reply.' : 'The job uses it from its next run.'}</span>
+                <span className="crm-sub">{data.key === DESK_KEY ? 'The assistant uses it from the next reply.' : 'The job uses it from its next run.'}</span>
               </>
             ) : <span className="crm-sub">An admin or the marketing manager decides.</span>}
           </div>
@@ -127,7 +127,7 @@ export function PlaybooksView({ canDecide, toast, onChanged }: { canDecide: bool
   const changed = () => { void reload(); onChanged(); };
   const importDesk = async () => {
     setBusy(true);
-    try { await crm.post(`/api/v1/improve/playbooks/${DESK_KEY}/import`); toast('Memo\'s WhatsApp rules are now playbook version 1.'); changed(); setSel(DESK_KEY); }
+    try { await crm.post(`/api/v1/improve/playbooks/${DESK_KEY}/import`); toast('The WhatsApp rules are now playbook version 1.'); changed(); setSel(DESK_KEY); }
     catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
   const sorted = [...data].sort((x, y) => Number(!!y.proposed) - Number(!!x.proposed) || x.title.localeCompare(y.title));
@@ -152,12 +152,12 @@ export function PlaybooksView({ canDecide, toast, onChanged }: { canDecide: bool
           ))}
         </ul>
         {!hasDesk && canDecide && (
-          <button type="button" className="crm-btn is-secondary im-import" disabled={busy} onClick={() => void importDesk()}>Bring in Memo&apos;s WhatsApp rules</button>
+          <button type="button" className="crm-btn is-secondary im-import" disabled={busy} onClick={() => void importDesk()}>Bring in the WhatsApp rules</button>
         )}
       </aside>
       <section className="crm-card im-book-detail">
         {current ? <Detail key={current} k={current} canDecide={canDecide} toast={toast} onChanged={changed} />
-          : <div className="crm-empty">Bring in Memo&apos;s WhatsApp rules to start. Claude then proposes changes here for you to approve.</div>}
+          : <div className="crm-empty">Bring in the WhatsApp rules to start. Claude then proposes changes here for you to approve.</div>}
       </section>
     </div>
   );

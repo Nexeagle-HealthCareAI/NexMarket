@@ -141,7 +141,7 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
         <span className="wa-label">Rules Claude follows</span>
         <textarea className="crm-textarea" rows={14} disabled={ro} value={form.rules} maxLength={20000} onChange={(e) => set('rules', e.target.value)} />
         <span className="wa-hint">
-          Facts Claude may use, what it must never say, the booking steps and when to alert the doctor. Dr Noori should agree to any medical wording here.
+          Facts Claude may use, what it must never say, the booking steps and when to alert the doctor. The doctor should agree to any medical wording here.
           {!ro && form.rules.trim() !== data.defaultRules.trim() && <> <button type="button" className="wa-link" onClick={() => set('rules', data.defaultRules)}>Go back to the standard rules</button></>}
         </span>
       </label>
@@ -149,7 +149,7 @@ export function WaClaudeDesk({ toast }: { toast: (m: string) => void }) {
       {data.documents.length > 0 && (
         <div className="wa-field">
           <span className="wa-label">Pictures and documents Claude may send</span>
-          <span className="wa-hint">Tick a saved document and say when Claude should send it (for example: when someone asks what Dr Noori treats).</span>
+          <span className="wa-hint">Tick a saved document and say when Claude should send it (for example: when someone asks what the doctor treats).</span>
           {data.documents.map((d) => {
             const on = docOn(d.id);
             return (

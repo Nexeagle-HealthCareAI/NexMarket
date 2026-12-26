@@ -168,7 +168,7 @@ export function Editor({ id, data, embedded, onBack, onOpen, onChanged, say }: {
             <label className="crm-field"><span className="ws-lab">Short summary (shown under the title in Google) {count((doc.excerpt ?? '').length, limits.excerptMax, limits.excerptMin)}</span><textarea className="crm-textarea" rows={2} value={doc.excerpt ?? ''} disabled={locked} maxLength={400} onChange={(e) => set('excerpt', e.target.value)} /></label>
             <div className="ms-two">
               <label className="crm-field">Department<select className="crm-input" value={doc.departmentId ?? ''} disabled={locked} onChange={(e) => set('departmentId', e.target.value)}><option value="">Pick one</option>{data.setup.departments.map((d) => <option key={d} value={d}>{nice(d)}</option>)}</select></label>
-              <label className="crm-field">Author (shown on the article)<input className="crm-input" value={doc.author ?? ''} disabled={locked} maxLength={120} onChange={(e) => set('author', e.target.value)} placeholder="e.g. Glisan Hospital editorial team" /></label>
+              <label className="crm-field">Author (shown on the article)<input className="crm-input" value={doc.author ?? ''} disabled={locked} maxLength={120} onChange={(e) => set('author', e.target.value)} placeholder="e.g. the hospital's editorial team" /></label>
             </div>
             <fieldset className="ms-set"><legend>Picture</legend>
               <div className="ws-pic">

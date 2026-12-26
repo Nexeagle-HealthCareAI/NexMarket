@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Bot, CircleHelp, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { canEdit, useAccess } from '@/lib/crm/access';
+import { canEdit, doc, OrgFirst, practice, useAccess } from '@/lib/crm/access';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { SeoToday } from '@/components/crm/seo/Today';
 import { SeoRanks } from '@/components/crm/seo/Ranks';
@@ -116,7 +116,7 @@ function ReportTab({ toast, reloadKey }: { toast: (m: string) => void; reloadKey
   );
 }
 
-/** SEO for Dr Md Taquedis Noori: one score, what to do first, ranks by town and every page's problems. */
+/** SEO for the doctor (Departments & doctors → Names): one score, what to do first, ranks by town and every page's problems. */
 function Seo() {
   const params = useSearchParams();
   const router = useRouter();
@@ -145,7 +145,7 @@ function Seo() {
 
   return (
     <main className="crm-page">
-      <PageHead title="SEO: Dr Md Taquedis Noori" sub="How well Google shows Dr Noori across Seemanchal, Uttar Dinajpur, Malda and Madhepura, and what to fix first.">
+      <PageHead title={`SEO: ${practice().doctor || practice().hospital}`} sub={`How well Google shows ${doc()}${OrgFirst() ? ' across Seemanchal, Uttar Dinajpur, Malda and Madhepura' : ' in the towns you track'}, and what to fix first.`}>
         {editable && (tab === 'today' || tab === 'pages' || tab === 'listing' || tab === 'ranks') && <button type="button" className="crm-btn is-secondary" disabled={busy} onClick={() => void crawl()}><RefreshCw size={15} aria-hidden className={busy ? 'an-spin' : ''} /> {tab === 'listing' ? (busy ? 'Reading…' : 'Read the listing now') : busy ? 'Checking… (a minute or two)' : 'Check the website now'}</button>}
       </PageHead>
       <nav className="crm-tabs" role="tablist" aria-label="SEO">

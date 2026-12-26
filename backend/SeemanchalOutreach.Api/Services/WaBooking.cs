@@ -169,7 +169,7 @@ namespace SeemanchalOutreach.Api.Services
                 if (open.Count > 0 && !open.Contains(picked) && picked <= open.Max())
                 {
                     flow.Day = null;
-                    await Say(phone, $"{picked.ToString("ddd d MMM", CultureInfo.InvariantCulture)} ko Dr Noori ka OPD nahi hai. Inme se koi din likh dijiye: {DayList(open)}", leadId, ct);
+                    await Say(phone, $"{picked.ToString("ddd d MMM", CultureInfo.InvariantCulture)} ko {PracticeProfile.Current.DoctorShort} ka OPD nahi hai. Inme se koi din likh dijiye: {DayList(open)}", leadId, ct);
                     return true;
                 }
             }
@@ -241,8 +241,9 @@ namespace SeemanchalOutreach.Api.Services
             lines.Add(flow.Day != null ? $"📅 Din: {flow.Day.Value.ToString("dddd, d MMM", CultureInfo.InvariantCulture)}, OPD 10 am – 4 pm" : "📅 Din: team call karke tay karegi");
             if (flow.Problem != null) lines.Add($"🩺 Takleef: {flow.Problem}");
             lines.Add("");
-            lines.Add("Dr Md Taquedis Noori (MCh Urologist)");
-            lines.Add("Glisan Akbari Super Speciality Hospital, Line Bazar, Purnia");
+            var names = PracticeProfile.Current;
+            lines.Add(names.DoctorWithTitle);
+            lines.Add(names.HospitalInTown);
             var body = string.Join("\n", lines);
             return Ask(flow.Phone, Buttons(body, ("bk_ok", "✅ Book karein"), ("bk_edit", "✏️ Badlein"), ("bk_cancel", "❌ Abhi nahi")),
                 body + "\n[ ✅ Book karein ] [ ✏️ Badlein ] [ ❌ Abhi nahi ]", flow.LeadId, ct);
@@ -280,7 +281,7 @@ namespace SeemanchalOutreach.Api.Services
                 {
                     booked = true;
                     flow.HmsBookingId = r.Booking.Id;
-                    reply = $"✅ Appointment book ho gaya\n\n👤 {flow.Name}\n📅 {day}, OPD 10 am – 4 pm\n🩺 Dr Md Taquedis Noori (MCh Urologist)\n🏥 Glisan Akbari Super Speciality Hospital, Dharamshala Road, Line Bazar, Purnia\n\nHospital ki team call karke aapka time pakka karegi. Aate waqt purani report aur parchi saath laayein.";
+                    reply = $"✅ Appointment book ho gaya\n\n👤 {flow.Name}\n📅 {day}, OPD 10 am – 4 pm\n🩺 {PracticeProfile.Current.DoctorWithTitle}\n🏥 {(OrgText.IsFirst ? "Glisan Akbari Super Speciality Hospital, Dharamshala Road, Line Bazar, Purnia" : PracticeProfile.Current.Address is { Length: > 0 } ad ? ad : PracticeProfile.Current.HospitalInTown)}\n\nHospital ki team call karke aapka time pakka karegi. Aate waqt purani report aur parchi saath laayein.";
                 }
                 else
                 {

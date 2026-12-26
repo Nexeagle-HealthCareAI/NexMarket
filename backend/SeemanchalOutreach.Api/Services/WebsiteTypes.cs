@@ -111,7 +111,7 @@ namespace SeemanchalOutreach.Api.Services
             F("services", "Services people from here often use (one per line)", FieldKind.Lines),
             Pairs("faqs", "Questions from people in this area", "question", "Question", "answer", "Answer"),
             F("heading", "Main heading", FieldKind.Text, false, 120, "e.g. Urologist for patients from Araria. Empty: the hospital's name for patients from the town."),
-            F("seoTitle", "Title in Google", FieldKind.Text, false, 120, "e.g. Urologist for Araria | Dr Md Taquedis Noori (under 60 letters shows in full)"),
+            F("seoTitle", "Title in Google", FieldKind.Text, false, 120, "e.g. What the page is about | the doctor's name (under 60 letters shows in full)"),
             F("seoDescription", "Description in Google", FieldKind.LongText, false, 300, "Under 155 letters: who it is for, the town, how far, OPD time."),
             F("block", "CRM block or panchayat", FieldKind.Text, crmOnly: true),
         }, "A page for each town or area the hospital serves, at /areas/<address>. Each must be its own page: the CRM refuses near-copies.");

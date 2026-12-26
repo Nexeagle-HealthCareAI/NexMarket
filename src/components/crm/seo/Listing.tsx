@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, ExternalLink, Send, XCircle } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { Pill, friendlyError, useCopy } from '@/components/crm/ui';
 import { when } from './shared';
+import { doc } from '@/lib/crm/access';
 
 export interface ListingCheck { key: string; label: string; ok: boolean; weight: number; detail: string; fix: string; who: string }
 export interface ListingSnap {
@@ -37,7 +38,7 @@ function Months({ months }: { months: NonNullable<ReviewStats['months']> }) {
   );
 }
 
-/** Google listing: Dr Noori's Business Profile item by item, review figures, and review requests after a visit. */
+/** Google listing: the doctor's Business Profile item by item, review figures, and review requests after a visit. */
 export function SeoListingTab({ data, canSend, onChanged, toast }: { data: ListingData; canSend: boolean; onChanged: () => void; toast: (m: string) => void }) {
   const [copyEl, copy] = useCopy(toast);
   const [busy, setBusy] = useState<string | null>(null);
@@ -142,7 +143,7 @@ export function SeoListingTab({ data, canSend, onChanged, toast }: { data: Listi
             ))}</tbody>
           </table></div>
         )}
-        <p className="crm-sub" style={{ margin: 0 }}>Only patients Dr Noori saw should get his review link; check the department before sending.</p>
+        <p className="crm-sub" style={{ margin: 0 }}>Only patients {doc()} saw should get the review link; check the department before sending.</p>
       </section>
       {copyEl}
     </div>
