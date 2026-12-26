@@ -33,7 +33,8 @@ export function CentreSwitcher({ compact = false }: { compact?: boolean }) {
     return t ? all.filter((c) => `${c.name} ${c.town ?? ''}`.toLowerCase().includes(t)) : all;
   }, [chain, q]);
 
-  if (!chain || (chain.centres.length < 2 && !chain.canAddCentre)) return null;
+  // One centre: nothing to switch to; adding the first centre starts from Settings → All centres.
+  if (!chain || chain.centres.length < 2) return null;
   const here = chain.centres.find((c) => c.current);
 
   const go = async (key: string) => {

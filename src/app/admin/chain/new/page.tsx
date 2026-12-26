@@ -6,6 +6,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { loadChain, switchCentre, useChain } from '@/lib/crm/chain';
 import { useAgentStore } from '@/store/agent-store';
+import { orgName, practice } from '@/lib/crm/access';
 import { Empty, friendlyError, PageHead, Skeleton, useLoader } from '@/components/crm/ui';
 
 interface Person { agentId: string; name: string; role: string; kind?: string; isActive: boolean }
@@ -39,7 +40,9 @@ export default function NewCentrePage() {
   const signInName = keyTouched ? key : slug(name);
   const parts = chain?.copyParts ?? [];
   const ticked = copy ?? parts.map((p) => p.key);
-  const sources = (chain?.centres ?? []).filter((c) => c.status === 'active');
+  const listed = (chain?.centres ?? []).filter((c) => c.status === 'active');
+  // Before the chain exists, the only centre to copy from is the one you are in.
+  const sources = listed.length ? listed : chain ? [{ key: chain.current, name: practice().hospital || orgName('full'), current: true }] : [];
   const from = copyFrom || sources.find((c) => c.current)?.key || '';
 
   useEffect(() => {
