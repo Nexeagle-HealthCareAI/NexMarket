@@ -617,6 +617,17 @@ namespace SeemanchalOutreach.Domain.Entities
         public DateTime? VisitSetAt { get; set; }
         public DateTime? RemindedEveAt { get; set; }               // the evening before
         public DateTime? RemindedMorningAt { get; set; }           // the morning of the visit
+
+        // When the doctor wants them back ("come back in 2 weeks", "after the scan"), and the recall message sent for it.
+        public DateOnly? FollowUpOn { get; set; }
+        public string? FollowUpReason { get; set; }                // for the team; never sent to the patient
+        public DateTime? FollowUpSetAt { get; set; }
+        public DateTime? RecallSentAt { get; set; }
+
+        // Deciding on an operation: advised | estimate | thinking | fixed | done | declined (null = none).
+        public string? SurgeryStage { get; set; }
+        public string? SurgeryWhat { get; set; }                   // e.g. "Stone removal"; for the team only
+        public DateTime? SurgeryStageAt { get; set; }
         /// <summary>Why Google refused this lead's conversion, if it did (shown on Google → Setup).</summary>
         public string? AdsUploadError { get; set; }
     }

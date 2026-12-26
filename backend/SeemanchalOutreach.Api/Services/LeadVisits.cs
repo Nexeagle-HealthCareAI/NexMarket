@@ -220,6 +220,14 @@ namespace SeemanchalOutreach.Api.Services
                             var n = await LeadVisits.MissedSweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), sp.GetRequiredService<HmsService>(), stoppingToken);
                             if (n > 0) _logger.LogInformation("Sent {Count} missed-visit messages", n);
                         });
+                    if (mins >= 18 * 60 && mins < 21 * 60)
+                        await _orgs.ForEachAsync(async _ =>
+                        {
+                            using var scope = _scopes.CreateScope();
+                            var sp = scope.ServiceProvider;
+                            var n = await FollowUps.SweepAsync(sp.GetRequiredService<IMarketingDbContext>(), sp.GetRequiredService<WhatsAppOutbox>(), sp.GetRequiredService<IAppSettings>(), stoppingToken);
+                            if (n > 0) _logger.LogInformation("Sent {Count} follow-up recalls", n);
+                        });
                     if (mins >= 19 * 60 && mins < 21 * 60)
                         await _orgs.ForEachAsync(async _ =>
                         {

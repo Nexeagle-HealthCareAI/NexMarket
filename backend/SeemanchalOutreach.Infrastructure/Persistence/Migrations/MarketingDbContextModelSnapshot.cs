@@ -4055,6 +4055,15 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("FirstResponseAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("FollowUpOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FollowUpReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("FollowUpSetAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Gclid")
                         .HasColumnType("text");
 
@@ -4096,6 +4105,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("RecallSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("RemindedEveAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4111,6 +4123,15 @@ namespace SeemanchalOutreach.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SurgeryStage")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("SurgeryStageAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SurgeryWhat")
                         .HasColumnType("text");
 
                     b.Property<int>("Unread")

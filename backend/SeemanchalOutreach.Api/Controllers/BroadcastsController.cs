@@ -504,6 +504,10 @@ namespace SeemanchalOutreach.Api.Controllers
                 && (WaBookingBot.IsBookingReply(replyId) || (type is "text" or "button" && await _booking.ActiveAsync(phoneKey, ct)));
             // An answer to the evening feedback question ("अच्छा रहा / ठीक था / अच्छा नहीं"): no instant greeting, the reply comes below.
             var feedbackTurn = !fromDoctor && !isStop && !bookingTurn && await _feedback.IsAnswerAsync(phoneKey, type, text, ct);
+            // "अभी नहीं" to a follow-up recall sent in the last week.
+            var recallSince = DateTime.UtcNow.AddDays(-7);
+            var notNowTurn = !fromDoctor && !isStop && !bookingTurn && !feedbackTurn && type is "button" or "text" && FollowUps.IsNotNow(text)
+                && await _db.Leads.AnyAsync(l => l.Phone == phoneKey && l.FollowUpOn != null && l.RecallSentAt >= recallSince, ct);
             if (fromDoctor) _doctorWrote = doctorPhone;
             var res = await LeadInbox.IngestAsync(_db, _perms, _notifier, _outbox, new LeadInbox.Inbound
             {
@@ -512,10 +516,11 @@ namespace SeemanchalOutreach.Api.Controllers
                 WaMessageId = m.TryGetProperty("id", out var mid) ? mid.GetString() : null, AdRef = adRef,
                 AdId = ReferralPart(m, "source_id"), AdUrl = ReferralPart(m, "source_url"), AdClickId = ReferralPart(m, "ctwa_clid"),
                 MediaId = MediaPart(m, "id"), MediaMime = MediaPart(m, "mime_type"), MediaFile = MediaPart(m, "filename"),
-                ReplyId = replyId, NoAutoReply = bookingTurn || feedbackTurn,
+                ReplyId = replyId, NoAutoReply = bookingTurn || feedbackTurn || notNowTurn,
             }, ct);
             var bookingHandled = bookingTurn && await _booking.HandleAsync(phoneKey, replyId, type, text, profileName, res.Lead, ct);
             if (feedbackTurn) await _feedback.HandleAsync(phoneKey, text, res.Lead, ct);
+            if (notNowTurn) await FollowUps.HandleNotNowAsync(_db, _outbox, res.Lead, ct);
 
             // A reply within 7 days of a broadcast credits the broadcast. A lead that came with nothing else to go on
             // ("whatsapp") takes it as its source.

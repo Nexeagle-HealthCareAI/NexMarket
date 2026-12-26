@@ -85,7 +85,9 @@ namespace SeemanchalOutreach.Api.Services
             var t = Regex.Replace((text ?? "").ToLowerInvariant(), @"[^a-z\u0900-\u097f ]", "").Trim();
             return t is "appointment lein" or "appointment len" or "appointment book karein" or "book appointment" or "अपॉइंटमेंट लें" or "अपॉइंटमेंट बुक करें"
                 // The missed-visit message's button.
-                or "नया दिन चुनें" or "naya din chunein" or "naya din chune";
+                or "नया दिन चुनें" or "naya din chunein" or "naya din chune"
+                // The follow-up recall's button.
+                or "दिन चुनें" or "din chunein" or "din chune";
         }
 
         public static bool IsBookingReply(string? replyId) => replyId != null && replyId.StartsWith("bk_", StringComparison.Ordinal);

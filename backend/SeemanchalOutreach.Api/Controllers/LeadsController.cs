@@ -540,6 +540,87 @@ namespace SeemanchalOutreach.Api.Controllers
             });
         }
 
+        /// <summary>
+        /// Leads › Follow-ups: who should come back (overdue, this week, later), and who is deciding on an operation, by step.
+        /// A follow-up that is booked, or whose visit has passed with them coming, drops off the list.
+        /// </summary>
+        [HttpGet("followups")]
+        public async Task<IActionResult> FollowUpList([FromServices] WhatsAppOutbox outbox, CancellationToken ct)
+        {
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            var follow = await _db.Leads.AsNoTracking().Where(l => l.FollowUpOn != null).OrderBy(l => l.FollowUpOn).Take(500).ToListAsync(ct);
+            var surgery = await _db.Leads.AsNoTracking().Where(l => l.SurgeryStage != null && l.SurgeryStage != "done" && l.SurgeryStage != "declined")
+                .OrderBy(l => l.SurgeryStageAt).Take(300).ToListAsync(ct);
+            var all = follow.Concat(surgery).ToList();
+            var names = await NamesAsync(all.Select(r => r.OwnerId), ct);
+            var partners = await PartnersAsync(all.Select(r => r.PartnerClientId), ct);
+            object V(Lead l) => Row(l, names, partners);
+            var open = follow.Where(l => !FollowUps.Booked(l)).ToList();
+            var week = today.AddDays(7);
+            return Ok(new
+            {
+                today = today.ToString("yyyy-MM-dd"),
+                recallOn = !string.Equals(_settings.Get(FollowUps.Setting), "off", StringComparison.OrdinalIgnoreCase),
+                templateReady = outbox.Config.Template(FollowUps.Use) != null,
+                overdue = open.Where(l => l.FollowUpOn < today).Select(V),
+                thisWeek = open.Where(l => l.FollowUpOn >= today && l.FollowUpOn <= week).Select(V),
+                later = open.Where(l => l.FollowUpOn > week).Select(V),
+                booked = follow.Where(l => FollowUps.Booked(l) && l.VisitOn >= today).Select(V),
+                stages = FollowUps.Stages.Where(s => s.Key is not ("done" or "declined")).Select(s => new
+                {
+                    key = s.Key, label = s.Label,
+                    leads = surgery.Where(l => l.SurgeryStage == s.Key).Select(V),
+                }),
+            });
+        }
+
+        public class FollowUpDto { public string? Date { get; set; } public int? Days { get; set; } public string? Reason { get; set; } }
+
+        /// <summary>Sets when the doctor wants them back: a date, or a number of days from today. An empty date clears it.</summary>
+        [HttpPut("{id:guid}/followup")]
+        public async Task<IActionResult> SetFollowUp(Guid id, [FromBody] FollowUpDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            var today = DateOnly.FromDateTime(IstClock.NowIst);
+            DateOnly? day = null;
+            if (dto.Days is > 0 and <= 730) day = today.AddDays(dto.Days.Value);
+            else if (!string.IsNullOrWhiteSpace(dto.Date))
+            {
+                if (!DateOnly.TryParseExact(dto.Date.Trim(), "yyyy-MM-dd", out var d)) return BadRequest(new { message = "Give the date as yyyy-MM-dd." });
+                if (d < today) return BadRequest(new { message = "Pick today or a later day." });
+                day = d;
+            }
+            FollowUps.Set(_db, l, day, dto.Reason, User.AgentIdOf());
+            await _db.SaveChangesAsync(ct);
+            var names = await NamesAsync(new[] { l.OwnerId }, ct);
+            return Ok(Row(l, names, await PartnersAsync(new[] { l.PartnerClientId }, ct)));
+        }
+
+        public class SurgeryDto { public string? Stage { get; set; } public string? What { get; set; } }
+
+        /// <summary>Moves a patient deciding on an operation to a step (advised, estimate, thinking, fixed, done, declined). Empty clears it.</summary>
+        [HttpPut("{id:guid}/surgery")]
+        public async Task<IActionResult> SetSurgery(Guid id, [FromBody] SurgeryDto dto, CancellationToken ct)
+        {
+            var l = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (l == null) return NotFound();
+            try { FollowUps.SetStage(_db, l, dto.Stage, dto.What, User.AgentIdOf()); }
+            catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+            await _db.SaveChangesAsync(ct);
+            var names = await NamesAsync(new[] { l.OwnerId }, ct);
+            return Ok(Row(l, names, await PartnersAsync(new[] { l.PartnerClientId }, ct)));
+        }
+
+        /// <summary>Switches the follow-up recall message on or off for this centre.</summary>
+        [HttpPost("followups/settings")]
+        public async Task<IActionResult> RecallSetting([FromBody] FeedbackSettingDto dto, CancellationToken ct)
+        {
+            if (!User.IsAdmin()) return StatusCode(403, new { message = "Only an admin can switch this." });
+            await _settings.SetAsync(new Dictionary<string, string?> { [FollowUps.Setting] = dto.On ? "on" : "off" }, Array.Empty<string>(), User.AgentIdOf() ?? "admin", ct);
+            return Ok(new { on = dto.On });
+        }
+
         /// <summary>Answers to the evening feedback question: counts, the unhappy ones to call first, and what people wrote after.</summary>
         [HttpGet("feedback")]
         public async Task<IActionResult> Feedback([FromQuery] int days = 7, [FromServices] WhatsAppOutbox? outbox = null, CancellationToken ct = default)
@@ -723,6 +804,9 @@ namespace SeemanchalOutreach.Api.Controllers
             windowOpen = LeadInbox.WindowOpen(l),
             visitOn = l.VisitOn?.ToString("yyyy-MM-dd"), visitTime = l.VisitTime, visitDoctor = l.VisitDoctor,
             remindedEveAt = l.RemindedEveAt, remindedMorningAt = l.RemindedMorningAt,
+            followUpOn = l.FollowUpOn?.ToString("yyyy-MM-dd"), followUpReason = l.FollowUpReason, recallSentAt = l.RecallSentAt,
+            followUpBooked = l.FollowUpOn != null && FollowUps.Booked(l),
+            surgeryStage = l.SurgeryStage, surgeryWhat = l.SurgeryWhat, surgeryStageAt = l.SurgeryStageAt,
         };
     }
 

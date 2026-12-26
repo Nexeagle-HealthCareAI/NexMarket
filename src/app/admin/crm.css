@@ -6682,3 +6682,34 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .fb-list .crm-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .fb-muted { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
 .fb-info { margin: 8px 0 0; background: var(--info-soft); color: var(--info-ink); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+
+/* Leads › Follow-ups, and the Come back card in a lead's panel */
+.fu-page { display: flex; flex-direction: column; gap: 18px; }
+.fu-list { display: flex; flex-direction: column; gap: 8px; }
+.fu-list-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.fu-list h2, .fu-h { font-size: 18px; }
+.fu-late-chip { color: var(--bad); }
+.fu-reason { font-size: 14px; color: var(--text); }
+.fu-late { font-size: 12px; font-weight: 600; color: var(--bad) !important; }
+.fu-soon { font-size: 12px; font-weight: 600; color: var(--accent-ink) !important; }
+.fu-msg { flex: 1 1 120px; font-size: 12px; color: var(--text-2); }
+.fu-acts { display: flex; gap: 6px; }
+.fu-acts .crm-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.fu-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+.fu-col { background: var(--bg); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fu-col-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.fu-col-head span:last-child { color: var(--text-2); }
+.fu-none { font-size: 12px; color: var(--text-2); }
+.fu-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.fu-card.is-late { border-color: #f3d7a8; background: var(--warn-soft); }
+.fu-card-name { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+.fu-card-what { font-size: 12px; color: var(--text-2); }
+.fu-card-age { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.fu-card.is-late .fu-card-age { color: var(--warn-ink); }
+.fu-step { margin-top: 6px; height: 36px; font-size: 13px; }
+.fu-fact { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.fu-due { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.fu-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fu-quick .crm-chip { height: 36px; }
+.fu-date { width: auto; height: 36px; }
+.fu-op-h { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }

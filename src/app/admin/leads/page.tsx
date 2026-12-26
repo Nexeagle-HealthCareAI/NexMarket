@@ -18,6 +18,7 @@ import { PLACEHOLDERS, WaMedia } from '@/components/crm/wa/WaInbox';
 import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '@/components/crm/leads/LeadProgress';
 import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
 import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
+import { FollowUpCard } from '@/components/crm/leads/FollowUp';
 import { SendToCentre } from '@/components/crm/chain/SendToCentre';
 import { useChain } from '@/lib/crm/chain';
 
@@ -32,6 +33,8 @@ interface Lead {
   createdAt: string; lastActivityAt: string; firstResponseAt?: string | null; lastInboundAt?: string | null;
   windowOpen: boolean;
   visitOn?: string | null; visitTime?: string | null; visitDoctor?: string | null; remindedEveAt?: string | null; remindedMorningAt?: string | null;
+  followUpOn?: string | null; followUpReason?: string | null; recallSentAt?: string | null; followUpBooked?: boolean;
+  surgeryStage?: string | null; surgeryWhat?: string | null; surgeryStageAt?: string | null;
 }
 interface ListRes {
   items: Lead[]; total: number; page: number; pageSize: number;
@@ -441,6 +444,9 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         </div>
         <div className="ld-fact-row">
           <VisitDay lead={l} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
+        </div>
+        <div className="ld-fact-row">
+          <FollowUpCard lead={l} editable={editable} onSaved={() => { void load(); onChanged(); }} toast={toast} />
         </div>
         <div className="ld-fact-row">
           <label className="ld-fact">

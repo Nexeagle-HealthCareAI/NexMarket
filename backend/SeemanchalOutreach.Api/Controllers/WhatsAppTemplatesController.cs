@@ -367,6 +367,19 @@ namespace SeemanchalOutreach.Api.Controllers
                 }, "visit_feedback"),
                 (new WaTemplateDto
                 {
+                    // Two days before the date the doctor asked them back. Never names the problem. The first button starts
+                    // the booking chat; "अभी नहीं" stops the recalls for this follow-up.
+                    Name = "nx_follow_up", Category = "UTILITY",
+                    Body = "नमस्ते {{1}}, {{2}} ने आपको {{3}} के आस-पास फ़ॉलो-अप विज़िट के लिए बुलाया था। कौन-सा दिन ठीक रहेगा? नीचे बटन दबाकर दिन चुनें या इसी नंबर पर लिख दें। - " + h,
+                    Buttons = new()
+                    {
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "📅 दिन चुनें" },
+                        new WaTemplateButton { Type = "QUICK_REPLY", Text = "अभी नहीं" },
+                    },
+                    Examples = new() { "रीना", "डॉ. अहमद", "शनिवार, 9 जनवरी" },
+                }, "follow_up"),
+                (new WaTemplateDto
+                {
                     Name = "nx_referral_update", Category = "UTILITY",
                     Body = "नमस्ते {{1}}, आपके द्वारा भेजे गए मरीज़ {{2}} की स्थिति: {{3}}। भरोसे के लिए धन्यवाद, " + h + "।",
                     Examples = new() { "सुनीता जी", "राम कुमार", "भर्ती हो गए हैं" },
