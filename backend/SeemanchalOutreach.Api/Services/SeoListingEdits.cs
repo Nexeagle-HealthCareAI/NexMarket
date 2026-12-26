@@ -18,7 +18,7 @@ namespace SeemanchalOutreach.Api.Services
     public sealed class ListingEdit
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        /// <summary>description | website | phone | hours | services</summary>
+        /// <summary>description | website | phone | hours | services | holidays</summary>
         public string Field { get; set; } = "";
         /// <summary>description or website: the new text.</summary>
         public string? Text { get; set; }
@@ -26,6 +26,9 @@ namespace SeemanchalOutreach.Api.Services
         public List<string> Days { get; set; } = new();
         public string? Open { get; set; }
         public string? Close { get; set; }
+        /// <summary>holidays: the days (yyyy-MM-dd) to set holiday hours for, open from Open to Close (or closed when Closed).</summary>
+        public List<string> Dates { get; set; } = new();
+        public bool Closed { get; set; }
         /// <summary>phone: the other numbers to show besides the main one (Text), up to two; empty removes them.</summary>
         public List<string> OtherPhones { get; set; } = new();
         /// <summary>services: the ones to add (existing ones are kept).</summary>
@@ -48,7 +51,7 @@ namespace SeemanchalOutreach.Api.Services
     public class SeoListingEdits
     {
         public const string Key = "seo.listingEdits";
-        public static readonly string[] Fields = { "description", "website", "phone", "hours", "services" };
+        public static readonly string[] Fields = { "description", "website", "phone", "hours", "services", "holidays" };
         public static readonly string[] DayNames = { "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" };
         private static readonly Regex Time = new(@"^([01]\d|2[0-3]):[0-5]\d$");
         private static readonly Regex Banned = new(@"\b(best|top|no\.?\s*1|number one|guarantee[d]?|cheapest|100\s*%|cure[sd]?)\b|सर्वश्रेष्ठ|बेस्ट|गारंटी|छूट", RegexOptions.IgnoreCase);
@@ -102,7 +105,17 @@ namespace SeemanchalOutreach.Api.Services
                         if (m.Success) return $"Take out “{m.Value}”: NMC rules don't allow it.";
                     }
                     return null;
-                default: return "Field must be description, website, phone, hours or services.";
+                case "holidays":
+                    if (e.Dates.Count == 0 || e.Dates.Count > 15) return "Give 1 to 15 days (yyyy-MM-dd).";
+                    var today = AttendanceService.TodayIst;
+                    foreach (var d in e.Dates)
+                    {
+                        if (!DateOnly.TryParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) return $"“{d}” isn't a date (yyyy-MM-dd).";
+                        if (day < today || day > today.AddDays(400)) return $"{d} must be from today up to a year ahead.";
+                    }
+                    if (!e.Closed && (!Time.IsMatch(e.Open ?? "") || !Time.IsMatch(e.Close ?? "") || string.CompareOrdinal(e.Open, e.Close) >= 0)) return "Opening and closing times must be HH:mm, opening first.";
+                    return null;
+                default: return "Field must be description, website, phone, hours, services or holidays.";
             }
         }
 
@@ -110,6 +123,8 @@ namespace SeemanchalOutreach.Api.Services
         {
             e.Field = (e.Field ?? "").Trim().ToLowerInvariant();
             e.Days = e.Days.Select(d => d.Trim().ToUpperInvariant()).Distinct().ToList();
+            e.Dates = e.Dates.Select(d => d.Trim()).Distinct().OrderBy(d => d, StringComparer.Ordinal).ToList();
+            if (e.Field == "holidays" && !e.Closed) { e.Open ??= "10:00"; e.Close ??= "16:00"; }
             var err = Validate(e);
             if (err != null) return (null, err);
             if (string.IsNullOrWhiteSpace(e.Why)) return (null, "Say why the change helps.");
@@ -119,7 +134,10 @@ namespace SeemanchalOutreach.Api.Services
                 "description" => snap.Description, "website" => snap.Website,
                 "phone" => string.Join(", ", new[] { snap.Phone }.Concat(snap.OtherPhones).Where(x => !string.IsNullOrWhiteSpace(x))),
                 "hours" => snap.Hours.Count > 0 ? string.Join("; ", snap.Hours) : null,
-                "services" => snap.Services.Count > 0 ? string.Join(", ", snap.Services) : null, _ => null,
+                "services" => snap.Services.Count > 0 ? string.Join(", ", snap.Services) : null,
+                "holidays" => string.Join("; ", e.Dates.Select(d => snap.SpecialHours.FirstOrDefault(x => x.Date == d) is SpecialDay sd
+                    ? $"{d}: {(sd.Closed ? "closed" : $"{sd.Open}–{sd.Close}")}" : $"{d}: not set")),
+                _ => null,
             };
             var list = All();
             // One open proposal per field: a newer one replaces it.
@@ -185,6 +203,26 @@ namespace SeemanchalOutreach.Api.Services
                             },
                         });
                     mask = "serviceItems"; body = new { serviceItems = items };
+                    break;
+                case "holidays":
+                    // Keep holiday hours already set for other days; replace the ones for these days.
+                    var periods = (JsonNode.Parse(snap.SpecialHoursJson ?? "[]") as JsonArray ?? new JsonArray())
+                        .Where(p => p?["startDate"] is JsonObject sdt && !e.Dates.Contains($"{sdt["year"]?.GetValue<int>():0000}-{sdt["month"]?.GetValue<int>():00}-{sdt["day"]?.GetValue<int>():00}"))
+                        .Select(p => p!.DeepClone()).ToList();
+                    foreach (var d in e.Dates)
+                    {
+                        var day = DateOnly.ParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        JsonObject Date() => new() { ["year"] = day.Year, ["month"] = day.Month, ["day"] = day.Day };
+                        var p = new JsonObject { ["startDate"] = Date(), ["endDate"] = Date() };
+                        if (e.Closed) p["closed"] = true;
+                        else
+                        {
+                            p["openTime"] = new JsonObject { ["hours"] = int.Parse(e.Open![..2], CultureInfo.InvariantCulture), ["minutes"] = int.Parse(e.Open[3..], CultureInfo.InvariantCulture) };
+                            p["closeTime"] = new JsonObject { ["hours"] = int.Parse(e.Close![..2], CultureInfo.InvariantCulture), ["minutes"] = int.Parse(e.Close[3..], CultureInfo.InvariantCulture) };
+                        }
+                        periods.Add(p);
+                    }
+                    mask = "specialHours"; body = new JsonObject { ["specialHours"] = new JsonObject { ["specialHourPeriods"] = new JsonArray(periods.ToArray()) } };
                     break;
                 default: return "Unknown field.";
             }

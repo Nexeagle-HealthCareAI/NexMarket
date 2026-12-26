@@ -125,6 +125,7 @@ builder.Services.AddHttpClient("seo-data", c => c.Timeout = TimeSpan.FromSeconds
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoSpeed>();
 builder.Services.AddHttpClient("pagespeed", c => c.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoEngine>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SeoQuestions>();
 builder.Services.AddHttpClient("seo-crawl", c => { c.Timeout = TimeSpan.FromSeconds(20); c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; NexMarket-SEO-Check/1.0)"); });
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.SiteStarter>();
 builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.SitePublishWorker>();

@@ -7,7 +7,7 @@ import { Modal, Pill, friendlyError } from '@/components/crm/ui';
 import { when } from './shared';
 
 export interface ListingEditRow {
-  id: string; field: 'description' | 'website' | 'phone' | 'hours' | 'services'; text?: string | null; otherPhones: string[]; days: string[]; open?: string | null; close?: string | null;
+  id: string; field: 'description' | 'website' | 'phone' | 'hours' | 'services' | 'holidays'; text?: string | null; otherPhones: string[]; days: string[]; open?: string | null; close?: string | null; dates?: string[]; closed?: boolean;
   services: { name: string; description?: string | null }[]; current?: string | null; why: string; status: string;
   proposedBy: string; proposedAt: string; decidedBy?: string | null; decidedAt?: string | null; error?: string | null;
 }
@@ -20,16 +20,19 @@ export interface ListingExtrasData {
 }
 
 /** Which Google field mask an edit's field belongs to. */
-const MASK: Record<ListingEditRow['field'], string> = { description: 'profile', website: 'websiteUri', phone: 'phoneNumbers', hours: 'regularHours', services: 'serviceItems' };
+const MASK: Record<ListingEditRow['field'], string> = { description: 'profile', website: 'websiteUri', phone: 'phoneNumbers', hours: 'regularHours', services: 'serviceItems', holidays: 'specialHours' };
 
-const FIELD: Record<string, string> = { description: 'Description', website: 'Website link', phone: 'Phone numbers', hours: 'Opening hours', services: 'Services' };
+const FIELD: Record<string, string> = { description: 'Description', website: 'Website link', phone: 'Phone numbers', hours: 'Opening hours', services: 'Services', holidays: 'Holiday hours' };
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const STATUS: Record<string, ['ok' | 'warn' | 'bad' | 'neutral' | 'info', string]> = {
   proposed: ['info', 'Waiting'], applied: ['ok', 'Applied on Google'], rejected: ['neutral', 'Rejected'], failed: ['bad', 'Google refused'],
 };
 
+const dateText = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
 function proposed(e: ListingEditRow) {
   if (e.field === 'hours') return `${e.days.map((d) => d.slice(0, 3)).join(', ')} ${e.open}–${e.close}`;
+  if (e.field === 'holidays') return `${(e.dates ?? []).map(dateText).join(', ')}: ${e.closed ? 'closed' : `open ${e.open}–${e.close}`}`;
   if (e.field === 'phone') return [e.text, ...(e.otherPhones ?? [])].filter(Boolean).join(', ');
   if (e.field === 'services') return e.services.map((s) => s.name + (s.description ? `: ${s.description}` : '')).join('; ');
   return e.text ?? '';
@@ -40,7 +43,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
   data: ListingExtrasData; editable: boolean; canPublish: boolean; onChanged: () => void; toast: (m: string) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [form, setForm] = useState<{ field: ListingEditRow['field']; text: string; otherPhones: string; days: string[]; open: string; close: string; services: string; why: string } | null>(null);
+  const [form, setForm] = useState<{ field: ListingEditRow['field']; text: string; otherPhones: string; days: string[]; open: string; close: string; services: string; dates: string; closed: boolean; why: string } | null>(null);
   const open = data.edits.filter((e) => e.status === 'proposed');
   const done = data.edits.filter((e) => e.status !== 'proposed').slice(0, 8);
   const pendingMask = data.snapshot?.pendingFields ?? [];
@@ -64,6 +67,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
     try {
       await crm.post('/api/v1/seo/listing/edits', {
         field: form.field, text: form.text, otherPhones: form.otherPhones.split(/[\n,]/).map((x) => x.trim()).filter(Boolean), days: form.days, open: form.open, close: form.close, why: form.why,
+        dates: form.dates.split(/[\n,\s]+/).map((x) => x.trim()).filter(Boolean), closed: form.closed,
         services: form.services.split('\n').map((l) => l.split(':')).filter((x) => x[0].trim()).map(([n, ...d]) => ({ name: n.trim(), description: d.join(':').trim() })),
       });
       toast('Proposed. It changes on Google only when someone presses Apply.'); setForm(null); onChanged();
@@ -75,7 +79,7 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
       <section className="crm-card ws-card" aria-label="Proposed changes">
         <div className="ws-card-head">
           <h2 className="ws-h2">Changes to the listing <span className="crm-sub">({open.length} waiting)</span></h2>
-          {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ field: 'description', text: '', otherPhones: '', days: DAYS.slice(0, 6), open: '10:00', close: '16:00', services: '', why: '' })}><Plus size={14} aria-hidden /> Propose a change</button>}
+          {editable && <button type="button" className="crm-btn is-secondary is-sm" onClick={() => setForm({ field: 'description', text: '', otherPhones: '', days: DAYS.slice(0, 6), open: '10:00', close: '16:00', services: '', dates: '', closed: false, why: '' })}><Plus size={14} aria-hidden /> Propose a change</button>}
         </div>
         <p className="crm-sub" style={{ margin: 0 }}>Claude and the team propose; nothing changes on Google until Dr Noori or an admin presses Apply. Google may take a while to show it, or ask to review it.</p>
         {open.length === 0 && done.length === 0 ? <p className="crm-sub" style={{ margin: 0 }}>No changes proposed yet.</p> : (
@@ -166,6 +170,16 @@ export function SeoListingExtras({ data, editable, canPublish, onChanged, toast 
                 <label className="seo-field"><span>Opens</span><input className="crm-input" type="time" value={form.open} onChange={(e) => setForm({ ...form, open: e.target.value })} /></label>
                 <label className="seo-field"><span>Closes</span><input className="crm-input" type="time" value={form.close} onChange={(e) => setForm({ ...form, close: e.target.value })} /></label>
               </div>
+            </>}
+            {form.field === 'holidays' && <>
+              <label className="seo-field"><span>Days (yyyy-mm-dd, one per line), for example 2027-01-26 for Republic Day</span>
+                <textarea className="crm-textarea" rows={3} value={form.dates} onChange={(e) => setForm({ ...form, dates: e.target.value })} /></label>
+              <label className="seo-check"><input type="checkbox" checked={form.closed} onChange={(e) => setForm({ ...form, closed: e.target.checked })} /> The OPD is closed on these days</label>
+              {!form.closed && <div className="seo-filters">
+                <label className="seo-field"><span>Opens</span><input className="crm-input" type="time" value={form.open} onChange={(e) => setForm({ ...form, open: e.target.value })} /></label>
+                <label className="seo-field"><span>Closes</span><input className="crm-input" type="time" value={form.close} onChange={(e) => setForm({ ...form, close: e.target.value })} /></label>
+              </div>}
+              <p className="crm-sub" style={{ margin: 0 }}>Medical services stay open on national holidays, so mark them open. Holiday hours already set for other days are kept.</p>
             </>}
             {form.field === 'services' && (
               <label className="seo-field"><span>Services to add, one per line: name: short description</span>

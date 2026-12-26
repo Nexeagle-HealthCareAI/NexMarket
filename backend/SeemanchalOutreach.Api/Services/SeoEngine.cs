@@ -37,6 +37,8 @@ namespace SeemanchalOutreach.Api.Services
         public int LinksIn { get; set; }
         public List<string> BrokenLinks { get; set; } = new();
         public List<string> Towns { get; set; } = new();
+        /// <summary>The page's h2 and h3 headings and its FAQ questions (FAQPage structured data): the questions it answers.</summary>
+        public List<string> Headings { get; set; } = new();
         public bool InSitemap { get; set; }
         public bool Hidden { get; set; }
         public List<string> Issues { get; set; } = new();
@@ -138,10 +140,12 @@ namespace SeemanchalOutreach.Api.Services
         private readonly SiteInsights _insights;
         private readonly SeoListing _listing;
         private readonly SeoAuthority _authority;
+        private readonly SeoQuestions _questions;
         private readonly ILogger<SeoEngine> _log;
 
-        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, SeoListing listing, SeoAuthority authority, ILogger<SeoEngine> log)
+        public SeoEngine(IMarketingDbContext db, IAppSettings app, IHttpClientFactory http, SiteIndexing indexing, SiteInsights insights, SeoListing listing, SeoAuthority authority, SeoQuestions questions, ILogger<SeoEngine> log)
         {
+            _questions = questions;
             _db = db; _app = app; _http = http; _indexing = indexing; _insights = insights; _listing = listing; _authority = authority; _log = log;
         }
 
@@ -155,6 +159,12 @@ namespace SeemanchalOutreach.Api.Services
             _app.SetAsync(new Dictionary<string, string?> { [key] = JsonSerializer.Serialize(value, Json) }, Array.Empty<string>(), by, ct);
 
         public SeoCrawl ReadCrawl() => Load(CrawlKey, () => new SeoCrawl());
+        public static SeoCrawl ReadCrawlFrom(IAppSettings app)
+        {
+            var raw = app.Get(CrawlKey);
+            if (string.IsNullOrWhiteSpace(raw)) return new SeoCrawl();
+            try { return JsonSerializer.Deserialize<SeoCrawl>(raw, Json) ?? new SeoCrawl(); } catch (JsonException) { return new SeoCrawl(); }
+        }
         public List<SeoTarget> Targets() { var t = Load<List<SeoTarget>>(TargetsKey, () => new()); return t.Count > 0 ? t : DefaultTargets; }
         public Task SaveTargetsAsync(List<SeoTarget> t, string by, CancellationToken ct) => Save(TargetsKey, t, by, ct);
         public Dictionary<string, DateTime> Done() => Load(DoneKey, () => new Dictionary<string, DateTime>());
@@ -179,6 +189,7 @@ namespace SeemanchalOutreach.Api.Services
         private static readonly Regex HtmlLangRx = new(@"<html[^>]*\blang\s*=\s*[""']([^""']+)[""']", RX);
         private static readonly Regex StripRx = new(@"<script.*?</script>|<style.*?</style>|<[^>]+>", RX);
         private static readonly Regex WordRx = new(@"[\p{L}\p{M}]+", RegexOptions.Compiled);
+        private static readonly Regex HeadingRx = new(@"<h[23][^>]*>(.*?)</h[23]>", RX);
 
         private static Dictionary<string, string> Attrs(string tag) =>
             AttrRx.Matches(tag).GroupBy(m => m.Groups[1].Value.ToLowerInvariant()).ToDictionary(g => g.Key, g => WebUtility.HtmlDecode(g.First().Groups[2].Success ? g.First().Groups[2].Value : g.First().Groups[3].Value));
@@ -218,10 +229,17 @@ namespace SeemanchalOutreach.Api.Services
                 {
                     using var doc = JsonDocument.Parse(m.Groups[1].Value.Trim());
                     CollectTypes(doc.RootElement, p.Schema);
+                    CollectQuestions(doc.RootElement, p.Headings);
                 }
                 catch (JsonException) { p.Schema.Add("(broken JSON-LD)"); }
             }
             p.Schema = p.Schema.Distinct().ToList();
+            foreach (Match m in HeadingRx.Matches(html))
+            {
+                var h = WebUtility.HtmlDecode(Regex.Replace(StripRx.Replace(m.Groups[1].Value, " "), @"\s+", " ")).Trim();
+                if (h.Length >= 3 && h.Length <= 200) p.Headings.Add(h);
+            }
+            p.Headings = p.Headings.Distinct().Take(80).ToList();
             var links = new HashSet<string>();
             foreach (Match m in HrefRx.Matches(html))
             {
@@ -246,6 +264,17 @@ namespace SeemanchalOutreach.Api.Services
             var low = text.ToLowerInvariant();
             p.Towns = Towns.Where(t2 => t2.Words.Any(w => low.Contains(w))).Select(t2 => t2.Town).ToList();
             return p;
+        }
+
+        /// <summary>The "name" of every Question in the page's structured data (an FAQPage's questions).</summary>
+        private static void CollectQuestions(JsonElement e, List<string> into)
+        {
+            if (e.ValueKind == JsonValueKind.Array) { foreach (var x in e.EnumerateArray()) CollectQuestions(x, into); return; }
+            if (e.ValueKind != JsonValueKind.Object) return;
+            if (e.TryGetProperty("@type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == "Question"
+                && e.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(n.GetString()))
+                into.Add(n.GetString()!.Trim());
+            foreach (var prop in e.EnumerateObject()) if (prop.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array) CollectQuestions(prop.Value, into);
         }
 
         private static void CollectTypes(JsonElement e, List<string> into)
@@ -398,6 +427,8 @@ namespace SeemanchalOutreach.Api.Services
         // ── Ranks ──
 
         private static string Norm(string w) => Alias.TryGetValue(w, out var a) ? a : w;
+        /// <summary>One spelling for words people write several ways (purnea → purnia, pathar → pathri, peshab → urine).</summary>
+        public static string Canonical(string w) => Norm(w);
 
         /// <summary>Whether a search belongs to a target: every word of one of the target's alternatives (split by |) starts a word of the search.</summary>
         public static bool Matches(SeoTarget t, string query)
@@ -611,6 +642,20 @@ namespace SeemanchalOutreach.Api.Services
                 }
             }
             else parts.Add(new("ranks", "Ranks for target searches", 0, 15, false, "No Search Console search data yet."));
+
+            // Long and question-style searches: the most-shown ones whose page doesn't answer them well (no score part; to-dos only).
+            try
+            {
+                var qs = await _questions.ListAsync(ct);
+                foreach (var q in qs.Items.Where(x => x.Shown >= 10 && x.Status is "not-answered" or "answered-low" or "competing").Take(3))
+                {
+                    var editable = q.Page != null && ItemOf(q.Page) != null;
+                    todos.Add(new($"question:{q.Query}", "Questions", $"Answer “{q.Query}”" + (q.Page != null ? $" on {q.Page}" : ""),
+                        $"{q.Language}, {q.Topic.ToLowerInvariant()}: shown {q.Shown:0} times in 28 days" + (q.Place is double qp ? $" at place {qp:0.#}" : "") + $". {q.Advice}",
+                        editable || q.Page == null ? "Claude (website page edit)" : "Developer (the page is in the website's code)", 62, q.Page, q.Page != null ? ItemOf(q.Page) : null, "#62"));
+                }
+            }
+            catch (Exception ex) { _log.LogWarning(ex, "Question searches couldn't be read for the to-do list."); }
 
             // Authority (10): directories and pages linking to the website, from the monthly check
             var (ascore, ameasured, anote) = _authority.Score();

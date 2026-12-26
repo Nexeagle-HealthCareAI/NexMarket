@@ -34,6 +34,10 @@ namespace SeemanchalOutreach.Api.Services
         public string? Website { get; set; }
         public string? Address { get; set; }
         public List<string> Hours { get; set; } = new();
+        /// <summary>Holiday hours set on the listing (Google's specialHours), one per day.</summary>
+        public List<SpecialDay> SpecialHours { get; set; } = new();
+        /// <summary>Google's specialHourPeriods exactly as read, so adding holiday hours keeps the ones already there.</summary>
+        public string? SpecialHoursJson { get; set; }
         public List<string> ServiceArea { get; set; } = new();
         public List<string> Services { get; set; } = new();
         public int Attributes { get; set; }
@@ -63,6 +67,29 @@ namespace SeemanchalOutreach.Api.Services
         public int Posts { get; set; }
         public DateTime? LastPostAt { get; set; }
         public int PostsLast30 { get; set; }
+    }
+
+    /// <summary>One day of holiday hours: open with times, or closed.</summary>
+    public sealed record SpecialDay(string Date, bool Closed, string? Open, string? Close);
+
+    /// <summary>National holidays the OPD stays open on (medical services run on them). Google asks for holiday hours on these days;
+    /// without them the listing can say "Hours might differ" and patients may think the hospital is shut.</summary>
+    public static class Holidays
+    {
+        public static readonly (int Month, int Day, string Name)[] National = { (1, 26, "Republic Day"), (8, 15, "Independence Day"), (10, 2, "Gandhi Jayanti") };
+
+        /// <summary>National holidays from today up to the given number of days ahead.</summary>
+        public static List<(DateOnly Date, string Name)> Upcoming(DateOnly today, int days)
+        {
+            var list = new List<(DateOnly, string)>();
+            for (var y = today.Year; y <= today.AddDays(days).Year; y++)
+                foreach (var (m, d, n) in National)
+                {
+                    var date = new DateOnly(y, m, d);
+                    if (date >= today && date <= today.AddDays(days)) list.Add((date, n));
+                }
+            return list.OrderBy(x => x.Item1).ToList();
+        }
     }
 
     public sealed record ListingCheck(string Key, string Label, bool Ok, double Weight, string Detail, string Fix, string Who);
@@ -111,7 +138,7 @@ namespace SeemanchalOutreach.Api.Services
                 return s;
             }
 
-            const string mask = "name,title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,serviceArea,profile,openInfo,metadata,serviceItems";
+            const string mask = "name,title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,serviceArea,profile,openInfo,metadata,serviceItems";
             var info = await _google.GetAsync(cfg, $"{Info}{cfg.GbpLocation}?readMask={mask}", ct);
             if (info.Ok && info.Doc != null)
             {
@@ -131,6 +158,9 @@ namespace SeemanchalOutreach.Api.Services
                 if (addr.ValueKind == JsonValueKind.Object)
                     s.Address = string.Join(", ", A(addr, "addressLines").Select(x => x.GetString()).Append(S(addr, "locality")).Append(S(addr, "administrativeArea")).Append(S(addr, "postalCode")).Where(x => !string.IsNullOrWhiteSpace(x)));
                 s.Hours = HoursOf(r);
+                var special = O(O(r, "specialHours"), "specialHourPeriods");
+                s.SpecialHoursJson = special.ValueKind == JsonValueKind.Array ? special.GetRawText() : "[]";
+                s.SpecialHours = SpecialOf(r);
                 s.ServiceArea = A(O(O(r, "serviceArea"), "places"), "placeInfos").Select(p => S(p, "placeName")).Where(x => x != null).Select(x => x!).ToList();
                 s.Services = A(r, "serviceItems").Select(i => S(O(i, "structuredServiceItem"), "serviceTypeId") ?? S(O(O(i, "freeFormServiceItem"), "label"), "displayName"))
                     .Where(x => x != null).Select(x => x!.StartsWith("job_type_id:") ? x[12..].Replace('_', ' ') : x).Distinct().ToList();
@@ -213,6 +243,7 @@ namespace SeemanchalOutreach.Api.Services
         {
             "phoneNumbers" => "phone numbers",
             "regularHours" => "opening hours",
+            "specialHours" => "holiday hours",
             "websiteUri" => "website link",
             "profile" => "description",
             "serviceItems" => "services",
@@ -222,6 +253,25 @@ namespace SeemanchalOutreach.Api.Services
             "storefrontAddress" => "address",
             var other => other,
         };
+
+        private static string? DateOf(JsonElement d) => d.ValueKind == JsonValueKind.Object && d.TryGetProperty("year", out var y) && d.TryGetProperty("month", out var m) && d.TryGetProperty("day", out var dd)
+            ? $"{y.GetInt32():0000}-{m.GetInt32():00}-{dd.GetInt32():00}" : null;
+        private static string? TimeOf(JsonElement t) => t.ValueKind == JsonValueKind.Object ? $"{(t.TryGetProperty("hours", out var h) ? h.GetInt32() : 0):00}:{(t.TryGetProperty("minutes", out var m) ? m.GetInt32() : 0):00}" : null;
+
+        /// <summary>The listing's holiday hours, one entry per day (a period over several days counts for each of them).</summary>
+        public static List<SpecialDay> SpecialOf(JsonElement loc)
+        {
+            var list = new List<SpecialDay>();
+            foreach (var p in A(O(loc, "specialHours"), "specialHourPeriods"))
+            {
+                if (DateOf(O(p, "startDate")) is not string start || !DateOnly.TryParse(start, CultureInfo.InvariantCulture, out var from)) continue;
+                var to = DateOf(O(p, "endDate")) is string end && DateOnly.TryParse(end, CultureInfo.InvariantCulture, out var e) && e >= from && e <= from.AddDays(31) ? e : from;
+                var closed = p.TryGetProperty("closed", out var c) && c.ValueKind == JsonValueKind.True;
+                for (var d = from; d <= to; d = d.AddDays(1))
+                    list.Add(new SpecialDay(d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), closed, closed ? null : TimeOf(O(p, "openTime")), closed ? null : TimeOf(O(p, "closeTime"))));
+            }
+            return list;
+        }
 
         private static List<string> HoursOf(JsonElement loc) => A(O(loc, "regularHours"), "periods").Select(p =>
         {
@@ -235,6 +285,7 @@ namespace SeemanchalOutreach.Api.Services
             "phone" => s.PendingFields.Any(f => f.StartsWith("phoneNumbers")),
             "website" => s.PendingFields.Contains("websiteUri"),
             "hours" => s.PendingFields.Any(f => f.StartsWith("regularHours")),
+            "holidays" => s.PendingFields.Any(f => f.StartsWith("specialHours")),
             "description" => s.PendingFields.Any(f => f.StartsWith("profile")),
             "services" => s.PendingFields.Any(f => f.StartsWith("serviceItems")),
             _ => false,
@@ -249,7 +300,7 @@ namespace SeemanchalOutreach.Api.Services
             _app.SetAsync(new Dictionary<string, string?> { [Key] = JsonSerializer.Serialize(s, Json) }, Array.Empty<string>(), by, ct);
 
         /// <summary>The listing checklist. Weights add up to 15 once scaled; items Google didn't answer for aren't counted.</summary>
-        public static List<ListingCheck> Checks(ListingSnapshot s, double? replyRate)
+        public static List<ListingCheck> Checks(ListingSnapshot s, double? replyRate, DateOnly? today = null)
         {
             var list = new List<ListingCheck>();
             if (!s.PartErrors.ContainsKey("info") && s.At != null)
@@ -289,6 +340,25 @@ namespace SeemanchalOutreach.Api.Services
                 list.Add(new("address", "Address", (s.Address ?? "").Length > 10, 0.5, s.Address ?? "None.", "The address must match the website and every directory word for word: Glisan Akbari Super Speciality Hospital, Dharamshala Road, Line Bazar, Purnia.", "Talha"));
                 list.Add(new("hours", "Opening hours", s.Hours.Count >= 5, 1, s.Hours.Count == 0 ? "Not set." : $"{s.Hours.Count} periods set",
                     "Set OPD hours (10 am to 4 pm) for every day he sees patients, and add special hours for holidays.", "Talha (in the Business Profile)"));
+                // Holiday hours: medical services stay open on national holidays, so each coming one should carry holiday hours
+                // marked open (10 am to 4 pm). Without them Google can show "Hours might differ"; marked closed would turn patients away.
+                var day = today ?? AttendanceService.TodayIst;
+                var coming = Holidays.Upcoming(day, 60);
+                if (coming.Count > 0)
+                {
+                    var byDate = s.SpecialHours.GroupBy(x => x.Date).ToDictionary(g => g.Key, g => g.First());
+                    string D(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    var missing = coming.Where(h => !byDate.ContainsKey(D(h.Date))).ToList();
+                    var closed = coming.Where(h => byDate.TryGetValue(D(h.Date), out var sd) && sd.Closed).ToList();
+                    string Name((DateOnly Date, string Name) h) => $"{h.Name} ({h.Date:d MMM yyyy})";
+                    var detail = string.Join("; ", coming.Select(h => byDate.TryGetValue(D(h.Date), out var sd)
+                        ? $"{Name(h)}: {(sd.Closed ? "set as closed" : $"open {sd.Open}–{sd.Close}")}" : $"{Name(h)}: no holiday hours"));
+                    list.Add(new("holidays", "Holiday hours", missing.Count == 0 && closed.Count == 0, 0.5, detail,
+                        closed.Count > 0
+                            ? $"The OPD runs on national holidays, but the listing says closed on {string.Join(", ", closed.Select(Name))}. Change it to open 10 am to 4 pm."
+                            : $"Medical services stay open on national holidays. Add holiday hours, open 10 am to 4 pm, for {string.Join(", ", missing.Select(Name))}, so Google shows the listing open instead of “Hours might differ”.",
+                        "Claude proposes holiday hours, an admin presses Apply"));
+                }
                 list.Add(new("area", "Service area", s.ServiceArea.Count >= 4, 1, s.ServiceArea.Count == 0 ? "None." : string.Join(", ", s.ServiceArea),
                     "Add the districts patients come from: Purnia, Kishanganj, Araria, Katihar, Madhepura, Uttar Dinajpur, Malda (up to 20 places).", "Talha (in the Business Profile)"));
                 list.Add(new("services", "Services", s.Services.Count >= 5, 1, s.Services.Count == 0 ? "None." : $"{s.Services.Count}: " + string.Join(", ", s.Services.Take(8)),

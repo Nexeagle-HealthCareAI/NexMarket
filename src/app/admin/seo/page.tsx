@@ -2,13 +2,14 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bot, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Bot, CircleHelp, FileSearch, FileText, LayoutDashboard, Link2, MapPin, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { canEdit, useAccess } from '@/lib/crm/access';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { SeoToday } from '@/components/crm/seo/Today';
 import { SeoRanks } from '@/components/crm/seo/Ranks';
 import { SeoPages } from '@/components/crm/seo/Pages';
+import { SeoQuestionsTab, type QuestionsData } from '@/components/crm/seo/Questions';
 import { SeoSpeedCard } from '@/components/crm/seo/Speed';
 import { SeoListingTab, type ListingData } from '@/components/crm/seo/Listing';
 import { SeoListingExtras, type ListingExtrasData } from '@/components/crm/seo/ListingExtras';
@@ -22,6 +23,7 @@ import type { PagesData, RanksData, TodayData } from '@/components/crm/seo/share
 const TABS = [
   { key: 'today', label: 'Today', icon: LayoutDashboard },
   { key: 'ranks', label: 'Ranks', icon: TrendingUp },
+  { key: 'questions', label: 'Questions', icon: CircleHelp },
   { key: 'pages', label: 'Pages', icon: FileSearch },
   { key: 'listing', label: 'Google listing', icon: MapPin },
   { key: 'authority', label: 'Authority', icon: Link2 },
@@ -47,6 +49,13 @@ function RanksTab({ toast, editable, isAdmin, reloadKey }: { toast: (m: string) 
   if (loading && !data) return <Skeleton h={420} />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
   return <div className="seo-today"><SeoMapCard editable={editable} isAdmin={isAdmin} toast={toast} /><SeoRanks data={data} editable={editable} onChanged={() => void reload()} toast={toast} /></div>;
+}
+
+function QuestionsTab({ reloadKey }: { reloadKey: number }) {
+  const { data, error, loading, reload } = useLoader(() => crm.get<QuestionsData>('/api/v1/seo/questions'), [reloadKey]);
+  if (loading && !data) return <Skeleton h={420} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load.'} onRetry={() => void reload()} />;
+  return <SeoQuestionsTab data={data} />;
 }
 
 function PagesTab({ reloadKey, editable, isAdmin, toast }: { reloadKey: number; editable: boolean; isAdmin: boolean; toast: (m: string) => void }) {
@@ -147,6 +156,7 @@ function Seo() {
       </nav>
       {tab === 'today' && <TodayTab toast={showToast} reloadKey={reloadKey} />}
       {tab === 'ranks' && <RanksTab toast={showToast} editable={editable} isAdmin={!!access?.isAdmin} reloadKey={reloadKey} />}
+      {tab === 'questions' && <QuestionsTab reloadKey={reloadKey} />}
       {tab === 'pages' && <PagesTab reloadKey={reloadKey} editable={editable} isAdmin={!!access?.isAdmin} toast={showToast} />}
       {tab === 'listing' && <ListingTab toast={showToast} canSend={canSend} editable={editable} canPublish={canEdit(access, 'website_publish')} reloadKey={reloadKey} />}
       {tab === 'authority' && <AuthorityTab toast={showToast} editable={editable} reloadKey={reloadKey} />}

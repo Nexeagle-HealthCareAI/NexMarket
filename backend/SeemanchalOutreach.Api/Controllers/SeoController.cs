@@ -78,6 +78,10 @@ namespace SeemanchalOutreach.Api.Controllers
             });
         }
 
+        /// <summary>Long and question-style searches (English, Hindi, Hinglish, Bengali): which page Google shows for each and whether it answers it.</summary>
+        [HttpGet("questions")]
+        public async Task<IActionResult> Questions([FromServices] SeoQuestions questions, CancellationToken ct) => Ok(await questions.ListAsync(ct));
+
         [HttpPut("ranks/targets")]
         [PageAccess(Pages.Website)]
         public async Task<IActionResult> SaveTargets([FromBody] SeoTargetsDto dto, CancellationToken ct)
