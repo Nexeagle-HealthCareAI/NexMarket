@@ -531,7 +531,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
       )}
 
       {sending && <SendToCentre leadId={l.id} name={l.name} onClose={() => setSending(false)}
-        onSent={(to) => { setSending(false); void load(); onChanged(); toast(`Sent to ${to}. Their desk sees a new lead.`); }} />}
+        onSent={(to) => { setSending(false); void load(); onChanged(); toast(`Sent to ${to}. It is in their Leads inbox now.`); }} />}
       {booking && <HmsBookModal lead={l} onClose={() => setBooking(false)}
         onBooked={(b) => { setBooking(false); setHmsPing((n) => n + 1); toast(`Booked in 1HMS for ${new Date(`${b.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}. 1HMS sends the confirmation.`); void load(); onChanged(); }} />}
       {lostOpen && <LostModal onClose={() => setLostOpen(false)} onSave={(reason) => { setLostOpen(false); void patch({ status: 'lost', lostReason: reason }, 'Marked not interested.'); }} />}

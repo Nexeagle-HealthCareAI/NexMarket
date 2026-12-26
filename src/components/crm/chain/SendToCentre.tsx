@@ -51,7 +51,7 @@ export function SendToCentre({ leadId, name, onClose, onSent }: { leadId: string
             <label><input type="checkbox" checked={withReports} onChange={(e) => setWithReports(e.target.checked)} /> What was read from their reports</label>
             <label><input type="checkbox" checked={withChat} onChange={(e) => setWithChat(e.target.checked)} /> The WhatsApp chat so far</label>
           </fieldset>
-          <p className="crm-sub" style={{ margin: 0 }}>The other centre sees it as a new lead &quot;from&quot; this centre. This lead stays here and shows where it went.</p>
+          <p className="crm-sub" style={{ margin: 0 }}>The other centre gets it in its Leads inbox (added to their lead if they already know this number). This lead stays here and shows where it went.</p>
           {err && <p className="crm-error" role="alert">{err}</p>}
         </div>
       )}
