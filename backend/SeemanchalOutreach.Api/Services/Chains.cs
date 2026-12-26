@@ -621,13 +621,31 @@ namespace SeemanchalOutreach.Api.Services
             var toLead = await InCentreAsync(org, async sp =>
             {
                 var db = sp.GetRequiredService<IMarketingDbContext>();
-                var lead = new Lead
+                // One lead per phone in each centre: when the other centre already knows this person (often the case with a
+                // shared WhatsApp number), the patient is added to that lead instead of a second one.
+                var lead = await db.Leads.FirstOrDefaultAsync(x => x.Phone == src.Lead.Phone, ct);
+                var sentLine = $"Sent from {fromName} by {byName}" + (note.Length > 0 ? ": " + note : "");
+                if (lead == null)
                 {
-                    Name = src.Lead.Name, Phone = src.Lead.Phone, Source = "centre", SourceRef = fromName, Department = src.Lead.Department,
-                    Note = note.Length > 0 ? note : $"Sent from {fromName}", Status = "new", CreatedBy = null,
-                };
-                db.Leads.Add(lead);
-                db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "created", Text = $"Sent from {fromName} by {byName}" + (note.Length > 0 ? ": " + note : "") });
+                    lead = new Lead
+                    {
+                        Name = src.Lead.Name, Phone = src.Lead.Phone, Source = "centre", SourceRef = fromName, Department = src.Lead.Department,
+                        Note = note.Length > 0 ? note : $"Sent from {fromName}", Status = "new", CreatedBy = null,
+                    };
+                    db.Leads.Add(lead);
+                    db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "created", Text = sentLine });
+                }
+                else
+                {
+                    if (lead.Status is "lost" or "admitted" or "arrived")
+                    {
+                        db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "reopened", Text = $"Sent again from {fromName}; back to New (was {LeadInbox.StatusLabel(lead.Status).ToLowerInvariant()})." });
+                        lead.Status = "new"; lead.LostReason = null; lead.ClosedAt = null;
+                    }
+                    lead.LastActivityAt = DateTime.UtcNow;
+                    if (string.IsNullOrWhiteSpace(lead.Department)) lead.Department = src.Lead.Department;
+                    db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "note", Text = sentLine });
+                }
                 foreach (var r in src.Reports)
                     db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "note", Text = "Report read at " + fromName + ": " + (r.Length > 1800 ? r[..1800] : r) });
                 if (src.Chat.Count > 0)
