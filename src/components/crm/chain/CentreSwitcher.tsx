@@ -45,9 +45,9 @@ export function CentreSwitcher({ compact = false }: { compact?: boolean }) {
   return (
     <div className="cs" ref={box}>
       <button type="button" className={`cs-btn${compact ? ' is-compact' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        title="Switch centre">
-        <Building2 size={compact ? 16 : 18} aria-hidden />
-        <span className="cs-btn-text">
+        title={`Switch centre (now: ${here?.name ?? 'this centre'})`}>
+        <Building2 size={compact ? 18 : 18} aria-hidden />
+        <span className={compact ? 'sr-only' : 'cs-btn-text'}>
           <strong>{here?.name ?? 'This centre'}</strong>
           {!compact && <small>{[kindLabel(here?.kinds), here?.town].filter(Boolean).join(' · ')}</small>}
         </span>

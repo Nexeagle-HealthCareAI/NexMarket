@@ -434,13 +434,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="crm-main">
         {/* Desktop top bar: where you are, messages, notifications, you. */}
         <header className="crm-topnav">
+          <CentreSwitcher />
           <nav className="crm-crumbs" aria-label="Breadcrumb">
             <span>{groups.find((g) => g.items.includes(current as never))?.group ?? 'NexEagle'}</span>
             <ChevronRight size={14} aria-hidden />
             <strong>{current?.label ?? offMenu?.label ?? 'Today'}</strong>
-            {current && currentTab && current.tabs.length > 1 && <><ChevronRight size={14} aria-hidden /><span>{currentTab.label}</span></>}
+            {current && currentTab && current.tabs.length > 1 && currentTab.label !== current.label && <><ChevronRight size={14} aria-hidden /><span>{currentTab.label}</span></>}
           </nav>
-          <CentreSwitcher />
           <span style={{ flex: 1 }} />
           {chatAllowed && (
             <button type="button" className="crm-top-icon" onClick={() => openMessages()} aria-label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} title="Messages">
