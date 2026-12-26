@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import {
-  Sun, Users, MessageCircle, MapPin, Building2, Landmark, ShieldCheck, LogOut, Menu, MoreHorizontal,
+  Sun, Users, MessageCircle, MapPin, Building2, Landmark, Network, ShieldCheck, LogOut, Menu, MoreHorizontal,
   PanelLeftClose, PanelLeftOpen, History, MessagesSquare, ChevronRight, UserPlus, Tent,
   AtSign, Search, KanbanSquare, IndianRupee, Globe, ChevronDown, Megaphone, TrendingUp,
 } from 'lucide-react';
@@ -20,6 +20,7 @@ import { usePresenceBeat } from '@/lib/crm/presence';
 import { useAgentStore } from '@/store/agent-store';
 import { canView, clearAccess, isDashboardRole, orgName, ROLE_LABELS, useAccess, type PageKey } from '@/lib/crm/access';
 import { initials } from '@/components/crm/ui';
+import { CentreSwitcher } from '@/components/crm/chain/CentreSwitcher';
 
 type IconType = ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
@@ -130,6 +131,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         { href: '/admin/audit', label: 'Activity', page: 'admin' },
         { href: '/admin/sync', label: 'Sync health', page: 'admin' },
       ] },
+      { label: 'All centres', icon: Network, tabs: [{ href: '/admin/chain', label: 'All centres', page: 'admin', match: ['/admin/chain/new'] }] },
       { label: 'Organisations', icon: Landmark, tabs: one('/admin/platform', 'Organisations', 'platform') },
     ],
   },
@@ -438,6 +440,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <strong>{current?.label ?? offMenu?.label ?? 'Today'}</strong>
             {current && currentTab && current.tabs.length > 1 && <><ChevronRight size={14} aria-hidden /><span>{currentTab.label}</span></>}
           </nav>
+          <CentreSwitcher />
           <span style={{ flex: 1 }} />
           {chatAllowed && (
             <button type="button" className="crm-top-icon" onClick={() => openMessages()} aria-label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} title="Messages">
@@ -459,6 +462,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700, fontSize: 16 }}>{current?.label ?? offMenu?.label ?? 'Today'}</span>
           </div>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }} className="crm-top-bell">
+            <CentreSwitcher compact />
             <NotificationBell placement="inline" />
           </span>
           <button type="button" className="crm-icon-btn" onClick={handleLogout} aria-label="Sign out">

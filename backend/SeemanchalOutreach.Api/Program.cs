@@ -143,6 +143,8 @@ builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.PresenceTracker>()
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.VoiceNotes>();
 builder.Services.AddSingleton<SeemanchalOutreach.Api.Services.DoctorAlertFlusher>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.BusinessData>();
+// Chains of centres: one sign-in for a chain admin across a hospital, its clinics and labs.
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.ChainService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.FieldAssistant>();
 builder.Services.AddSingleton<ILiveEvents, LiveEventPublisher>();
 builder.Services.AddHostedService<BroadcastDispatcher>();

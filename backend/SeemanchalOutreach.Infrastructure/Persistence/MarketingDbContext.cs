@@ -117,6 +117,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<SiteApiKey> SiteApiKeys => Set<SiteApiKey>();
         public DbSet<SiteWebhookDelivery> SiteWebhookDeliveries => Set<SiteWebhookDelivery>();
         public DbSet<Organisation> Organisations => Set<Organisation>();
+        public DbSet<Chain> Chains => Set<Chain>();
+        public DbSet<ChainMember> ChainMembers => Set<ChainMember>();
+        public DbSet<ChainTransfer> ChainTransfers => Set<ChainTransfer>();
         public DbSet<ChatReaction> ChatReactions => Set<ChatReaction>();
         public DbSet<ChatPin> ChatPins => Set<ChatPin>();
         public DbSet<FieldRole> FieldRoles => Set<FieldRole>();
@@ -853,6 +856,26 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.ToTable("organisations");
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => e.Key).IsUnique();
+            });
+            modelBuilder.Entity<Chain>(entity =>
+            {
+                entity.ToTable("chains");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).HasMaxLength(160);
+            });
+            modelBuilder.Entity<ChainMember>(entity =>
+            {
+                entity.ToTable("chain_members");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.OrgKey, e.AgentId }).IsUnique();
+                entity.HasIndex(e => new { e.ChainId, e.PersonId });
+            });
+            modelBuilder.Entity<ChainTransfer>(entity =>
+            {
+                entity.ToTable("chain_transfers");
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => new { e.ChainId, e.At });
+                entity.HasIndex(e => new { e.FromOrg, e.FromLeadId });
             });
             modelBuilder.Entity<HoardingOwner>(entity =>
             {

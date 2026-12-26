@@ -55,6 +55,7 @@ namespace SeemanchalOutreach.Api.Services
             "google_listing" => "Google search / Maps",
             "google_ads" => "Google ad",
             "link" => "Tracked link",
+            "centre" => "Another centre",
             _ => s,
         };
 

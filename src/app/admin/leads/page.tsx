@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle, ArrowLeft, BarChart3, CalendarCheck, Check, CheckCheck, Clock, FileText, Inbox, Lock, MessageCircle, Phone, PhoneCall, Plus, QrCode, Search, Send,
+  AlertTriangle, ArrowLeft, ArrowRightLeft, BarChart3, CalendarCheck, Check, CheckCheck, Clock, FileText, Inbox, Lock, MessageCircle, Phone, PhoneCall, Plus, QrCode, Search, Send,
   StickyNote, TrendingUp, UserPlus, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
@@ -18,6 +18,8 @@ import { PLACEHOLDERS, WaMedia } from '@/components/crm/wa/WaInbox';
 import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '@/components/crm/leads/LeadProgress';
 import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
 import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
+import { SendToCentre } from '@/components/crm/chain/SendToCentre';
+import { useChain } from '@/lib/crm/chain';
 
 // ─── Types ───
 interface Lead {
@@ -325,6 +327,9 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
   const [lostOpen, setLostOpen] = useState(false);
   const [qr, setQr] = useState<QrPosterInfo | null>(null);
   const [booking, setBooking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const chain = useChain();
+  const otherCentres = (chain?.centres ?? []).filter((c) => !c.current && c.status === 'active').length;
   const [hmsPing, setHmsPing] = useState(0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const count = useRef(0);
@@ -421,6 +426,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         <a className="ld-head-btn" href={`tel:+${l.phone}`} title="Call"><PhoneCall size={16} aria-hidden /> <span>Call</span></a>
         <a className="ld-head-btn" href={`https://wa.me/${l.phone}`} target="_blank" rel="noreferrer" title="Open in WhatsApp on this computer"><MessageCircle size={16} aria-hidden /> <span>WhatsApp</span></a>
         {editable && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setBooking(true)} title="Book an OPD appointment in 1HMS"><CalendarCheck size={16} aria-hidden /> <span>Book in 1HMS</span></button>}
+        {editable && otherCentres > 0 && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setSending(true)} title="Send this patient to another centre of the chain"><ArrowRightLeft size={16} aria-hidden /> <span>Send to centre</span></button>}
       </header>
       <HmsBookings leadId={l.id} ping={ping + hmsPing} editable={editable} onChanged={() => { void load(); onChanged(); }} toast={toast} />
 
@@ -524,6 +530,8 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         </footer>
       )}
 
+      {sending && <SendToCentre leadId={l.id} name={l.name} onClose={() => setSending(false)}
+        onSent={(to) => { setSending(false); void load(); onChanged(); toast(`Sent to ${to}. Their desk sees a new lead.`); }} />}
       {booking && <HmsBookModal lead={l} onClose={() => setBooking(false)}
         onBooked={(b) => { setBooking(false); setHmsPing((n) => n + 1); toast(`Booked in 1HMS for ${new Date(`${b.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}. 1HMS sends the confirmation.`); void load(); onChanged(); }} />}
       {lostOpen && <LostModal onClose={() => setLostOpen(false)} onSave={(reason) => { setLostOpen(false); void patch({ status: 'lost', lostReason: reason }, 'Marked not interested.'); }} />}

@@ -104,6 +104,9 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<SiteApiKey> SiteApiKeys { get; }
         DbSet<SiteWebhookDelivery> SiteWebhookDeliveries { get; }
         DbSet<Organisation> Organisations { get; }
+        DbSet<Chain> Chains { get; }
+        DbSet<ChainMember> ChainMembers { get; }
+        DbSet<ChainTransfer> ChainTransfers { get; }
         DbSet<ChatReaction> ChatReactions { get; }
         DbSet<ChatPin> ChatPins { get; }
         DbSet<FieldRole> FieldRoles { get; }

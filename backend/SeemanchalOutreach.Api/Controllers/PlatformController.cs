@@ -70,7 +70,8 @@ namespace SeemanchalOutreach.Api.Controllers
             using var platform = OrgScope.Enter(null);
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IMarketingDbContext>();
-            var rows = await db.Organisations.AsNoTracking().OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+            var rows = (await db.Organisations.AsNoTracking().OrderByDescending(o => o.CreatedAt).ToListAsync(ct))
+                .Where(o => o.Key != _orgs.Default.Key).ToList();   // the first organisation's own row only holds its chain and town
             var first = new { key = _orgs.Default.Key, name = _orgs.Default.Name, kinds = Array.Empty<string>(), status = "active", createdAt = (DateTime?)null, first = true };
             var others = rows.Select(o => new
             {

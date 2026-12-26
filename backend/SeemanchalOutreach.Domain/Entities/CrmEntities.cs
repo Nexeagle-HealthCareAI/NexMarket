@@ -2106,6 +2106,56 @@ namespace SeemanchalOutreach.Domain.Entities
         public string Status { get; set; } = "active";            // active | setting_up | paused
         public string? Kinds { get; set; }                        // hospital, clinic, lab, pharmacy, dialysis… comma separated
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        /// <summary>The chain this centre belongs to (null = on its own).</summary>
+        public Guid? ChainId { get; set; }
+        /// <summary>The town the centre is in, for the centre switcher and the chain board.</summary>
+        public string? Town { get; set; }
+    }
+
+    /// <summary>
+    /// A chain: one organisation's centres (hospital, clinics, labs…), each with its own database, that the chain's admins
+    /// move between with one sign-in. Kept only in the platform database.
+    /// </summary>
+    public class Chain
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public string Name { get; set; } = string.Empty;
+        /// <summary>The centre the chain started from.</summary>
+        public string HeadOfficeKey { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public string CreatedBy { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// One person's access to one centre of a chain. The same person has one PersonId across centres and an account
+    /// (AgentId) in each centre's own database. Kept only in the platform database.
+    /// </summary>
+    public class ChainMember
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid ChainId { get; set; }
+        public Guid PersonId { get; set; }
+        public string OrgKey { get; set; } = string.Empty;
+        public string AgentId { get; set; } = string.Empty;
+        /// <summary>Chain admins add centres, give people centres and see the all-centres board.</summary>
+        public bool ChainAdmin { get; set; }
+        public string? Name { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public string CreatedBy { get; set; } = string.Empty;
+    }
+
+    /// <summary>A patient sent from one centre of a chain to another. Each centre keeps its own lead; this links them.</summary>
+    public class ChainTransfer
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid ChainId { get; set; }
+        public string FromOrg { get; set; } = string.Empty;
+        public Guid FromLeadId { get; set; }
+        public string ToOrg { get; set; } = string.Empty;
+        public Guid ToLeadId { get; set; }
+        public string? Note { get; set; }
+        public string By { get; set; } = string.Empty;
+        public DateTime At { get; set; } = DateTime.UtcNow;
     }
 
     /// <summary>
