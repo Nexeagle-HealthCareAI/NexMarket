@@ -317,6 +317,9 @@ THE CHAT'S LABELS AND NOTES
                 if (m.Status is "blocked") continue;
                 var t = (m.CreatedAt + IstClock.Offset).ToString("dd MMM HH:mm");
                 var kind = m.Type is "image" ? " [photo]" : m.Type is "document" ? " [document]" : m.Type is "audio" ? " [voice note]" : m.Type is "button" ? " [tapped a button]" : "";
+                // A report already read: its values go with the photo, so Memo knows what was sent (never to explain it).
+                if (m.Type is "image" or "document" && m.Direction == "in" && PatientReports.Fields(m).GetValueOrDefault("reportData") is { Length: > 0 } read)
+                    kind += " [report, read for the doctor: " + read.Replace("\n", "; ") + "]";
                 var text = (m.Text ?? "").Trim();
                 if (text.Length > 1200) text = text[..1200] + "…";
                 sb.Append('[').Append(t).Append("] ").Append(WhoOf(m)).Append(kind).Append(": ").AppendLine(text.Replace("\r", ""));
@@ -797,6 +800,17 @@ THE CHAT'S LABELS AND NOTES
             using var scope = _scopes.CreateScope();
             var desk = scope.ServiceProvider.GetRequiredService<ClaudeDesk>();
             var s = desk.Settings;
+            // Reports and prescriptions patients sent are read first, so the reply and the doctor's alert can use them.
+            if (desk.KeySet)
+            {
+                var reader = scope.ServiceProvider.GetRequiredService<ReportReader>();
+                try
+                {
+                    foreach (var m in await reader.PendingAsync(4, ct))
+                        if (await reader.ReadAsync(m, ct) != null) _logger.LogInformation("Read a report from {Phone}", m.Phone);
+                }
+                catch (AiUnavailableException ex) { _logger.LogInformation("Reports not read now: {Why}", ex.Message); }
+            }
             if (s.Mode is not ("on" or "draft") || !desk.KeySet) return;
             var org = OrgScope.Current?.Key ?? "";
             foreach (var c in await desk.CandidatesAsync(s, ct))

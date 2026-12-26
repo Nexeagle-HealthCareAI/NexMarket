@@ -112,6 +112,8 @@ namespace SeemanchalOutreach.Api.Services
             var kind = AlertKinds.Normalize(dto.Kind);
             var problem = OneLine(dto.Problem);
             var points = (dto.Points ?? new List<string>()).Select(OneLine).Where(x => x.Length > 0).Take(6).ToList();
+            // No points given: the values read from the reports they sent this week.
+            if (points.Count == 0) points = (await ReportReader.PointsAsync(_db, p, ct)).Select(OneLine).ToList();
             var summary = OneLine(dto.Summary);
             if (problem.Length == 0 && summary.Length == 0) return new("bad", "Write the patient's problem (and the main points from the reports).");
             if (problem.Length > 200 || points.Any(x => x.Length > 200) || summary.Length > 700) return new("bad", "Keep the problem and each point under 200 characters.");

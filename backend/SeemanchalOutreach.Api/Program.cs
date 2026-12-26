@@ -84,6 +84,7 @@ builder.Services.AddHostedService<SeemanchalOutreach.Api.Services.CallbackWorker
 // Doctor alerts (with their once-per-kind rules) and booking a visit in one go.
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.DoctorAlertService>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.VisitFeedbackReplies>();
+builder.Services.AddScoped<SeemanchalOutreach.Api.Services.ReportReader>();
 builder.Services.AddScoped<SeemanchalOutreach.Api.Services.VisitBookingService>();
 builder.Services.AddHttpClient("anthropic", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient("hms", c => c.Timeout = TimeSpan.FromSeconds(30));

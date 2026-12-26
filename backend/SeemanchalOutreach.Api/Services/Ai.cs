@@ -214,6 +214,14 @@ namespace SeemanchalOutreach.Api.Services
                         Add("user", new JsonObject { ["type"] = "tool_result", ["tool_use_id"] = m["tool_call_id"]?.ToString() ?? "", ["content"] = content.Length > 0 ? content : "(empty)" });
                         break;
                     default:
+                        // A user turn may carry Claude's own image or document blocks (a report photo or PDF): passed as they are.
+                        if (m["content"] is JsonArray parts && parts.OfType<JsonObject>().Any(p => p["type"]?.ToString() is "image" or "document"))
+                        {
+                            foreach (var part in parts.OfType<JsonObject>())
+                                Add("user", part["type"]?.ToString() is "image" or "document" ? part.DeepClone().AsObject()
+                                    : new JsonObject { ["type"] = "text", ["text"] = part["text"]?.ToString() ?? "" });
+                            break;
+                        }
                         Add("user", new JsonObject { ["type"] = "text", ["text"] = content.Length > 0 ? content : "…" });
                         break;
                 }
