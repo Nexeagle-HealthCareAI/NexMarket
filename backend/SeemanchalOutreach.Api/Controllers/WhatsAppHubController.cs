@@ -18,7 +18,7 @@ using SeemanchalOutreach.Domain.Entities;
 
 namespace SeemanchalOutreach.Api.Controllers
 {
-    public class WaTextDto { public string Text { get; set; } = string.Empty; }
+    public class WaTextDto { public string Text { get; set; } = string.Empty; public bool BookButton { get; set; } }
 
     public class WaTemplateSendDto
     {
@@ -395,7 +395,9 @@ namespace SeemanchalOutreach.Api.Controllers
             if (text.Length == 0) return BadRequest(new { message = "Write a message first." });
             if (text.Length > 4000) return BadRequest(new { message = "That's too long for one WhatsApp message." });
             if (!WindowOpen(c)) return BadRequest(new { message = "It's been more than 24 hours since they last wrote. WhatsApp only allows an approved template now.", windowClosed = true });
-            var msg = await _outbox.SendTextAsync(c.Phone, text, "inbox", User.AgentIdOf(), c.LeadId, ct);
+            var msg = dto.BookButton
+                ? await _outbox.SendWithBookButtonAsync(c.Phone, text, "inbox", User.AgentIdOf(), c.LeadId, ct)
+                : await _outbox.SendTextAsync(c.Phone, text, "inbox", User.AgentIdOf(), c.LeadId, ct);
             await AfterReplyAsync(c, msg, ct);
             await _db.SaveChangesAsync(ct);
             if (msg.Status != "sent") return BadRequest(new { message = msg.Error ?? "WhatsApp didn't accept the message." });

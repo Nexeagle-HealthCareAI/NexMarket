@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, Ban, Check, Download, Play, CheckCheck, CheckCircle2, Clock, FileText, Inbox, Lock, Megaphone, MessageSquarePlus, Paperclip, Phone, PhoneCall, RotateCcw, Search, Send, Share2, Sparkles, UserPlus, Users, X,
+  ArrowLeft, Ban, CalendarCheck, Check, Download, Play, CheckCheck, CheckCircle2, Clock, FileText, Inbox, Lock, Megaphone, MessageSquarePlus, Paperclip, Phone, PhoneCall, RotateCcw, Search, Send, Share2, Sparkles, UserPlus, Users, X,
 } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
 import { useLiveEvents, useNow } from '@/lib/crm/live';
@@ -185,6 +185,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [bookBtn, setBookBtn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
   const [tplOpen, setTplOpen] = useState(false);
@@ -219,7 +220,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
     setBusy(true);
     try { await fn(); await load(); onChanged(); if (ok) toast(ok); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
-  const send = () => act(async () => { await crm.post(`/api/v1/whatsapp/conversations/${enc}/text`, { text: text.trim() }); setText(''); setHint(null); });
+  const send = () => act(async () => { await crm.post(`/api/v1/whatsapp/conversations/${enc}/text`, { text: text.trim(), bookButton: bookBtn }); setText(''); setHint(null); setBookBtn(false); });
   /** The assistant writes a reply into the box; the person reads, edits and sends it. */
   const suggestReply = async () => {
     setHint({ busy: true });
@@ -318,6 +319,9 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
             <>
               <div className="ld-modes"><span className="ld-window"><Clock size={13} aria-hidden /> Reply window closes in {mins(closesIn)}</span>
                 <button type="button" className="nt-link" style={{ marginLeft: 8 }} onClick={() => setTplOpen(true)}><FileText size={13} aria-hidden /> Template</button>
+                <button type="button" className="nt-link" aria-pressed={bookBtn} style={bookBtn ? { background: 'var(--accent-soft)' } : undefined}
+                  title="Adds the 📅 Appointment lein button under your message; tapping it starts the WhatsApp booking chat" onClick={() => setBookBtn((b) => !b)}>
+                  <CalendarCheck size={13} aria-hidden /> {bookBtn ? 'Booking button on' : 'Add booking button'}</button>
                 <button type="button" className="wa-vita-btn" disabled={hint?.busy} onClick={() => void suggestReply()}><Sparkles size={13} aria-hidden /> {hint?.busy ? 'Writing…' : 'Suggest a reply'}</button></div>
               {hint?.note && (
                 <div className={`wa-vita-note is-${hint.tone ?? 'ok'}`} role="status">

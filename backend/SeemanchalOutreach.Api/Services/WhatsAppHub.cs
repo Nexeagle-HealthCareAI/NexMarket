@@ -208,6 +208,17 @@ namespace SeemanchalOutreach.Api.Services
         }
 
         /// <summary>
+        /// A reply with the "📅 Appointment lein" button under it, which starts the booking chat. Plain text when the booking
+        /// chat is switched off or the text is too long for a button message (1,024 characters).
+        /// </summary>
+        public Task<WaMessage> SendWithBookButtonAsync(string phone, string text, string source, string? by, Guid? leadId, CancellationToken ct)
+        {
+            text = text.Trim();
+            if (!BookingBotOn || text.Length > 1000) return SendTextAsync(phone, text, source, by, leadId, ct);
+            return SendInteractiveAsync(phone, WaBookingBot.StartButton(text), text + "\n\n[ " + WaBookingBot.StartLabel + " ]", source, by, leadId, ct);
+        }
+
+        /// <summary>
         /// A message with reply buttons (up to 3) or a list (up to 10 rows), only within 24 hours of their last message.
         /// <paramref name="interactive"/> is Meta's "interactive" object. The inbox shows <paramref name="preview"/>.
         /// When WhatsApp refuses it, the same words go as plain text so the person still gets them.

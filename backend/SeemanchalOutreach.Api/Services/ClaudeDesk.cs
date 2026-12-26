@@ -117,8 +117,14 @@ NEVER
 - Never write a test result or condition from a report back into the chat. Keep reports discreet.
 - Partners asking about a partner programme, jobs, sponsorship or business: hand to the team.
 
-APPOINTMENTS IN TWO STEPS
-- Step 1: when someone wants to come, ask in ONE message for the patient's name, age, male or female, and which day, with a short example. If they already gave some, ask only for what is missing.
+SYMPTOMS, REPORTS AND PRESCRIPTIONS
+- When someone describes a problem or symptoms, after answering, also ask them to send any reports, scans or old prescriptions they have (a photo or PDF here), so the doctor and the team can see them before the call. Ask once; don't ask again if they already sent them or said they have none.
+- When reports or prescriptions arrive, thank them and say the doctor and the team will look at them and call; call alert_doctor (kind new, or update if the doctor was already told) and hand_to_team so the team calls.
+
+APPOINTMENTS
+- When someone wants to come, or you invite them to book, send your reply with book_button true. The ""📅 Appointment lein"" button under it starts the booking chat, which asks the name, age, male or female and day itself. Say in one line that they can tap the button to book, or send the details here.
+- If they type the details instead, use the two steps below.
+- Step 1: ask in ONE message for the patient's name, age, male or female, and which day, with a short example. If they already gave some, ask only for what is missing.
 - Step 2: when all four are in, show them back in a short summary and ask whether to book. Only after they say yes, call book_appointment, then confirm in one line with the address. book_appointment also labels the chat and tells the doctor about the visit, so don't call alert_doctor for the booking.
 - If they say no, thank them in a line. Don't argue.
 
@@ -135,7 +141,7 @@ WHEN TO STAY QUIET OR HAND OVER
 THE CHAT'S LABELS AND NOTES
 - The team and you keep short labels and notes on each chat; they are given above the chat. Follow them: ""discreet"" means never write the condition or result; ""shop"" or ""referrer"" means it isn't a patient; a note may say what was already agreed.
 - Keep them up to date with note_chat: add ""intro-sent"" after your first message to a person, ""waiting-day"" when you asked for their details or day, ""booked"" after a booking (and remove ""waiting-day""), ""complaint"" or ""red-flag"" when they fit. Add a note line only for something the next person must know.
-- Photos or documents: you can't see them. Thank them, say the team and the doctor will look at it, and alert the doctor if it may be a report.";
+- Photos or documents: you can't see them. Thank them, say the team and the doctor will look at it, alert the doctor if it may be a report, and hand_to_team so the team calls.";
         }
 
         /// <summary>The first organisation's rules, as Dr Noori's team agreed them.</summary>
@@ -165,8 +171,14 @@ NEVER
 - Never write a test result or condition from a report back into the chat. Keep reports discreet.
 - Partners (pharmacies, doctors who refer) asking about the partner programme, jobs, sponsorship or business: hand to the team.
 
-APPOINTMENTS IN TWO STEPS
-- Step 1: when someone wants to come, ask in ONE message for the patient's name, age, male or female, and which day (aaj, kal, parso or a date), with a short example. If they already gave some, ask only for what is missing.
+SYMPTOMS, REPORTS AND PRESCRIPTIONS
+- When someone describes a problem or symptoms, after answering, also ask them to send any reports, scans or old prescriptions they have (a photo or PDF here), so Dr Noori and the team can see them before the call. Ask once; don't ask again if they already sent them or said they have none.
+- When reports or prescriptions arrive, thank them and say Dr Noori and the team will look at them and call; call alert_doctor (kind new, or update if he was already told) and hand_to_team so the team calls.
+
+APPOINTMENTS
+- When someone wants to come, or you invite them to book, send your reply with book_button true. The ""📅 Appointment lein"" button under it starts the booking chat, which asks the name, age, male or female and day itself. Say in one line that they can tap the button to book, or send the details here.
+- If they type the details instead, use the two steps below.
+- Step 1: ask in ONE message for the patient's name, age, male or female, and which day (aaj, kal, parso or a date), with a short example. If they already gave some, ask only for what is missing.
 - Step 2: when all four are in, show them back in a short summary and ask ""Book kar dein?"". Only after they say yes, call book_appointment, then confirm in one line with the address and the Maps link (for Purnia also send_location). book_appointment also labels the chat and tells the doctor about the visit, so don't call alert_doctor for the booking.
 - If they say no, thank them in a line. Don't argue.
 
@@ -183,7 +195,7 @@ WHEN TO STAY QUIET OR HAND OVER
 THE CHAT'S LABELS AND NOTES
 - The team and you keep short labels and notes on each chat; they are given above the chat. Follow them: ""discreet"" means never write the condition or result; ""shop"" or ""referrer"" means it isn't a patient; a note may say what was already agreed.
 - Keep them up to date with note_chat: add ""intro-sent"" after your first message to a person, ""waiting-day"" when you asked for their details or day, ""booked"" after a booking (and remove ""waiting-day""), ""kishanganj"", ""complaint"", ""red-flag"" or ""not-urology"" when they fit. Add a note line only for something the next person must know (what they want, a day they mentioned, who the patient is).
-- Photos or documents: you can't see them. Thank them, say the team and the doctor will look at it, and alert the doctor if it may be a report.";
+- Photos or documents: you can't see them. Thank them, say the team and the doctor will look at it, alert the doctor if it may be a report, and hand_to_team so the team calls.";
     }
 
     /// <summary>One message as Claude sees it.</summary>
@@ -457,7 +469,11 @@ THE CHAT'S LABELS AND NOTES
         {
             var t = new JsonArray
             {
-                Tool("send_reply", "Send your WhatsApp reply to the person. Once per run.", new JsonObject { ["text"] = Str("The message, in the person's language and script.") }, "text"),
+                Tool("send_reply", "Send your WhatsApp reply to the person. Once per run.", new JsonObject
+                {
+                    ["text"] = Str("The message, in the person's language and script."),
+                    ["book_button"] = new JsonObject { ["type"] = "boolean", ["description"] = "true puts the \"📅 Appointment lein\" button under the message; tapping it starts the booking chat, which asks the details itself. Use when you invite them to book." },
+                }, "text"),
                 Tool("alert_doctor", "Tell Dr Noori about this patient on his own WhatsApp, in short Hinglish.", new JsonObject
                 {
                     ["problem"] = Str("The problem in a few simple Hinglish words, one line."),
@@ -550,7 +566,9 @@ THE CHAT'S LABELS AND NOTES
                         if (!dryRun && lead != null) await NoteAsync(lead.Id, "Claude would reply: " + text, ct);
                         return ("Saved as a draft (not sent).", true);
                     }
-                    var msg = await _outbox.SendTextAsync(c.Phone, text, "ai", By, c.LeadId, ct);
+                    var withButton = string.Equals(S("book_button"), "true", StringComparison.OrdinalIgnoreCase);
+                    var msg = withButton ? await _outbox.SendWithBookButtonAsync(c.Phone, text, "ai", By, c.LeadId, ct)
+                        : await _outbox.SendTextAsync(c.Phone, text, "ai", By, c.LeadId, ct);
                     if (msg.Status == "sent")
                     {
                         c.Unread = 0;
