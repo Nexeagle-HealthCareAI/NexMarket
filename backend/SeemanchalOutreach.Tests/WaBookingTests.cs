@@ -58,5 +58,57 @@ namespace SeemanchalOutreach.Tests
 
         [Fact]
         public void Team_can_fix_the_day() => Assert.True(WaBookingBot.ReadDetails("Rizwan, 60, male, team bataye", Today).AnyDay);
-    }
+    
+        // Three real chats where the bot took a sentence for the patient's name.
+        [Fact]
+        public void A_place_and_a_day_are_not_a_name()
+        {
+            var d = WaBookingBot.ReadDetails("Kishanganj mein is Friday ko", Today);
+            Assert.Null(d.Name);
+            Assert.Equal(new DateOnly(2026, 12, 18), d.Day);
+            Assert.True(d.KishanganjOpd);
+            Assert.Equal("Kishanganj", d.Town);
+        }
+
+        [Fact]
+        public void Male_in_Hindi_is_not_a_name()
+        {
+            var d = WaBookingBot.ReadDetails("लड़का मेल", Today);
+            Assert.Null(d.Name);
+            Assert.Equal("M", d.Sex);
+        }
+
+        [Theory]
+        [InlineData("Fees kitna hai")]
+        [InlineData("Dr sahab kab milenge")]
+        [InlineData("नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए।")]
+        [InlineData("फीस कितना है")]
+        public void A_question_is_not_a_name(string text)
+        {
+            var d = WaBookingBot.ReadDetails(text, Today);
+            Assert.Null(d.Name);
+            Assert.True(d.NotAnAnswer);
+        }
+
+        [Fact]
+        public void A_home_town_is_kept_apart_from_the_name()
+        {
+            var d = WaBookingBot.ReadDetails("Abdul Basir, 80, male, Bahadurganj, kal", Today);
+            Assert.Equal("Abdul Basir", d.Name);
+            Assert.Equal("Bahadurganj", d.Town);
+            Assert.False(d.KishanganjOpd);
+        }
+
+        [Fact]
+        public void Details_typed_before_the_tap_are_used()
+        {
+            var flow = new SeemanchalOutreach.Domain.Entities.WaBookingFlow { Phone = "916206460385" };
+            WaBookingBot.TakeEarlier(flow, WaBookingBot.ReadDetails("नमस्ते, मुझे डॉ. नूरी से अपॉइंटमेंट चाहिए।", Today));
+            WaBookingBot.TakeEarlier(flow, WaBookingBot.ReadDetails("Md Arshad \nSex, M\nAge, 40", Today));
+            Assert.Equal("Md Arshad", flow.Name);
+            Assert.Equal(40, flow.Age);
+            Assert.Equal("M", flow.Sex);
+            Assert.Null(flow.Day);
+        }
+}
 }

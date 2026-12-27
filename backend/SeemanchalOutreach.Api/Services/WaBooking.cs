@@ -127,6 +127,13 @@ namespace SeemanchalOutreach.Api.Services
                 if (flow == null) { flow = new WaBookingFlow { Phone = phone }; _db.WaBookingFlows.Add(flow); }
                 flow.LeadId = leadId; flow.Step = "details"; flow.Name = null; flow.Age = null; flow.Sex = null; flow.Day = null; flow.Problem = null; flow.Town = null;
                 flow.HmsBookingId = null; flow.DoneAt = null; flow.StartedAt = now; flow.UpdatedAt = now;
+                // Details they already typed in the chat today ("Md Arshad, M, 40") count, so the bot doesn't ask again.
+                var since = now.AddHours(-24);
+                var earlier = await _db.WaMessages.Where(m => m.Phone == phone && m.Direction == "in" && m.Type == "text" && m.CreatedAt >= since)
+                    .OrderBy(m => m.CreatedAt).Select(m => m.Text).Take(20).ToListAsync(ct);
+                var today = DateOnly.FromDateTime(IstClock.NowIst);
+                foreach (var e in earlier) TakeEarlier(flow, ReadDetails(e, today));
+                if (flow.Name != null || flow.Age != null || flow.Sex != null) { await NextAsync(flow, ct); return true; }
                 await Say(phone, AskAllText, leadId, ct);
                 return true;
             }
@@ -154,18 +161,27 @@ namespace SeemanchalOutreach.Api.Services
             // Anything typed (in step 1, or a correction in step 2) is read for all the details at once; later answers replace earlier ones.
             var d = ReadDetails(t, DateOnly.FromDateTime(IstClock.NowIst));
             // A question or a long message with none of the details isn't an answer: the desk (or the usual replies) take it.
-            if (d.Name == null && d.Age == null && d.Sex == null && d.Day == null && !d.AnyDay && (t.Contains('?') || t.Length > 80)) return false;
+            if (d.Name == null && d.Age == null && d.Sex == null && d.Day == null && !d.AnyDay && (t.Contains('?') || t.Length > 80 || d.NotAnAnswer)) return false;
             var anyDay = flow.Step.EndsWith("_anyday", StringComparison.Ordinal) || d.AnyDay;
             if (d.Name != null) flow.Name = d.Name;
             if (d.Age != null) flow.Age = d.Age;
             if (d.Sex != null) flow.Sex = d.Sex;
             if (d.Problem != null) flow.Problem = d.Problem;
+            if (OrgText.IsFirst && d.KishanganjOpd) flow.Town = KishanganjOpd;
+            else if (d.Town != null && flow.Town != KishanganjOpd) flow.Town = d.Town;
             if (d.Day != null) { flow.Day = d.Day; anyDay = false; }
             else if (d.AnyDay) flow.Day = null;
             flow.Step = anyDay ? "details_anyday" : "details";
 
+            // Kishanganj is Fridays only, 2 to 6 pm.
+            if (flow.Town == KishanganjOpd && flow.Day is DateOnly kd && kd.DayOfWeek != DayOfWeek.Friday)
+            {
+                flow.Day = null;
+                await Say(phone, $"Kishanganj mein {PracticeProfile.Current.DoctorShort} sirf Friday ko dopahar 2 se 6 baje baithte hain. Kaunsa Friday theek rahega? Agla Friday {NextFriday(DateOnly.FromDateTime(IstClock.NowIst)).ToString("d MMM", CultureInfo.InvariantCulture)} hai.", leadId, ct);
+                return true;
+            }
             // A day the doctor has no OPD (by 1HMS) is asked again, with the open days.
-            if (flow.Day is DateOnly picked)
+            if (flow.Town != KishanganjOpd && flow.Day is DateOnly picked)
             {
                 var open = await OpenDaysAsync(ct);
                 if (open.Count > 0 && !open.Contains(picked) && picked <= open.Max())
@@ -240,12 +256,13 @@ namespace SeemanchalOutreach.Api.Services
             var lines = new List<string> { "Ye jaankari sahi hai?", "", $"👤 Naam: {flow.Name}" };
             var who = string.Join(", ", new[] { flow.Age != null ? $"{flow.Age} saal" : null, flow.Sex == "M" ? "Male" : flow.Sex == "F" ? "Female" : null }.Where(x => x != null));
             if (who.Length > 0) lines.Add($"🧑 {who}");
-            lines.Add(flow.Day != null ? $"📅 Din: {flow.Day.Value.ToString("dddd, d MMM", CultureInfo.InvariantCulture)}, OPD 10 am – 4 pm" : "📅 Din: team call karke tay karegi");
+            var kishanganj = flow.Town == KishanganjOpd;
+            lines.Add(flow.Day != null ? $"📅 Din: {flow.Day.Value.ToString("dddd, d MMM", CultureInfo.InvariantCulture)}, {(kishanganj ? "2 – 6 pm" : "OPD 10 am – 4 pm")}" : "📅 Din: team call karke tay karegi");
             if (flow.Problem != null) lines.Add($"🩺 Takleef: {flow.Problem}");
             lines.Add("");
             var names = PracticeProfile.Current;
             lines.Add(names.DoctorWithTitle);
-            lines.Add(names.HospitalInTown);
+            lines.Add(kishanganj ? "📍 Sarkar Medical, Bijli Office ke saamne, Marwari College Road, Madina Market ke paas, Kishanganj" : names.HospitalInTown);
             var body = string.Join("\n", lines);
             return Ask(flow.Phone, Buttons(body, ("bk_ok", "✅ Book karein"), ("bk_edit", "✏️ Badlein"), ("bk_cancel", "❌ Abhi nahi")),
                 body + "\n[ ✅ Book karein ] [ ✏️ Badlein ] [ ❌ Abhi nahi ]", flow.LeadId, ct);
@@ -263,7 +280,29 @@ namespace SeemanchalOutreach.Api.Services
             await _db.SaveChangesAsync(ct); // the lead and this message must be saved before 1HMS's booking reads the lead
 
             string reply;
-            bool booked = false;
+            bool booked;
+            if (flow.Town == KishanganjOpd && flow.Day != null && lead != null)
+            {
+                var day = flow.Day.Value.ToString("dddd, d MMM", CultureInfo.InvariantCulture);
+                LeadVisits.Set(_db, lead, flow.Day, "14:00", LeadVisits.KishanganjDoctor, "whatsapp", "Kishanganj OPD picked in the WhatsApp booking chat");
+                if (lead.Status is "new" or "contacted" or "lost")
+                {
+                    _db.LeadActivities.Add(new LeadActivity { LeadId = lead.Id, Kind = "status", By = "whatsapp", CreatedAt = now, Text = $"{LeadInbox.StatusLabel(lead.Status)} → {LeadInbox.StatusLabel("appointment")} (Kishanganj OPD on WhatsApp)" });
+                    lead.Status = "appointment"; lead.ClosedAt = null; lead.LostReason = null;
+                }
+                booked = true;
+                reply = $"✅ Appointment tay ho gaya\n\n👤 {flow.Name}\n📅 {day}, dopahar 2 se shaam 6 baje\n🩺 {PracticeProfile.Current.DoctorWithTitle}\n📍 Sarkar Medical, Bijli Office ke saamne, Marwari College Road, Madina Market ke paas, Kishanganj\n\nAate waqt purani report aur parchi saath laayein.";
+                flow.Step = "done"; flow.DoneAt = now; flow.UpdatedAt = now;
+                await Say(phone, reply, lead.Id, ct);
+                var desk = lead.OwnerId != null ? new List<string> { lead.OwnerId } : await LeadInbox.DeskPeopleAsync(_db, _perms, ct);
+                _notifier.Notify(new NotifyJob
+                {
+                    To = desk, Kind = "lead", Title = $"Kishanganj OPD on WhatsApp: {flow.Name}", Body = details + " · kept in NexMarket (not 1HMS)",
+                    Link = $"lead:{lead.Id}", RefId = lead.Id.ToString(),
+                });
+                return true;
+            }
+            booked = false;
             if (flow.Day == null || !_hms.Cfg.Ready)
             {
                 reply = $"Shukriya {FirstName(flow.Name!)} ji, aapki jaankari team ko mil gayi hai. Team aapko isi number par call karke din aur samay tay karegi.";
@@ -321,7 +360,18 @@ namespace SeemanchalOutreach.Api.Services
 
         // ───────────────────────────── Reading answers ─────────────────────────────
 
-        public sealed record Details(string? Name, int? Age, string? Sex, DateOnly? Day, bool AnyDay, string? Problem);
+        public sealed record Details(string? Name, int? Age, string? Sex, DateOnly? Day, bool AnyDay, string? Problem)
+        {
+            /// <summary>A town they named ("Kishanganj", "Araria"): never taken for the name.</summary>
+            public string? Town { get; init; }
+            /// <summary>They want the doctor's Friday OPD in Kishanganj ("Kishanganj mein Friday ko").</summary>
+            public bool KishanganjOpd { get; init; }
+            /// <summary>A question or a remark ("Fees kitna hai"), not booking details.</summary>
+            public bool NotAnAnswer { get; init; }
+        }
+
+        /// <summary>Stored in the flow's Town when they asked for the Kishanganj Friday OPD rather than the hospital.</summary>
+        public const string KishanganjOpd = "Kishanganj OPD";
 
         private static readonly Regex DayWords = new(
             @"\b(aaj|aj|today|parso|parson|day after tomorrow|kal|tomorrow)\b|(?<![\u0900-\u097F])(आज|परसों|कल)(?![\u0900-\u097F])" +
@@ -329,11 +379,22 @@ namespace SeemanchalOutreach.Api.Services
             @"|\b(somvar|somwar|monday|mangalvar|mangalwar|mangal|tuesday|budhvar|budhwar|budh|wednesday|guruvar|guruwar|brihaspativar|thursday|shukravar|shukrawar|jumma|juma|friday|shanivar|shaniwar|saturday|ravivar|raviwar|itwar|etwar|sunday)\b",
             RegexOptions.IgnoreCase);
         private static readonly Regex AnyDayWords = new(@"\b(team\s*(bataye|batayegi|bata\s*de|tay\s*kare)|koi\s*bhi\s*din|kabhi\s*bhi|any\s*day)\b|टीम बताए|कोई भी दिन", RegexOptions.IgnoreCase);
-        private static readonly Regex SexWords = new(@"\b(female|male|mahila|aurat|ladki|stri|purush|aadmi|admi|ladka|mard|f|m)\b|(?<![\u0900-\u097F])(महिला|औरत|लड़की|स्त्री|पुरुष|आदमी|लड़का|मर्द)(?![\u0900-\u097F])", RegexOptions.IgnoreCase);
+        private static readonly Regex SexWords = new(@"\b(female|male|mahila|aurat|ladki|stri|purush|aadmi|admi|ladka|mard|f|m)\b|(?<![\u0900-\u097F])(फीमेल|फ़ीमेल|मेल|महिला|औरत|लड़की|स्त्री|पुरुष|आदमी|लड़का|मर्द)(?![\u0900-\u097F])", RegexOptions.IgnoreCase);
+        /// <summary>Towns people come from or name for the visit; a town is never a name.</summary>
+        private static readonly Regex TownWords = new(
+            @"\b(kishanganj|kishangunj|kisanganj|purnia|purnea|katihar|araria|forbesganj|farbisganj|bahadurganj|thakurganj|kasba|banmankhi|baisi|amour|dalkhola|islampur|raiganj|siliguri|supaul|saharsa|madhepura|kochadhaman|pothia|dighalbank|terhagachh|jokihat|barsoi|balrampur|rupauli|dhamdaha|salmari|naugachia|bhagalpur)\b" +
+            @"|(?<![\u0900-\u097F])(किशनगंज|पूर्णिया|पुर्णिया|कटिहार|अररिया|फारबिसगंज|बहादुरगंज|ठाकुरगंज|कसबा|बनमनखी|बायसी|अमौर|डालखोला|इस्लामपुर|रायगंज|सिलीगुड़ी|सुपौल|सहरसा|मधेपुरा)(?![\u0900-\u097F])",
+            RegexOptions.IgnoreCase);
+        private static readonly Regex KishanganjWord = new(@"kish?an?g[ua]nj|किशनगंज", RegexOptions.IgnoreCase);
+        /// <summary>Words of a question or a remark, which never appear in a person's name.</summary>
+        private static readonly Regex NotNameWords = new(
+            @"\b(kitna|kitne|kitni|kya|kab|kaise|kahan|kaha|kyu|kyun|kyon|kaun|fees?|charge|kharcha|paisa|paise|rupaye?|rs|doctor|dr|daktar|sahab|saheb|sir|madam|hospital|opd|clinic|bataiye|batayen|batao|bata|hello|hi|hii|ok|okay|haan|han|nahi|nahin|theek|thik|salaam|salam|assalam|namaste|thanks|thank|shukriya|please|plz|pls|mil|milenge|baithte|aate|aayenge|kidhar|abhi|wahan|yahan|sakte|sakta|sakti|chahta|chahti|what|when|where|how|who|which|time|timing)\b" +
+            @"|(?<![\u0900-\u097F])(कितना|कितने|कितनी|क्या|कब|कैसे|कहाँ|कहां|क्यों|कौन|फीस|फ़ीस|खर्चा|पैसा|रुपये|डॉक्टर|डाक्टर|साहब|सर|अस्पताल|बताइए|बताइये|बताओ|बताएं|नमस्ते|धन्यवाद|शुक्रिया|ठीक|हाँ|हां|नहीं|मिलेंगे|बैठते|आते)(?![\u0900-\u097F])",
+            RegexOptions.IgnoreCase);
         private static readonly Regex AgeWords = new(@"\b(?:umar|umr|age|aayu)?\s*[:\-]?\s*(\d{1,3})\s*(?:saal|sal|years?|yrs?|y|वर्ष|साल)?\b", RegexOptions.IgnoreCase);
         private static readonly Regex ProblemWords = new(@"\b(pathri|pathar|patthar|stone|kidney|peshab|pesab|urine|jalan|prostate|khoon|dard|infection)\b[^,\n]*|पथरी|पेशाब|प्रोस्टेट|जलन", RegexOptions.IgnoreCase);
         private static readonly Regex Filler = new(
-            @"\b(mera|meri|mere|naam|name|patient|ka|ki|ke|ko|hai|he|h|hain|aana|aaunga|aayenge|ayenge|aaenge|din|date|appointment|ji|jee|se|me|mein|liye|for|on|aur|and|umar|umr|age|saal|sal|years?|yrs?|is|my|the|of|at|chahiye|dikhana|dikhane|book|karna|karein|kar|do|de|dijiye)\b|मेरा|नाम|का|की|के|को|है|और|साल|उम्र|दिन",
+            @"\b(mera|meri|mere|naam|name|patient|ka|ki|ke|ko|hai|he|h|hain|aana|aaunga|aayenge|ayenge|aaenge|din|date|appointment|ji|jee|se|me|mein|liye|for|on|aur|and|umar|umr|age|saal|sal|years?|yrs?|is|my|the|of|at|chahiye|dikhana|dikhane|book|karna|karein|kar|do|de|dijiye|sex|gender|ling)\b|मेरा|नाम|का|की|के|को|है|और|साल|उम्र|दिन",
             RegexOptions.IgnoreCase);
 
         /// <summary>
@@ -355,20 +416,42 @@ namespace SeemanchalOutreach.Api.Services
             }
             string? sex = null;
             var sm = SexWords.Match(t);
-            if (sm.Success) { sex = ParseAgeSex(sm.Value).Sex; t = t.Remove(sm.Index, sm.Length).Insert(sm.Index, " "); }
+            if (sm.Success) { sex = ParseAgeSex(sm.Value).Sex; t = SexWords.Replace(t, " "); } // "लड़का मेल": both words say male, neither is a name
             int? age = null;
             foreach (Match m in AgeWords.Matches(t))
                 if (int.TryParse(m.Groups[1].Value, out var a) && a is >= 1 and <= 110) { age = a; t = t.Remove(m.Index, m.Length).Insert(m.Index, " "); break; }
             string? problem = null;
             var pm = ProblemWords.Match(t);
             if (pm.Success) { problem = pm.Value.Trim(' ', ',', '.'); if (problem.Length > 160) problem = problem[..160]; t = t.Remove(pm.Index, pm.Length).Insert(pm.Index, " "); }
+            string? town = null;
+            var kishanganjOpd = false;
+            var tm = TownWords.Match(t);
+            if (tm.Success)
+            {
+                town = Regex.IsMatch(tm.Value, "[a-z]", RegexOptions.IgnoreCase) ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(tm.Value.ToLowerInvariant()) : tm.Value;
+                // "Kishanganj mein", "Kishanganj wala OPD", or Kishanganj with a Friday: the doctor's Friday OPD there, not where they live.
+                if (KishanganjWord.IsMatch(tm.Value))
+                {
+                    var after = t[(tm.Index + tm.Length)..];
+                    kishanganjOpd = Regex.IsMatch(after, @"^\s*(mein|me|mai|में|wala|wale|vala|opd|clinic)\b", RegexOptions.IgnoreCase)
+                        || (day is DateOnly fri && fri.DayOfWeek == DayOfWeek.Friday);
+                    town = "Kishanganj";
+                }
+                t = TownWords.Replace(t, " ");
+            }
+            var notAnAnswer = NotNameWords.IsMatch(t);
             var rest = Filler.Replace(t, " ");
             rest = Regex.Replace(rest, @"[,;:.!\-/()]+", " ");
             rest = Regex.Replace(rest, @"\s+", " ").Trim();
             // "rahul kumar" → "Rahul Kumar"; a name typed with capitals or in Hindi stays as typed.
             if (Regex.IsMatch(rest, "[a-z]") && rest == rest.ToLowerInvariant()) rest = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(rest);
-            var name = rest.Length > 0 ? CleanName(rest) : null;
-            return new Details(name, age, sex, day, anyDay && day == null, problem);
+            // A question or a remark ("Fees kitna hai", "Dr sahab kab milenge") is never a name.
+            var name = rest.Length > 0 && !notAnAnswer ? CleanName(rest) : null;
+            return new Details(name, age, sex, day, anyDay && day == null, problem)
+            {
+                Town = town, KishanganjOpd = kishanganjOpd,
+                NotAnAnswer = notAnAnswer && name == null && age == null && sex == null && day == null && !anyDay,
+            };
         }
 
         /// <summary>"somvar", "friday", "jumma": the next such day (today counts if it is that day).</summary>
@@ -386,6 +469,26 @@ namespace SeemanchalOutreach.Api.Services
             if (want == null) return null;
             for (var i = 0; i < 7; i++) if (today.AddDays(i).DayOfWeek == want) return today.AddDays(i);
             return null;
+        }
+
+        /// <summary>
+        /// Details from a message typed before the booking chat began. A name counts only when the same message also gave
+        /// the age or male/female, so a greeting or a question never becomes the patient's name; the day is left to the chat.
+        /// </summary>
+        public static void TakeEarlier(WaBookingFlow flow, Details d)
+        {
+            if (d.NotAnAnswer) return;
+            if (d.Name != null && (d.Age != null || d.Sex != null)) flow.Name = d.Name;
+            if (d.Age != null) flow.Age = d.Age;
+            if (d.Sex != null) flow.Sex = d.Sex;
+            if (d.Problem != null) flow.Problem = d.Problem;
+            if (OrgText.IsFirst && d.KishanganjOpd) flow.Town = KishanganjOpd;
+        }
+
+        private static DateOnly NextFriday(DateOnly today)
+        {
+            for (var i = 0; i < 7; i++) if (today.AddDays(i).DayOfWeek == DayOfWeek.Friday) return today.AddDays(i);
+            return today;
         }
 
         private static string FirstName(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
