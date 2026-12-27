@@ -531,6 +531,26 @@ namespace SeemanchalOutreach.Api.Services
                     ("date", P("string", "New day, yyyy-MM-dd.")), ("time", P("string", "New time HH:mm, optional."))),
                 false, OpenWorld: true),
 
+            // ── 1HMS link (the key a 1HMS admin made, with the permissions 1HMS allows) ──
+            new("hms_link_status", "1HMS link: what it may do", "Whether 1HMS is connected with a link key, what 1HMS allows (book OPD, request admissions, prescriptions, discharge letters, OPD and IPD records), its doctors, the last sync and how many visits and admissions were brought in.",
+                "GET", "/api/v1/hms-link", S(None), true, OpenWorld: true),
+            new("hms_documents", "A patient's 1HMS record and documents", "For a phone: OPD visits and admissions brought in from 1HMS, admission requests, and the prescriptions and discharge letters 1HMS has (each with an id for hms_document_send). Never write a diagnosis or result from it into a public reply.",
+                "GET", "/api/v1/hms-link/patient/{phone}", S(new[] { "phone" }, ("phone", P("string", "The patient's mobile, e.g. 919876543210."))), true, OpenWorld: true),
+            new("hms_document_send", "Send a prescription or discharge letter on WhatsApp", "Sends one document from 1HMS to the patient on WhatsApp: as a PDF inside the 24-hour window, otherwise with the share template. Only to the patient's own 1HMS number; to another number only when the user confirmed it is the patient's or family's (checked=true). Ask the user before sending.",
+                "POST", "/api/v1/hms-link/documents/send", S(new[] { "phone", "documentId" },
+                    ("phone", P("string", "The patient's mobile in 1HMS.")), ("documentId", P("string", "Id from hms_documents.")),
+                    ("to", P("string", "Another number to send to (family), optional.")), ("checked", P("boolean", "The user confirmed the other number is the patient's or family's.")),
+                    ("patientName", P("string", "Name for the template greeting, optional."))),
+                false, OpenWorld: true),
+            new("hms_admission_request", "Ask 1HMS for an admission", "Sends an admission request to 1HMS for a patient already registered there (book an OPD visit first if not). The 1HMS desk confirms the date and bed; the answer comes back with the 15-minute sync. Confirm the doctor, day and reason with the user first.",
+                "POST", "/api/v1/hms-link/admission-requests", S(new[] { "reason" },
+                    ("leadId", P("string", "The lead's id.")), ("phone", P("string", "Mobile, if there is no lead.")), ("name", P("string", "Patient's name.")),
+                    ("doctorId", P("string", "1HMS doctor id from hms_link_status; default the setup doctor.")), ("plannedDate", P("string", "yyyy-MM-dd, optional.")),
+                    ("reason", P("string", "Why, in plain words, e.g. 'Kidney stone operation'. No medicines or tests.")), ("notes", P("string", "Anything the desk should know, optional."))),
+                false, OpenWorld: true),
+            new("hms_data_summary", "Hospital data for marketing", "OPD and IPD brought in from 1HMS for a date range (default the last 6 months): by month, area, doctor, problem and source, leads → OPD → IPD by source, and partners whose patients came. Needs the Hospital data permission.",
+                "GET", "/api/v1/hms-link/report", S(None, ("from", P("string", "yyyy-MM-dd.")), ("to", P("string", "yyyy-MM-dd."))), true),
+
             // ── All contacts: Scratch report ──
             new("scratch_runs", "Scratch report searches", "Searches the team asked for on All contacts → Find more contacts: districts, kinds of places (doctor, nursing_home, pharmacy, lab, rmp, ambulance, shop, other) and where to look. open=true gives only those waiting or running. Run them by searching public listings and adding what you find with scratch_add.",
                 "GET", "/api/v1/contact-book/scratch/runs", S(None, ("open", P("boolean", "Only searches waiting or running."))), true),

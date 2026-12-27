@@ -46,6 +46,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<GoogleAdClick> GoogleAdClicks => Set<GoogleAdClick>();
         public DbSet<GoogleFormLead> GoogleFormLeads => Set<GoogleFormLead>();
         public DbSet<HmsBooking> HmsBookings => Set<HmsBooking>();
+        public DbSet<HmsVisit> HmsVisits => Set<HmsVisit>();
+        public DbSet<HmsAdmission> HmsAdmissions => Set<HmsAdmission>();
+        public DbSet<HmsAdmissionRequest> HmsAdmissionRequests => Set<HmsAdmissionRequest>();
         public DbSet<WaBookingFlow> WaBookingFlows => Set<WaBookingFlow>();
         public DbSet<ScratchContact> ScratchContacts => Set<ScratchContact>();
         public DbSet<ScratchRun> ScratchRuns => Set<ScratchRun>();
@@ -343,6 +346,9 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasIndex(e => e.At);
             });
             modelBuilder.Entity<HmsBooking>(entity => { entity.ToTable("hms_bookings"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.Date); });
+            modelBuilder.Entity<HmsVisit>(entity => { entity.ToTable("hms_visits"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.RecordId).IsUnique(); entity.HasIndex(e => e.Day); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.LeadId); entity.Property(e => e.Amount).HasPrecision(12, 2); });
+            modelBuilder.Entity<HmsAdmission>(entity => { entity.ToTable("hms_admissions"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.RecordId).IsUnique(); entity.HasIndex(e => e.AdmittedAt); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.LeadId); entity.Property(e => e.Bill).HasPrecision(12, 2); });
+            modelBuilder.Entity<HmsAdmissionRequest>(entity => { entity.ToTable("hms_admission_requests"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.ReferralId); });
             modelBuilder.Entity<WaBookingFlow>(entity => { entity.ToTable("wa_booking_flows"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Phone).IsUnique(); });
             modelBuilder.Entity<ScratchContact>(entity => { entity.ToTable("scratch_contacts"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Phone).IsUnique(); entity.HasIndex(e => e.District); entity.HasIndex(e => e.Status); });
             modelBuilder.Entity<ScratchRun>(entity => { entity.ToTable("scratch_runs"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.Status); });

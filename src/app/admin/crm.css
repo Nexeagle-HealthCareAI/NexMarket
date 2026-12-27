@@ -6882,3 +6882,36 @@ div.sr-photo.is-loading, div.sr-thumb.is-loading { display: grid; place-items: c
 .pf-late { display: block; color: var(--bad); font-weight: 600; }
 .sec-card > .crm-btn { align-self: flex-start; }
 @media (max-width: 720px) { .su-steps { max-width: none; } }
+
+/* 1HMS link: key box (Settings › Hospital software) and the 1HMS panel on a lead or chat */
+.hl-key { align-items: flex-end; width: 100%; }
+.hl-key-field { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; }
+.hl-warn { color: var(--bad); font-weight: 600; }
+.hl-label { margin: 0 0 6px; font-weight: 600; color: var(--text-2); }
+.hl-perms { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.hl-check input { width: 18px; height: 18px; margin-top: 1px; flex: none; }
+.hp { border-bottom: 1px solid var(--border); background: #fff; }
+.hp-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 44px; border: 0; background: transparent; cursor: pointer; font: inherit; text-align: left; flex-wrap: wrap; }
+.hp-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hp-body { display: grid; gap: 14px; padding: 4px 16px 14px; }
+.hp-label { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.hp-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.hp-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--grey-soft); border: 1px solid var(--border); flex: none; }
+.hp-dot.is-ok { background: var(--ok); border-color: var(--ok); }
+.hp-doc { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.hp-doc-t { display: flex; flex-direction: column; flex: 1 1 160px; min-width: 0; }
+.hd-range { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hd-range .crm-field { min-width: 160px; }
+.hd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.hd-tile { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.hd-tile span { font-size: 13px; color: var(--text-2); font-weight: 600; }
+.hd-tile strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.hd-tile small { color: var(--text-2); }
+.hd-box { padding: 18px 20px; margin-bottom: 16px; display: grid; gap: 10px; }
+.hd-box .crm-h2, .hd-box p { margin: 0; }
+.hd-table td.num, .hd-table th.num { text-align: right; font-variant-numeric: tabular-nums; position: relative; }
+.hd-table td.num:first-of-type { min-width: 120px; }
+.hd-bar { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); height: 18px; max-width: calc(100% - 16px); background: var(--accent-tint); border-radius: 4px; }
+.hd-n { position: relative; }

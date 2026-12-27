@@ -15,6 +15,7 @@ import { DocPicker } from './DocPicker';
 import { MediaViewer, type ViewItem } from './MediaViewer';
 import { LeadJourney } from '@/components/crm/leads/LeadJourney';
 import { useReports, WaReports } from './WaReports';
+import { HmsPanel } from '@/components/crm/hms/HmsPanel';
 import { byWhen, ChatNotes, labelText, labelTone, type LabelOption, type OpenCallBack } from './WaCallbacks';
 import './wa-leads.css';
 
@@ -310,6 +311,7 @@ function Conversation({ phone, ping, status, onBack, onChanged, toast, withJourn
 
       <ChatNotes phone={c.phone} name={d.lead?.name ?? c.name} labels={c.labels ?? []} notes={c.notes} options={d.labelOptions ?? []} callBack={d.callBack}
         onChanged={() => { void load(); onChanged(); }} toast={toast} />
+      <HmsPanel phone={c.phone} leadId={d.lead?.id} name={d.lead?.name ?? c.name ?? undefined} editable toast={toast} onChanged={() => { void load(); onChanged(); }} />
 
       <div className="ch-body ld-body" role="log" aria-live="polite" ref={bodyRef}>
         <div className="ch-secure"><Lock size={12} aria-hidden />{' '}{tx("Messages with the {a}'s WhatsApp number. Everyone on the desk can see this conversation.", { a: tx(place()) })}</div>

@@ -6,6 +6,7 @@ import { crm } from '@/lib/sync/api-client';
 import { ErrorBox, friendlyError, PageHead, Skeleton, useLoader, useToast } from '@/components/crm/ui';
 import { readCsv, readXlsx, excelDate } from '@/components/crm/camps/disease/sheet';
 import { useT } from '@/lib/i18n';
+import { HmsLinkBox } from '@/components/crm/hms/HmsLinkBox';
 
 interface SoftRes {
   choice?: string | null; onehms: boolean; canEdit: boolean;
@@ -23,6 +24,9 @@ const ROWS: [string, string, string, string][] = [
   ['Book a visit from NexMarket', 'Yes, as a request', 'Not yet', 'Not yet'],
   ['Who came (arrived)', 'Yes, every 10 minutes', 'Yes, each evening or when you press Bring in', 'From the list you upload'],
   ['ABHA sent with the booking', 'Not yet', 'Not yet', 'No'],
+  ['Prescriptions and discharge letters on WhatsApp', 'Yes, with the link key', 'No', 'No'],
+  ['Admission requests', 'Yes, with the link key', 'No', 'No'],
+  ['OPD and IPD data for reports', 'Yes, what the 1HMS admin shares', 'No', 'No'],
 ];
 
 /** Find the header row and the phone, name, date and status columns in an export from any hospital software. */
@@ -114,6 +118,7 @@ export default function SoftwarePage() {
               <Link className="crm-btn is-secondary" href="/admin/leads">{t('Open Leads')}</Link>
             </section>
           )}
+          {data.choice === '1hms' && <HmsLinkBox toast={showToast} />}
 
           {data.choice === 'mocdoc' && (
             <section className="crm-card sw-box" aria-labelledby="sw-moc">

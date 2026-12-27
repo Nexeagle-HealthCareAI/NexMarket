@@ -413,31 +413,35 @@ namespace SeemanchalOutreach.Api.Controllers
         /// A lead a partner sent who books or arrives goes to the Referral desk as that partner's patient, so they're credited
         /// (and paid) like any other referral. Later status changes follow it there.
         /// </summary>
-        private async Task SyncReferralAsync(Lead l, string status, string me, DateTime now, CancellationToken ct)
+        private Task SyncReferralAsync(Lead l, string status, string me, DateTime now, CancellationToken ct) =>
+            SyncReferralAsync(_db, _settings, _notifier, l, status, me, now, "From the leads inbox", ct);
+
+        /// <summary>The same, for other callers (the 1HMS sync): <paramref name="note"/> says where the change came from.</summary>
+        public static async Task SyncReferralAsync(IMarketingDbContext db, IAppSettings settings, INotifier notifier, Lead l, string status, string me, DateTime now, string note, CancellationToken ct)
         {
             string? stage = status switch { "appointment" => "pending", "arrived" => "arrived", "admitted" => "admitted", "lost" => "lost", _ => null };
             if (stage == null) return;
             // A patient a health camp sent: their place on the Referral desk is the camp's referral.
-            var campIds = await _db.CampPatients.AsNoTracking().Where(p => p.LeadId == l.Id && p.ReferToHospital).Select(p => p.Id).ToListAsync(ct);
+            var campIds = await db.CampPatients.AsNoTracking().Where(p => p.LeadId == l.Id && p.ReferToHospital).Select(p => p.Id).ToListAsync(ct);
             if (campIds.Count > 0)
             {
                 var ids = campIds.Select(PatientResults.CampClientId).ToList();
-                var camp = await _db.Referrals.Where(x => ids.Contains(x.ClientId)).OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync(ct);
+                var camp = await db.Referrals.Where(x => ids.Contains(x.ClientId)).OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync(ct);
                 if (camp == null || camp.Status == stage || (stage == "pending" && camp.Status != "pending")) return;
                 camp.Status = stage;
                 if (stage is "arrived" or "admitted" && camp.ArrivedAt == null) camp.ArrivedAt = now;
                 if (stage == "admitted" && camp.AdmittedAt == null) camp.AdmittedAt = now;
                 camp.UpdatedAt = now;
-                _db.ReferralStatusEntries.Add(new ReferralStatusEntry { ReferralClientId = camp.ClientId, Status = stage, ChangedBy = me, ChangedAt = now, Note = "From the leads inbox" });
+                db.ReferralStatusEntries.Add(new ReferralStatusEntry { ReferralClientId = camp.ClientId, Status = stage, ChangedBy = me, ChangedAt = now, Note = note });
                 return;
             }
             if (l.PartnerClientId == null) return;
             var refId = "lead-" + l.Id;
-            var r = await _db.Referrals.FirstOrDefaultAsync(x => x.ClientId == refId, ct);
+            var r = await db.Referrals.FirstOrDefaultAsync(x => x.ClientId == refId, ct);
             if (r == null)
             {
                 if (stage == "lost") return;
-                var partner = await _db.Contacts.AsNoTracking().FirstOrDefaultAsync(c => c.ClientId == l.PartnerClientId, ct);
+                var partner = await db.Contacts.AsNoTracking().FirstOrDefaultAsync(c => c.ClientId == l.PartnerClientId, ct);
                 if (partner == null) return;
                 r = new PatientReferral
                 {
@@ -445,20 +449,20 @@ namespace SeemanchalOutreach.Api.Controllers
                     PatientName = l.Name, Department = l.Department ?? "", ClientPhone = l.Phone.Length == 12 ? l.Phone[2..] : l.Phone,
                     Notes = $"From the leads inbox ({LeadInbox.SourceLabel(l.Source)}).", ReferralDate = now, CreatedAt = now, Status = "pending",
                 };
-                _db.Referrals.Add(r);
-                _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = me, CreatedAt = now.AddMilliseconds(2), Text = $"Added to the Referral desk as {partner.Name}'s patient" });
+                db.Referrals.Add(r);
+                db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Kind = "note", By = me, CreatedAt = now.AddMilliseconds(2), Text = $"Added to the Referral desk as {partner.Name}'s patient" });
             }
             if (r.Status == stage) return;
             bool hadArrived = r.ArrivedAt != null, hadAdmitted = r.AdmittedAt != null;
             r.Status = stage;
             if (stage is "arrived" or "admitted" && r.ArrivedAt == null) r.ArrivedAt = now;
             if (stage == "admitted" && r.AdmittedAt == null) r.AdmittedAt = now;
-            await PatientMoney.ApplyRuleAsync(_db, _settings, r, !hadArrived && r.ArrivedAt != null, !hadAdmitted && r.AdmittedAt != null, me, ct);
+            await PatientMoney.ApplyRuleAsync(db, settings, r, !hadArrived && r.ArrivedAt != null, !hadAdmitted && r.AdmittedAt != null, me, ct);
             r.UpdatedAt = now;
-            _db.ReferralStatusEntries.Add(new ReferralStatusEntry { ReferralClientId = refId, Status = stage, ChangedBy = me, ChangedAt = now, Note = "From the leads inbox" });
+            db.ReferralStatusEntries.Add(new ReferralStatusEntry { ReferralClientId = refId, Status = stage, ChangedBy = me, ChangedAt = now, Note = note });
             if (!string.IsNullOrEmpty(r.AgentId))
             {
-                _notifier.Notify(new NotifyJob
+                notifier.Notify(new NotifyJob
                 {
                     To = new() { r.AgentId }, Except = me, Kind = "referral",
                     Title = $"{r.PatientName}: {ReferralsController.StageLabel(stage)}",

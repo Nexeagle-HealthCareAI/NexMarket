@@ -132,6 +132,9 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<GoogleAdClick> GoogleAdClicks { get; }
         DbSet<GoogleFormLead> GoogleFormLeads { get; }
         DbSet<HmsBooking> HmsBookings { get; }
+        DbSet<HmsVisit> HmsVisits { get; }
+        DbSet<HmsAdmission> HmsAdmissions { get; }
+        DbSet<HmsAdmissionRequest> HmsAdmissionRequests { get; }
         DbSet<WaBookingFlow> WaBookingFlows { get; }
         DbSet<ScratchContact> ScratchContacts { get; }
         DbSet<ScratchRun> ScratchRuns { get; }

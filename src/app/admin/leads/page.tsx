@@ -17,6 +17,7 @@ import { Empty, ErrorBox, friendlyError, initials, Modal, PageHead, Pill, Skelet
 import { PLACEHOLDERS, WaMedia } from '@/components/crm/wa/WaInbox';
 import { LeadProgress, PeriodBar, PERIODS, periodQuery, type PeriodPick } from '@/components/crm/leads/LeadProgress';
 import { HmsBookings, HmsBookModal } from '@/components/crm/leads/HmsBook';
+import { HmsPanel } from '@/components/crm/hms/HmsPanel';
 import { VisitDay, VisitsStrip } from '@/components/crm/leads/Visits';
 import { FollowUpCard } from '@/components/crm/leads/FollowUp';
 import { ConsentCard } from '@/components/crm/leads/Consent';
@@ -441,6 +442,7 @@ function LeadPane({ id, ping, editable, onBack, onChanged, toast }: {
         {editable && otherCentres > 0 && <button type="button" className="ld-head-btn" style={{ border: 0, cursor: 'pointer' }} onClick={() => setSending(true)} title={tx("Send this patient to another centre of the chain")}><ArrowRightLeft size={16} aria-hidden /> <span>{tx("Send to centre")}</span></button>}
       </header>
       <HmsBookings leadId={l.id} ping={ping + hmsPing} editable={editable} onChanged={() => { void load(); onChanged(); }} toast={toast} />
+      <HmsPanel phone={l.phone} leadId={l.id} name={l.name} editable={editable} toast={toast} onChanged={() => { void load(); onChanged(); }} />
 
       <div className="ld-facts">
         <div className="ld-steps" role="group" aria-label={tx("Status")}>

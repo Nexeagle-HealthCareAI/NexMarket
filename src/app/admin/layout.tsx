@@ -74,6 +74,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         { href: '/admin/feedback', label: 'Feedback', page: 'leads' },
         { href: '/admin/contacts', label: 'All contacts', page: 'leads' },
         { href: '/admin/lead-sources', label: 'Lead sources', page: 'leads' },
+        { href: '/admin/hospital-data', label: 'Hospital data', page: 'hospital_data' },
       ] },
       { label: 'WhatsApp', icon: MessageCircle, tabs: one('/admin/whatsapp', 'WhatsApp', 'wa', ['/admin/broadcasts', '/admin/whatsapp-setup']) },
     ],
