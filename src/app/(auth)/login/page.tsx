@@ -1,7 +1,7 @@
 'use client';
 
 import { isDashboardRole, rememberPlace } from '@/lib/crm/access';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { loginWithPassword, syncPull, SIGNED_OUT_KEY, getOrg, setOrg, findOrg } from '@/lib/sync/api-client';
@@ -11,7 +11,7 @@ import { useAgentStore } from '@/store/agent-store';
 import type { LocalContact, LocalVisit, LocalShift, LocalReferral, LocalPanchayat } from '@/lib/db/schema';
 import PwaInstallPrompt from '@/components/PwaInstallPrompt';
 import NexMarketLogo from '@/components/NexMarketLogo';
-import { setLang } from '@/lib/i18n';
+import { LANGS, setLang, t, useLang } from '@/lib/i18n';
 
 // Why the last session on this browser ended (a newer sign-in on another device of the same kind, etc.).
 const outListeners = new Set<() => void>();
@@ -70,6 +70,10 @@ export default function LoginPage() {
   const [trustDevice, setTrustDevice] = useState(true);
   const [useBackup, setUseBackup] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  // The organisation is shown as a confirmed name once known; "Change" opens the box again.
+  const [editOrg, setEditOrg] = useState(false);
+  const [orgSaved, setOrgSaved] = useState(false);
+  const lang = useLang();
 
   // The User ID used last time on this browser (never the password).
   useEffect(() => {
@@ -86,7 +90,7 @@ export default function LoginPage() {
     try { fromLink = new URLSearchParams(window.location.search).get('org') ?? ''; } catch { /* no address */ }
     const start = (fromLink || getOrg()).trim().toLowerCase();
     if (!start) return;
-    const t = setTimeout(() => setOrgName((o) => o || start), 0);
+    const t = setTimeout(() => { setOrgName((o) => o || start); setOrgSaved(true); }, 0);
     return () => clearTimeout(t);
   }, []);
   // Show the organisation's full name once a short name is typed, so a typo is seen before the password is sent.
@@ -253,184 +257,199 @@ export default function LoginPage() {
   const mmss = `${Math.floor(lockLeft / 60)}:${String(lockLeft % 60).padStart(2, '0')}`;
 
   return (
-    <div className="lg-shell is-banner">
-      <aside className="lg-side" aria-label="The NexMarket Android app for field agents">
-        <div className="lg-side-top">
-          <span className="lg-mark"><NexMarketLogo size={34} /></span>
-          <span className="lg-brand">NexMarket</span>
+    <div className="ln-shell">
+      <aside className="ln-side" aria-label="About NexMarket">
+        <div className="ln-brand">
+          <span className="ln-mark"><NexMarketLogo size={30} /></span>
+          <span className="ln-name">NexMarket</span>
+          <span className="ln-by">by NexEagle</span>
         </div>
-        <AppShowcase />
-        <div className="lg-side-foot">For hospitals, clinics, diagnostic centres, labs, pharmacies and dialysis centres</div>
+        <div className="ln-pitch">
+          <h1>{t('Every enquiry, partner and patient,')} <span>{t('in one place.')}</span></h1>
+          <p>{t('Marketing for hospitals, clinics, diagnostic centres and labs.')}</p>
+        </div>
+        <ul className="ln-points">
+          {POINTS.map((pt) => (
+            <li key={pt.title}>
+              <span className="ln-ico" aria-hidden="true">{pt.icon}</span>
+              <span><strong>{t(pt.title)}</strong><span>{t(pt.line)}</span></span>
+            </li>
+          ))}
+        </ul>
+        <p className="ln-side-foot">{t('Made in India for healthcare teams')} · NexEagle</p>
       </aside>
 
-      <main className="lg-main">
-        <div className="lg-card">
-          <div className="lg-head">
-            <span className="lg-mark is-sm"><NexMarketLogo size={28} /></span>
-            <div>
-              <h2>Sign in</h2>
-              <p>{orgFound ? `NexMarket · ${orgFound.name}` : 'NexMarket'}</p>
-            </div>
+      <main className="ln-main">
+        <div className="ln-top">
+          <span className="ln-top-brand"><NexMarketLogo size={28} /><span>NexMarket</span></span>
+          <div className="ln-langs" role="group" aria-label="Language">
+            {LANGS.map((l) => (
+              <button key={l.key} type="button" aria-pressed={lang === l.key} onClick={() => setLang(l.key)} lang={l.key}>{l.label}</button>
+            ))}
           </div>
-          <PwaInstallPrompt />
-
-          {isInitializing ? (
-            <div className="lg-busy" role="status">
-              <span className="lg-spinner spin" aria-hidden="true" />
-              <strong>Signing you in…</strong>
-              <span>Getting your data ready.</span>
-            </div>
-          ) : (
-            codeStep ? (
-            <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && lockLeft === 0) void performLogin(userId.trim(), password); }} className="lg-form" noValidate>
-              <p className="lg-help" style={{ margin: 0 }}><strong>{useBackup ? 'Type one of your backup codes' : 'Enter the 6-digit code'}</strong></p>
-              <p className="lg-help" style={{ margin: 0 }}>{useBackup ? 'Each backup code works once.' : 'Open your authenticator app (Google Authenticator, Microsoft Authenticator or similar) and type the code shown for NexMarket.'}</p>
-              <label className="lg-field">
-                <span>{useBackup ? 'Backup code' : 'Code'}</span>
-                <input id="code-input" type="text" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code"
-                  inputMode={useBackup ? 'text' : 'numeric'} autoCapitalize="characters" spellCheck={false} maxLength={useBackup ? 12 : 9} required />
-              </label>
-              <label className="lg-check">
-                <input type="checkbox" checked={trustDevice} onChange={(e) => setTrustDevice(e.target.checked)} />
-                <span>Don’t ask again on this computer for 30 days</span>
-              </label>
-              {error && (
-                <div className="lg-note is-bad" role="alert">
-                  {lockLeft > 0 ? <>Too many wrong tries. Try again in <strong>{mmss}</strong>.</> : error}
-                </div>
-              )}
-              <button type="submit" className="lg-submit" disabled={isLoading || lockLeft > 0 || !code.trim()}>
-                {isLoading ? 'Signing in…' : 'Sign in'}
-              </button>
-              <p className="lg-help">
-                <button type="button" className="lg-linkbtn" onClick={() => { setUseBackup(!useBackup); setCode(''); setError(''); }}>{useBackup ? 'Use the app’s code instead' : 'Use a backup code instead'}</button>
-                {' · '}
-                <button type="button" className="lg-linkbtn" onClick={() => { setCodeStep(false); setCode(''); setError(''); }}>Back</button>
-              </p>
-              <p className="lg-help">Lost your phone? Ask an admin to reset your sign-in code from Settings › Security.</p>
-            </form>
-            ) : (
-            <form onSubmit={handleFormSubmit} className="lg-form" noValidate>
-              <label className="lg-field">
-                <span>Organisation</span>
-                <input id="org-input" type="text" value={org} onChange={(e) => setOrgName(e.target.value)} autoComplete="organization"
-                  autoCapitalize="none" spellCheck={false} placeholder="e.g. citylab" maxLength={30} aria-describedby="org-hint" />
-                <span id="org-hint" className={`lg-hint${orgFound === null ? ' is-warn' : ''}`}>
-                  {orgFound ? orgFound.name : orgFound === null ? 'We don’t know this organisation. Check the name.' : 'The short name your organisation chose. Leave empty if you were not given one.'}
-                </span>
-              </label>
-
-              <label className="lg-field">
-                <span>User ID, phone or email</span>
-                <input id="userid-input" type="text" value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="username"
-                  autoCapitalize="none" spellCheck={false} placeholder="e.g. MKT-1001" maxLength={120} required />
-              </label>
-
-              <label className="lg-field">
-                <span>Password</span>
-                <span className="lg-pw">
-                  <input id="password-input" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
-                    onKeyUp={caps} onKeyDown={caps} onBlur={() => setCapsLock(false)} autoComplete="current-password" maxLength={200} required />
-                  <button type="button" className="lg-eye" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
-                    {showPassword ? (
-                      <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>
-                    ) : (
-                      <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                    )}
-                  </button>
-                </span>
-                {capsLock && <span className="lg-hint is-warn">Caps Lock is on.</span>}
-              </label>
-
-              <label className="lg-check">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                <span>Remember my User ID on this device</span>
-              </label>
-
-              {signedOutReason && !error && (
-                <div className="lg-note is-warn" role="status">
-                  {signedOutReason} Each person can be signed in on one laptop or desktop, one tablet and one phone at a time.
-                </div>
-              )}
-              {error && (
-                <div className="lg-note is-bad" role="alert">
-                  {lockLeft > 0 ? <>Too many wrong passwords. Try again in <strong>{mmss}</strong>, or ask your admin to reset your password.</> : error}
-                </div>
-              )}
-
-              <button type="submit" className="lg-submit" disabled={isLoading || lockLeft > 0 || !userId.trim() || !password}>
-                {isLoading ? 'Signing in…' : lockLeft > 0 ? `Locked · ${mmss}` : 'Sign in'}
-              </button>
-
-              <p className="lg-help">New here? <Link href="/signup">Create an account for your organisation</Link></p>
-              <p className="lg-help"><Link href={`/forgot${org.trim() ? `?org=${encodeURIComponent(org.trim().toLowerCase())}` : ''}`}>Forgot your password?</Link> Never share your password, even with the NexMarket team.</p>
-            </form>
-            )
-          )}
         </div>
-        <p className="lg-foot">Secured sign-in · sessions end on other devices of the same kind when you sign in here</p>
+        <p className="ln-mob-pitch">{t('Every enquiry, partner and patient,')} <span>{t('in one place.')}</span></p>
+
+        <div className="ln-center">
+          <div className="ln-card">
+            <PwaInstallPrompt />
+            {isInitializing ? (
+              <div className="lg-busy" role="status">
+                <span className="lg-spinner spin" aria-hidden="true" />
+                <strong>{t('Signing you in…')}</strong>
+                <span>{t('Getting your data ready.')}</span>
+              </div>
+            ) : codeStep ? (
+              <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && lockLeft === 0) void performLogin(userId.trim(), password); }} className="ln-form" noValidate>
+                <button type="button" className="ln-back" onClick={() => { setCodeStep(false); setCode(''); setError(''); }}>
+                  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>{t('Back')}
+                </button>
+                <span className="ln-shield" aria-hidden="true"><svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /></svg></span>
+                <div className="ln-title">
+                  <h2>{useBackup ? t('Type one of your backup codes') : t('Enter the 6-digit code')}</h2>
+                  <p>{useBackup ? t('Each backup code works once.') : t('Open your authenticator app and type the code shown for NexMarket.')}</p>
+                </div>
+                {useBackup ? (
+                  <label className="ln-field">
+                    <span>{t('Backup code')}</span>
+                    <input id="code-input" type="text" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code"
+                      autoCapitalize="characters" spellCheck={false} maxLength={12} required />
+                  </label>
+                ) : (
+                  <CodeBoxes value={code} onChange={setCode} />
+                )}
+                <label className="lg-check">
+                  <input type="checkbox" checked={trustDevice} onChange={(e) => setTrustDevice(e.target.checked)} />
+                  <span>{t('Don’t ask again on this device for 30 days')}</span>
+                </label>
+                {error && (
+                  <div className="lg-note is-bad" role="alert">
+                    {lockLeft > 0 ? <>{t('Too many wrong tries. Try again in')} <strong>{mmss}</strong>.</> : error}
+                  </div>
+                )}
+                <button type="submit" className="ln-submit" disabled={isLoading || lockLeft > 0 || (useBackup ? !code.trim() : code.replace(/\D/g, '').length < 6)}>
+                  {isLoading ? t('Signing in…') : t('Sign in')}
+                </button>
+                <button type="button" className="ln-link is-center" onClick={() => { setUseBackup(!useBackup); setCode(''); setError(''); }}>
+                  {useBackup ? t('Use the app’s code instead') : t('Use a backup code instead')}
+                </button>
+                <p className="ln-small">{t('Lost your phone? Ask an admin to reset your sign-in code from Settings › Security.')}</p>
+              </form>
+            ) : (
+              <form onSubmit={handleFormSubmit} className="ln-form" noValidate>
+                <div className="ln-title">
+                  <h2>{t('Sign in')}</h2>
+                  <p>{t('Welcome back. Pick up where your team left off.')}</p>
+                </div>
+
+                {orgSaved && orgFound && !editOrg ? (
+                  <div className="ln-org">
+                    <span className="ln-org-ico" aria-hidden="true"><svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M10 9h4M12 7v4" /></svg></span>
+                    <span className="ln-org-text"><span>{t('Organisation')}</span><strong>{orgFound.name}</strong></span>
+                    <button type="button" className="ln-link" onClick={() => { setEditOrg(true); setTimeout(() => document.getElementById('org-input')?.focus(), 0); }}>{t('Change')}</button>
+                  </div>
+                ) : (
+                  <label className="ln-field">
+                    <span>{t('Organisation')}</span>
+                    <input id="org-input" type="text" value={org} onChange={(e) => setOrgName(e.target.value)} autoComplete="organization"
+                      autoCapitalize="none" spellCheck={false} placeholder={t('e.g. citylab')} maxLength={30} aria-describedby="org-hint" />
+                    <span id="org-hint" className={`lg-hint${orgFound === null ? ' is-warn' : orgFound ? ' is-good' : ''}`}>
+                      {orgFound ? orgFound.name : orgFound === null ? t('We don’t know this organisation. Check the name.') : t('The short name your organisation chose. Leave empty if you were not given one.')}
+                    </span>
+                  </label>
+                )}
+
+                <label className="ln-field">
+                  <span>{t('User ID, phone or email')}</span>
+                  <input id="userid-input" type="text" value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="username"
+                    autoCapitalize="none" spellCheck={false} placeholder={t('e.g. MKT-1001')} maxLength={120} required />
+                </label>
+
+                <div className="ln-field">
+                  <span className="ln-label-row">
+                    <label htmlFor="password-input">{t('Password')}</label>
+                    <Link href={`/forgot${org.trim() ? `?org=${encodeURIComponent(org.trim().toLowerCase())}` : ''}`}>{t('Forgot password?')}</Link>
+                  </span>
+                  <span className="lg-pw">
+                    <input id="password-input" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
+                      onKeyUp={caps} onKeyDown={caps} onBlur={() => setCapsLock(false)} autoComplete="current-password" maxLength={200} required />
+                    <button type="button" className="lg-eye" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? t('Hide password') : t('Show password')} aria-pressed={showPassword}>
+                      {showPassword ? (
+                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.9 4.2A10 10 0 0 1 12 4c6.5 0 10 8 10 8a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 8 10 8a10 10 0 0 0 5.4-1.6M3 3l18 18M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+                      ) : (
+                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                      )}
+                    </button>
+                  </span>
+                  {capsLock && <span className="ln-caps">{t('Caps Lock is on.')}</span>}
+                </div>
+
+                <label className="lg-check">
+                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  <span>{t('Keep my User ID on this device')}</span>
+                </label>
+
+                {signedOutReason && !error && (
+                  <div className="lg-note is-warn" role="status">
+                    {signedOutReason} {t('Each person can be signed in on one laptop or desktop, one tablet and one phone at a time.')}
+                  </div>
+                )}
+                {error && (
+                  <div className="lg-note is-bad" role="alert">
+                    {lockLeft > 0 ? <>{t('Too many wrong passwords. Try again in')} <strong>{mmss}</strong>{t(', or ask your admin to reset your password.')}</> : error}
+                  </div>
+                )}
+
+                <button type="submit" className="ln-submit" disabled={isLoading || lockLeft > 0 || !userId.trim() || !password}>
+                  {isLoading ? t('Signing in…') : lockLeft > 0 ? `${t('Locked')} · ${mmss}` : t('Sign in')}
+                </button>
+
+                <p className="ln-safe">
+                  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  <span>{t('Never share your password, even with the NexMarket team.')}</span>
+                </p>
+              </form>
+            )}
+          </div>
+        </div>
+        <p className="ln-foot">{t('New organisation?')} <Link href="/signup">{t('Create an account')}</Link> · {t('One sign-in per laptop, tablet and phone')}</p>
       </main>
     </div>
   );
 }
 
-// ─── The Android app, shown beside the sign-in form ──────────────────────
-
-const APP_SLIDES = [
-  { img: '/appshots/today.webp', title: 'Every day planned', line: 'Agents open the app and see where to go next.', alt: 'The app’s Today screen: the next panchayat to check in at, a call that is overdue, and today’s numbers.' },
-  { img: '/appshots/partners.webp', title: 'No follow-up missed', line: 'Late and due partners come first. One tap to call.', alt: 'The app’s Partners screen: follow-ups due today and overdue, each with Call, WhatsApp, Route and Later buttons.' },
-  { img: '/appshots/patients.webp', title: 'Every patient tracked', line: 'From the village to your door, step by step.', alt: 'The app’s My patients screen: each referred patient with a five-step progress bar from on the way to admitted.' },
-  { img: '/appshots/partner.webp', title: 'Visits with proof', line: 'Each visit is saved with its time and place, even with no signal.', alt: 'One partner’s screen in the app: call, WhatsApp, the follow-up due, patients sent, and Visit done and Refer patient buttons.' },
+const ICON = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+const POINTS = [
+  { title: 'WhatsApp, ads and camps answered', line: 'Every enquiry gets a reply and a call back.', icon: <svg {...ICON}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg> },
+  { title: 'A field team you can see', line: 'Visits and routes from agents’ phones, even with no signal.', icon: <svg {...ICON}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg> },
+  { title: 'Results counted as patients', line: 'What each campaign and partner really brought in.', icon: <svg {...ICON}><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></svg> },
 ];
 
-const WHY = [
-  { title: 'One place for every lead', line: 'WhatsApp, Facebook, Instagram, camps and partner referrals, followed up to your door.' },
-  { title: 'A field team you can see', line: 'Shifts, visits and routes from the agents’ phones, even without signal.' },
-  { title: 'Results as patients', line: 'What each campaign and partner really brought in.' },
-];
-const TABS = ['Why NexMarket', ...APP_SLIDES.map((s) => s.title)];
-
-/**
- * Beside the sign-in form: first why NexMarket (three short points), then four screens of the field agents' Android
- * app, one at a time and large, each with a few words on what it gives the manager. It moves on by itself (the
- * first one stays a little longer); it stops while the pointer or keyboard is on it, and never moves for people who
- * have asked their device for less motion.
- */
-function AppShowcase() {
-  const [at, setAt] = useState(0);
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (held) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setTimeout(() => setAt((n) => (n + 1) % TABS.length), at === 0 ? 9000 : 6000);
-    return () => clearTimeout(t);
-  }, [held, at]);
-  const slide = at > 0 ? APP_SLIDES[at - 1] : null;
+/** Six boxes for the authenticator code: typing moves on, Backspace moves back, a pasted code fills them all. */
+function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const digits = value.replace(/\D/g, '').slice(0, 6).padEnd(6, ' ').split('');
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => { refs.current[0]?.focus(); }, []);
+  const put = (i: number, d: string) => {
+    const next = digits.slice();
+    next[i] = d || ' ';
+    onChange(next.join('').replace(/\s+$/, ''));
+  };
   return (
-    <div className={`lg-show${slide ? '' : ' is-why'}`} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      {/* The phone stays in the page while "Why" shows, so its pictures are ready the moment it comes in. */}
-      <div className="lg-phone" hidden={!slide}>
-        {APP_SLIDES.map((s, i) => (
-          // eslint-disable-next-line @next/next/no-img-element -- four small local pictures, cross-faded
-          <img key={s.img} src={s.img} alt={i === at - 1 ? s.alt : ''} aria-hidden={i !== at - 1} className={i === at - 1 || (!slide && i === 0) ? 'is-on' : ''} width={640} height={1385} decoding="async" />
-        ))}
-      </div>
-      <div className="lg-show-text">
-        <p className="lg-kicker">{slide ? 'Android app for your field team' : 'Why NexMarket'}</p>
-        <h1>{slide ? slide.title : 'Every lead, partner and patient in one place.'}</h1>
-        {slide ? <p className="lg-show-line" aria-live="polite">{slide.line}</p> : (
-          <ul className="lg-why">
-            {WHY.map((w) => <li key={w.title}><strong>{w.title}</strong>{w.line}</li>)}
-          </ul>
-        )}
-        <div className={`lg-show-tabs${slide ? '' : ' is-row'}`} role="group" aria-label="What to show">
-          {TABS.map((title, i) => (
-            <button key={title} type="button" className={i === at ? 'is-on' : ''} aria-pressed={i === at} onClick={() => { setAt(i); setHeld(true); }}>
-              {i > 0 && <span aria-hidden="true">{i}</span>}{title}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="ln-code" role="group" aria-label={t('6-digit code')}>
+      {digits.map((d, i) => (
+        <input key={i} ref={(el) => { refs.current[i] = el; }} id={i === 0 ? 'code-input' : undefined}
+          inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={6} aria-label={`${t('Digit')} ${i + 1}`}
+          value={d.trim()}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '');
+            if (v.length > 1) { onChange((digits.slice(0, i).join('').replace(/\s/g, '') + v).slice(0, 6)); refs.current[Math.min(5, i + v.length)]?.focus(); return; }
+            put(i, v);
+            if (v && i < 5) refs.current[i + 1]?.focus();
+          }}
+          onKeyDown={(e) => { if (e.key === 'Backspace' && !d.trim() && i > 0) { put(i - 1, ''); refs.current[i - 1]?.focus(); e.preventDefault(); } }}
+          onPaste={(e) => { const v = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); if (v) { e.preventDefault(); onChange(v); refs.current[Math.min(5, v.length)]?.focus(); } }} />
+      ))}
     </div>
   );
 }

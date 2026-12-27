@@ -1749,4 +1749,16 @@ export const bn: Record<string, string> = {
   "Who we called": "আমরা কাকে কল করেছি",
   "Who works where": "কে কোথায় কাজ করেন",
   "Who’s away": "কে ছুটিতে আছেন",
+  // Sign-in page
+  "Sign in": "সাইন ইন করুন",
+  "Organisation": "প্রতিষ্ঠান",
+  "User ID, phone or email": "ইউজার ID, ফোন বা ইমেল",
+  "Password": "পাসওয়ার্ড",
+  "Forgot password?": "পাসওয়ার্ড ভুলে গেছেন?",
+  "Keep my User ID on this device": "এই ডিভাইসে আমার ইউজার ID মনে রাখুন",
+  "Create an account": "অ্যাকাউন্ট তৈরি করুন",
+  "New organisation?": "নতুন প্রতিষ্ঠান?",
+  "Enter the 6-digit code": "৬ সংখ্যার কোড লিখুন",
+  "Welcome back. Pick up where your team left off.": "আবার স্বাগতম। আপনার টিম যেখানে থেমেছিল, সেখান থেকে শুরু করুন।",
+  "Never share your password, even with the NexMarket team.": "আপনার পাসওয়ার্ড কাউকে বলবেন না, NexMarket টিমকেও না।",
 };
