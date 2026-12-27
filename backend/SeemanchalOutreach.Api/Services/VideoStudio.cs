@@ -404,12 +404,17 @@ namespace SeemanchalOutreach.Api.Services
         private static string F(double d) => d.ToString("0.###", CultureInfo.InvariantCulture);
 
         /// <summary>The ffmpeg arguments that make one shape of the finished video.</summary>
-        public static List<string> RenderArgs(VideoPlan p, string source, (int W, int H) srcSize, string shape, string assPath, string? logoPath, string? musicPath, string output)
+        /// <param name="audioPath">The clip's sound already made plain (48 kHz stereo WAV, see <see cref="PlainAudioArgs"/>):
+        /// phone and editing-app files can change channel layout part-way through, which stops ffmpeg's filter graph.
+        /// Null uses the clip's own sound.</param>
+        public static List<string> RenderArgs(VideoPlan p, string source, (int W, int H) srcSize, string shape, string assPath, string? logoPath, string? musicPath, string output, string? audioPath = null)
         {
             var (w, h) = Size(shape);
             var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", source };
             var next = 1;
             int logoIn = -1, musicIn = -1;
+            var audioIn = "0:a";
+            if (audioPath != null) { args.AddRange(new[] { "-i", audioPath }); audioIn = $"{next++}:a"; }
             if (logoPath != null) { args.AddRange(new[] { "-i", logoPath }); logoIn = next++; }
             if (musicPath != null) { args.AddRange(new[] { "-stream_loop", "-1", "-i", musicPath }); musicIn = next++; }
 
@@ -421,7 +426,7 @@ namespace SeemanchalOutreach.Api.Services
                 var dur = k.To - k.From;
                 var fade = Math.Min(0.03, dur / 4);
                 f.Append($"[0:v]trim=start={F(k.From)}:end={F(k.To)},setpts=PTS-STARTPTS,fps=30[v{i}];");
-                f.Append($"[0:a]atrim=start={F(k.From)}:end={F(k.To)},asetpts=PTS-STARTPTS,afade=t=in:d={F(fade)},afade=t=out:st={F(dur - fade)}:d={F(fade)}[a{i}];");
+                f.Append($"[{audioIn}]atrim=start={F(k.From)}:end={F(k.To)},asetpts=PTS-STARTPTS,afade=t=in:d={F(fade)},afade=t=out:st={F(dur - fade)}:d={F(fade)}[a{i}];");
             }
             for (var i = 0; i < n; i++) f.Append($"[v{i}][a{i}]");
             f.Append($"concat=n={n}:v=1:a=1[vc][ac];");
@@ -455,20 +460,27 @@ namespace SeemanchalOutreach.Api.Services
             // Sound: clearer voice, steady loudness for phones, music low underneath and faded out at the end.
             var len = Length(p);
             var voice = p.CleanVoice ? "highpass=f=80,afftdn=nr=10:nf=-40," : "";
-            f.Append($"[ac]{voice}loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[vx];");
+            const string plain = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
+            f.Append($"[ac]{voice}loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,{plain}[vx];");
             if (musicIn >= 0)
             {
                 var vol = p.Music!.Volume;
-                f.Append($"[{musicIn}:a]atrim=0:{F(len)},asetpts=PTS-STARTPTS,volume={F(vol)},afade=t=in:d=1,afade=t=out:st={F(Math.Max(0, len - 1.5))}:d=1.5,aresample=48000[mu];");
+                f.Append($"[{musicIn}:a]atrim=0:{F(len)},asetpts=PTS-STARTPTS,volume={F(vol)},afade=t=in:d=1,afade=t=out:st={F(Math.Max(0, len - 1.5))}:d=1.5,aresample=48000,{plain}[mu];");
                 f.Append("[vx][mu]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[ao]");
             }
             else f.Append("[vx]anull[ao]");
 
             args.AddRange(new[] { "-filter_complex", f.ToString(), "-map", "[vo]", "-map", "[ao]",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-profile:v", "high",
-                "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-t", F(len + 0.05), output });
+                "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", "-t", F(len + 0.05), output });
             return args;
         }
+
+        /// <summary>ffmpeg arguments that copy a clip's first sound track out as plain 48 kHz stereo WAV,
+        /// or, for a clip without sound, the same length of silence.</summary>
+        public static List<string> PlainAudioArgs(string source, bool hasAudio, double seconds, string output) => hasAudio
+            ? new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", source, "-map", "0:a:0", "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", output }
+            : new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", F(Math.Max(1, seconds + 1)), "-c:a", "pcm_s16le", output };
 
         public static async Task<(int Code, string Err)> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct)
         {
@@ -696,6 +708,17 @@ namespace SeemanchalOutreach.Api.Services
                 }
             }
 
+            // The sound as plain stereo first: some phone and app files change channel layout part-way
+            // through, which breaks the render's filter graph ("Cannot select channel layout").
+            string? plainAudio = Path.Combine(dir, $"aud-{v.Id:N}.wav");
+            var probed = await VideoStudio.ProbeAsync(src, ct);
+            var (ac, aerr) = await VideoStudio.RunAsync("ffmpeg", VideoStudio.PlainAudioArgs(src, probed?.HasAudio ?? true, v.Seconds, plainAudio), TimeSpan.FromMinutes(10), ct);
+            if (ac != 0 || !File.Exists(plainAudio))
+            {
+                _logger.LogWarning("Video {Id}: plain sound copy failed, using the clip's own sound: {Err}", v.Id, aerr.Length > 300 ? aerr[..300] : aerr);
+                plainAudio = null;
+            }
+
             var versions = VideoStudio.Versions(v);
             var n = versions.Count == 0 ? 1 : versions.Max(x => x.N) + 1;
             foreach (var shape in plan.Shapes)
@@ -703,7 +726,7 @@ namespace SeemanchalOutreach.Api.Services
                 var ass = Path.Combine(dir, $"sub-{v.Id:N}-{shape}.ass");
                 await File.WriteAllTextAsync(ass, VideoStudio.Ass(plan, captions, shape, v.Lang), new UTF8Encoding(false), ct);
                 var outPath = Path.Combine(dir, $"out-{v.Id:N}-{n}-{shape}.mp4");
-                var args = VideoStudio.RenderArgs(plan, src, (v.Width, v.Height), shape, ass, logo, music, outPath);
+                var args = VideoStudio.RenderArgs(plan, src, (v.Width, v.Height), shape, ass, logo, music, outPath, plainAudio);
                 var (code, err) = await VideoStudio.RunAsync("ffmpeg", args, TimeSpan.FromMinutes(40), ct);
                 if (code != 0 || !File.Exists(outPath)) throw new InvalidOperationException("The render didn't finish: " + (err.Length > 300 ? err[..300] : err).Trim());
                 var poster = Path.Combine(dir, $"out-{v.Id:N}-{n}-{shape}.jpg");
@@ -721,6 +744,7 @@ namespace SeemanchalOutreach.Api.Services
                 v.VersionsJson = JsonSerializer.Serialize(versions, VideoStudio.Json);
                 await db.SaveChangesAsync(ct);
             }
+            if (plainAudio != null) try { File.Delete(plainAudio); } catch (IOException) { }
             var fb = VideoStudio.Feedback(v);
             if (fb.Any(f => !f.Done)) { foreach (var f in fb) f.Done = true; v.FeedbackJson = JsonSerializer.Serialize(fb, VideoStudio.Json); }
             v.Status = "review"; v.Error = null; v.WorkStartedAt = null; v.Attempts = 0; v.UpdatedAt = DateTime.UtcNow;
