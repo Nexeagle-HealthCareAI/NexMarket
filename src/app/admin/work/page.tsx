@@ -8,6 +8,7 @@ import { useLiveEvents } from '@/lib/crm/live';
 import { ErrorBox, friendlyError, Skeleton, useToast } from '@/components/crm/ui';
 import { Avatar, CardDrawer } from '@/components/crm/work/CardDrawer';
 import { Docs } from '@/components/crm/work/Docs';
+import { ContentWeek } from '@/components/crm/content/ContentWeek';
 import { Backlog, CompleteSprint, CreateIssue, Reports, Timeline, TypeIcon, type NewIssue } from '@/components/crm/work/Issues';
 import { MyDay } from '@/components/crm/work/MyDay';
 import { UpdatesPanel, useWorkUnread } from '@/components/crm/work/Updates';
@@ -17,11 +18,11 @@ import {
   type BoardRes, type Card, type Status,
 } from '@/components/crm/work/shared';
 
-type View = 'board' | 'backlog' | 'day' | 'list' | 'timeline' | 'reports' | 'docs';
-const VIEWS: View[] = ['day', 'board', 'list', 'backlog', 'timeline', 'reports', 'docs'];
-const VIEW_LABEL: Record<View, string> = { day: 'My day', board: 'Board', list: 'List', backlog: 'Backlog', timeline: 'Timeline', reports: 'Reports', docs: 'Plans & docs' };
-/** Where a thin divider goes before a tab: My day | Board List Backlog Timeline | Reports Plans & docs */
-const GROUP_START = new Set<View>(['board', 'reports']);
+type View = 'board' | 'backlog' | 'day' | 'list' | 'timeline' | 'content' | 'reports' | 'docs';
+const VIEWS: View[] = ['day', 'board', 'list', 'backlog', 'timeline', 'content', 'reports', 'docs'];
+const VIEW_LABEL: Record<View, string> = { day: 'My day', board: 'Board', list: 'List', backlog: 'Backlog', timeline: 'Timeline', content: 'Content this week', reports: 'Reports', docs: 'Plans & docs' };
+/** Where a thin divider goes before a tab: My day | Board List Backlog Timeline | Content this week | Reports Plans & docs */
+const GROUP_START = new Set<View>(['board', 'content', 'reports']);
 
 export default function WorkWrap() {
   return (
@@ -447,6 +448,7 @@ function WorkBoard() {
 
       {view === 'backlog' && <Backlog board={board} openCard={(id) => openCard(id)} toast={showToast} reload={load} onCreate={(st) => setCreating(st)} />}
       {view === 'timeline' && <Timeline board={board} openCard={(id) => openCard(id)} />}
+      {view === 'content' && <ContentWeek toast={showToast} />}
       {view === 'reports' && <Reports board={board} toast={showToast} />}
       {view === 'docs' && <Docs board={board} toast={showToast} openCard={openCard} docId={params.get('doc')} folderParam={params.get('folder')} commentParam={params.get('c')} setQuery={setParams} />}
 

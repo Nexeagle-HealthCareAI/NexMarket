@@ -192,10 +192,10 @@ namespace SeemanchalOutreach.Api.Controllers
                 var due = rows.Where(r => r.State == "due").ToList();
                 if (late.Count > 0)
                     items.Add(new("content_late", late.Count == 1 ? "A post or shoot is late" : $"{late.Count} posts or shoots are late",
-                        Short(ContentTracker.LateLines(late).FirstOrDefault(), 90), "Content tracker", "/admin/today#content", "Open", "bad", late.Count));
+                        Short(ContentTracker.LateLines(late).FirstOrDefault(), 90), "Content tracker", "/admin/work?v=content", "Open", "bad", late.Count));
                 if (due.Count > 0)
                     items.Add(new("content_due", due.Count == 1 ? $"\"{Short(due[0].Title, 40)}\" goes out today" : $"{due.Count} pieces go out today",
-                        "Post them and mark each platform with its link.", "Content tracker", "/admin/today#content", "Open", "warn", due.Count));
+                        "Post them and mark each platform with its link.", "Content tracker", "/admin/work?v=content", "Open", "warn", due.Count));
             }
 
             var order = new Dictionary<string, int> { ["bad"] = 0, ["warn"] = 1, ["info"] = 2 };

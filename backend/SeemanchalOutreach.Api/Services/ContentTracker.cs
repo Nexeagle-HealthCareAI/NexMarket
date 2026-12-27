@@ -325,7 +325,7 @@ namespace SeemanchalOutreach.Api.Services
             {
                 Source = "task", Id = t.Id.ToString(), Kind = char.ToUpperInvariant(t.Kind[0]) + t.Kind[1..], Title = t.Title,
                 Day = ist.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Time = ist.ToString("HH:mm", CultureInfo.InvariantCulture), DueAt = t.DueAt,
-                Owner = t.Owner, Href = "/admin/today#content", Cells = Cells(parts),
+                Owner = t.Owner, Href = "/admin/work?v=content", Cells = Cells(parts),
                 State = t.DoneAt != null ? "done" : Timing(t.DueAt, nowUtc) switch { "late" => "late", "due" => "due", _ => "upcoming" },
                 Steps = new() { new Step { Key = "done", Label = t.Kind == "shoot" ? "Shot and uploaded" : "Done", Done = t.DoneAt != null, At = t.DoneAt, Late = t.DoneAt == null && nowUtc > t.DueAt } },
             };
@@ -409,7 +409,7 @@ namespace SeemanchalOutreach.Api.Services
                             .Where(t => t.Remind && t.DoneAt == null && t.SkippedAt == null && t.DueAt >= IstClock.StartOfIstDayUtc(day.AddDays(1)) && t.DueAt < IstClock.StartOfIstDayUtc(day.AddDays(2)))
                             .Select(t => t.Id.ToString()).ToListAsync(stoppingToken);
                         var notifier = sp.GetRequiredService<INotifier>();
-                        foreach (var d in Digests(rows, tomorrowTasks)) notifier.Notify(new NotifyJob { To = new() { d.Owner }, Kind = "content", Title = d.Title, Body = d.Body, Link = "/admin/today#content" });
+                        foreach (var d in Digests(rows, tomorrowTasks)) notifier.Notify(new NotifyJob { To = new() { d.Owner }, Kind = "content", Title = d.Title, Body = d.Body, Link = "/admin/work?v=content" });
                     });
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Content reminders failed"); }
