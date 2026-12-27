@@ -183,6 +183,21 @@ namespace SeemanchalOutreach.Api.Controllers
                 }
             }
 
+            // The Content tracker (below on this page): pieces of this week, or the two before, still not out.
+            if (social >= Pages.View || await LevelAsync(Pages.Work) >= Pages.View)
+            {
+                var tracker = HttpContext.RequestServices.GetRequiredService<ContentTracker>();
+                var rows = await tracker.WeekAsync(ContentTracker.WeekStart(today), nowUtc, ct);
+                var late = rows.Where(r => r.State == "late").ToList();
+                var due = rows.Where(r => r.State == "due").ToList();
+                if (late.Count > 0)
+                    items.Add(new("content_late", late.Count == 1 ? "A post or shoot is late" : $"{late.Count} posts or shoots are late",
+                        Short(ContentTracker.LateLines(late).FirstOrDefault(), 90), "Content tracker", "/admin/today#content", "Open", "bad", late.Count));
+                if (due.Count > 0)
+                    items.Add(new("content_due", due.Count == 1 ? $"\"{Short(due[0].Title, 40)}\" goes out today" : $"{due.Count} pieces go out today",
+                        "Post them and mark each platform with its link.", "Content tracker", "/admin/today#content", "Open", "warn", due.Count));
+            }
+
             var order = new Dictionary<string, int> { ["bad"] = 0, ["warn"] = 1, ["info"] = 2 };
             items = items.OrderBy(i => order.GetValueOrDefault(i.Tone, 3)).ToList();
             return Ok(new { name, today = today.ToString("yyyy-MM-dd"), items, kpis });

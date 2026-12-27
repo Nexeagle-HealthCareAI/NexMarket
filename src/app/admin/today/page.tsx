@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { CalendarCheck, CheckCircle2, Clapperboard, Globe, MessageCircle, PhoneCall, Star, UserPlus, type LucideIcon } from 'lucide-react';
 import { crm } from '@/lib/sync/api-client';
-import { ErrorBox, Skeleton, useLoader } from '@/components/crm/ui';
-import { useAccess } from '@/lib/crm/access';
+import { ErrorBox, Skeleton, useLoader, useToast } from '@/components/crm/ui';
+import { canView, useAccess } from '@/lib/crm/access';
+import { ContentWeek } from '@/components/crm/content/ContentWeek';
 import { useT } from '@/lib/i18n';
 
 interface TodayItem { key: string; title: string; sub: string; where: string; href: string; act: string; tone: 'bad' | 'warn' | 'info'; count: number }
@@ -16,7 +17,7 @@ interface TodayRes {
 
 const ICONS: Record<string, LucideIcon> = {
   wa: MessageCircle, callbacks: PhoneCall, visits: CalendarCheck, visits_tomorrow: CalendarCheck, new_leads: UserPlus, videos: Clapperboard, videos_approve: Clapperboard,
-  answers: CheckCircle2, pages_review: Globe, pages_publish: Globe, reviews: Star,
+  answers: CheckCircle2, pages_review: Globe, pages_publish: Globe, reviews: Star, content_late: Clapperboard, content_due: Clapperboard,
 };
 
 function greeting() {
@@ -63,6 +64,7 @@ function SetupCard() {
 export default function TodayPage() {
   const { t, lang } = useT();
   const { access } = useAccess();
+  const [toast, showToast] = useToast();
   const { data, error, loading, reload } = useLoader(() => crm.get<TodayRes>('/api/v1/today'), []);
   useEffect(() => {
     const t = setInterval(() => void reload(), 60_000);
@@ -76,6 +78,7 @@ export default function TodayPage() {
 
   return (
     <main className="crm-page td-page">
+      {toast}
       <header className="td-head">
         <span className="td-date">{date}</span>
         <h1 className="td-hello">{t(greeting())}{first ? `, ${first}` : ''}</h1>
@@ -115,6 +118,8 @@ export default function TodayPage() {
           </ul>
         </section>
       )}
+
+      {access && (canView(access, 'social') || canView(access, 'work')) && <ContentWeek toast={showToast} />}
     </main>
   );
 }

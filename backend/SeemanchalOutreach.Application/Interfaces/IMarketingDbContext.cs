@@ -133,6 +133,7 @@ namespace SeemanchalOutreach.Application.Interfaces
         DbSet<GoogleFormLead> GoogleFormLeads { get; }
         DbSet<HmsBooking> HmsBookings { get; }
         DbSet<HmsVisit> HmsVisits { get; }
+        DbSet<ContentTask> ContentTasks { get; }
         DbSet<HmsAdmission> HmsAdmissions { get; }
         DbSet<HmsAdmissionRequest> HmsAdmissionRequests { get; }
         DbSet<WaBookingFlow> WaBookingFlows { get; }

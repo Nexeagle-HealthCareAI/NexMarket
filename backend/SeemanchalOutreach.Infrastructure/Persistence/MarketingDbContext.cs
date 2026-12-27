@@ -47,6 +47,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
         public DbSet<GoogleFormLead> GoogleFormLeads => Set<GoogleFormLead>();
         public DbSet<HmsBooking> HmsBookings => Set<HmsBooking>();
         public DbSet<HmsVisit> HmsVisits => Set<HmsVisit>();
+        public DbSet<ContentTask> ContentTasks => Set<ContentTask>();
         public DbSet<HmsAdmission> HmsAdmissions => Set<HmsAdmission>();
         public DbSet<HmsAdmissionRequest> HmsAdmissionRequests => Set<HmsAdmissionRequest>();
         public DbSet<WaBookingFlow> WaBookingFlows => Set<WaBookingFlow>();
@@ -346,6 +347,7 @@ namespace SeemanchalOutreach.Infrastructure.Persistence
                 entity.HasIndex(e => e.At);
             });
             modelBuilder.Entity<HmsBooking>(entity => { entity.ToTable("hms_bookings"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.Date); });
+            modelBuilder.Entity<ContentTask>(entity => { entity.ToTable("content_tasks"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.DueAt); entity.HasIndex(e => e.Owner); });
             modelBuilder.Entity<HmsVisit>(entity => { entity.ToTable("hms_visits"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.RecordId).IsUnique(); entity.HasIndex(e => e.Day); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.LeadId); entity.Property(e => e.Amount).HasPrecision(12, 2); });
             modelBuilder.Entity<HmsAdmission>(entity => { entity.ToTable("hms_admissions"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.RecordId).IsUnique(); entity.HasIndex(e => e.AdmittedAt); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.LeadId); entity.Property(e => e.Bill).HasPrecision(12, 2); });
             modelBuilder.Entity<HmsAdmissionRequest>(entity => { entity.ToTable("hms_admission_requests"); entity.HasKey(e => e.Id); entity.HasIndex(e => e.LeadId); entity.HasIndex(e => e.Phone); entity.HasIndex(e => e.ReferralId); });

@@ -14,6 +14,8 @@ namespace SeemanchalOutreach.Api.Services
         public string? Url { get; set; }
         public DateTime At { get; set; } = DateTime.UtcNow;
         public string By { get; set; } = "";
+        /// <summary>Through what it was marked: crm, app, claude, or system (NexMarket itself).</summary>
+        public string? Via { get; set; }
         public int? Views { get; set; }
         public int? Likes { get; set; }
         public int? Comments { get; set; }

@@ -75,9 +75,10 @@ namespace SeemanchalOutreach.Api.Controllers
         private readonly INotifier _notifier;
         private readonly BrandPlanService _plan;
         private readonly SocialHubService _hub;
+        private readonly IAuditActor _actor;
 
-        public BrandPlanController(IMarketingDbContext db, IAppSettings app, IPermissionService perms, INotifier notifier, BrandPlanService plan, SocialHubService hub)
-        { _db = db; _app = app; _perms = perms; _notifier = notifier; _plan = plan; _hub = hub; }
+        public BrandPlanController(IMarketingDbContext db, IAppSettings app, IPermissionService perms, INotifier notifier, BrandPlanService plan, SocialHubService hub, IAuditActor actor)
+        { _db = db; _app = app; _perms = perms; _notifier = notifier; _plan = plan; _hub = hub; _actor = actor; }
 
         private string Me => User.AgentIdOf();
         private IActionResult No(string message) => BadRequest(new { message });
@@ -363,7 +364,15 @@ namespace SeemanchalOutreach.Api.Controllers
             return Ok(await PostsViewAsync(8, ct));
         }
 
-        private async Task<string?> MarkAsync(List<PubMark> marks, string platform, PubMarkDto dto, Guid? hubPostId, CancellationToken ct)
+        private Task<string?> MarkAsync(List<PubMark> marks, string platform, PubMarkDto dto, Guid? hubPostId, CancellationToken ct) =>
+            ApplyMarkAsync(_db, _hub, marks, platform, dto, hubPostId, Me, _actor.Source, ct);
+
+        /// <summary>
+        /// Sets or clears one platform's mark: its link, the numbers from the app, who marked it and through what (a person
+        /// in NexMarket, the app, or Claude). Also used by the Content tracker on Today.
+        /// </summary>
+        public static async Task<string?> ApplyMarkAsync(IMarketingDbContext db, SocialHubService hub, List<PubMark> marks, string platform, PubMarkDto dto,
+            Guid? hubPostId, string me, string via, CancellationToken ct)
         {
             marks.RemoveAll(m => m.Platform == platform && dto.Remove == true);
             if (dto.Remove == true) return null;
@@ -371,16 +380,17 @@ namespace SeemanchalOutreach.Api.Controllers
             if (url != null && (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("https" or "http"))) return "Paste the post's full link, starting with https://";
             if (hubPostId != null && url != null)
             {
-                var t = await _db.SocialHubTargets.FirstOrDefaultAsync(x => x.PostId == hubPostId && x.Platform == platform, ct);
-                var hub = await _db.SocialHubPosts.AsNoTracking().FirstOrDefaultAsync(h => h.Id == hubPostId, ct);
-                if (t != null && hub?.Status == "sent" && t.Status is "todo" or "failed")
+                var t = await db.SocialHubTargets.FirstOrDefaultAsync(x => x.PostId == hubPostId && x.Platform == platform, ct);
+                var post = await db.SocialHubPosts.AsNoTracking().FirstOrDefaultAsync(h => h.Id == hubPostId, ct);
+                if (t != null && post?.Status == "sent" && t.Status is "todo" or "failed")
                 {
-                    var e = await _hub.MarkDoneAsync(t, url, Me, ct);
+                    var e = await hub.MarkDoneAsync(t, url, me, ct);
                     if (e != null) return e;
                 }
             }
             var m = marks.FirstOrDefault(x => x.Platform == platform);
-            if (m == null) { m = new PubMark { Platform = platform, By = Me }; marks.Add(m); }
+            if (m == null) { m = new PubMark { Platform = platform, By = me, Via = via }; marks.Add(m); }
+            else if (url != null && m.Url == null) { m.By = me; m.Via = via; }
             if (url != null) m.Url = url;
             if (dto.Views != null || dto.Likes != null || dto.Comments != null || dto.Shares != null) m.CountedAt = DateTime.UtcNow;
             m.Views = dto.Views ?? m.Views; m.Likes = dto.Likes ?? m.Likes; m.Comments = dto.Comments ?? m.Comments; m.Shares = dto.Shares ?? m.Shares;
