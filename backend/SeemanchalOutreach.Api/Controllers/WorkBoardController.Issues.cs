@@ -60,7 +60,36 @@ namespace SeemanchalOutreach.Api.Controllers
             id = s.Id, name = s.Name, goal = s.Goal, startDate = s.StartDate, endDate = s.EndDate, status = s.Status,
             committedPoints = s.CommittedPoints, completedPoints = s.CompletedPoints, completedIssues = s.CompletedIssues,
             startedAt = s.StartedAt, closedAt = s.ClosedAt, createdBy = s.CreatedBy,
+            late = SprintLate(s),
         };
+
+        /// <summary>
+        /// What the team has forgotten to do with a sprint: "not_started" when its start day has passed and nobody pressed
+        /// Start, "not_completed" when it is running past its last day, "dates_over" when it was never started and its last
+        /// day has passed too. Null when it is on track (or closed).
+        /// </summary>
+        public static string? SprintLate(WorkSprint s, DateOnly? today = null)
+        {
+            var t = today ?? Today;
+            if (s.Status == "planned" && s.StartDate is DateOnly a && a < t)
+                return s.EndDate is DateOnly e && e < t ? "dates_over" : "not_started";
+            if (s.Status == "active" && s.EndDate is DateOnly end && end < t) return "not_completed";
+            return null;
+        }
+
+        /// <summary>The team's velocity: completed points averaged over the last three completed sprints (null before the first).</summary>
+        private async Task<double?> VelocityAsync(CancellationToken ct)
+        {
+            var last = await _db.WorkSprints.AsNoTracking().Where(x => x.Status == "closed" && x.CompletedPoints != null)
+                .OrderByDescending(x => x.ClosedAt).Take(3).Select(x => x.CompletedPoints!.Value).ToListAsync(ct);
+            return last.Count == 0 ? null : Math.Round(last.Average(), 1);
+        }
+
+        /// <summary>A plain warning when a sprint takes on clearly more than the team has been finishing.</summary>
+        public static string? OverCommitWarning(int committed, double? velocity) =>
+            velocity is double v && v > 0 && committed > v * 1.25
+                ? $"This sprint holds {committed} points; the team has been completing about {v:0.#} a sprint. Consider moving some issues back to the backlog."
+                : null;
 
         private static string? Clip(string? s, int n) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().Length > n ? s.Trim()[..n] : s.Trim();
 
@@ -278,10 +307,23 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var open = await _db.WorkSprints.AsNoTracking().Where(s => s.Status != "closed").ToListAsync(ct);
             var closed = await _db.WorkSprints.AsNoTracking().Where(s => s.Status == "closed").OrderByDescending(s => s.ClosedAt).Take(12).ToListAsync(ct);
+            var velocity = await VelocityAsync(ct);
+            var planned = new Dictionary<Guid, int>();
+            foreach (var g in await _db.WorkCards.AsNoTracking().Where(c => c.SprintId != null && !c.Archived && c.Type != "epic")
+                         .GroupBy(c => c.SprintId!.Value).Select(g => new { g.Key, Points = g.Sum(c => c.StoryPoints ?? 0) }).ToListAsync(ct))
+                planned[g.Key] = g.Points;
             return Ok(new
             {
                 open = open.OrderBy(s => s.Status == "active" ? 0 : 1).ThenBy(s => s.StartDate).ThenBy(s => s.CreatedAt).Select(SprintView),
                 closed = closed.Select(SprintView),
+                velocity,
+                // How full each open sprint is against the velocity, so planning can stop at what the team really finishes.
+                load = open.Select(s => new
+                {
+                    id = s.Id,
+                    points = planned.GetValueOrDefault(s.Id),
+                    warning = s.Status == "planned" ? OverCommitWarning(planned.GetValueOrDefault(s.Id), velocity) : null,
+                }),
             });
         }
 
@@ -331,7 +373,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (s.Status != "planned") return BadRequest(new { message = "That sprint has already started." });
             var running = await _db.WorkSprints.AsNoTracking().Where(x => x.Status == "active").Select(x => x.Name).FirstOrDefaultAsync(ct);
             if (running != null) return BadRequest(new { message = $"{running} is still running. Complete it first." });
-            var inSprint = await _db.WorkCards.AsNoTracking().Where(c => c.SprintId == id && !c.Archived).Select(c => new { c.StoryPoints, c.AssigneesJson }).ToListAsync(ct);
+            var inSprint = await _db.WorkCards.AsNoTracking().Where(c => c.SprintId == id && !c.Archived && c.Type != "epic").Select(c => new { c.StoryPoints, c.AssigneesJson }).ToListAsync(ct);
             var issues = inSprint.Select(c => c.StoryPoints).ToList();
             if (issues.Count == 0) return BadRequest(new { message = "Put some issues in the sprint first: drag them in from the backlog." });
             s.Status = "active"; s.StartedAt = DateTime.UtcNow;
@@ -350,7 +392,9 @@ namespace SeemanchalOutreach.Api.Controllers
                     Title = $"{who} started {s.Name}",
                     Body = $"{g.Count()} issue{(g.Count() == 1 ? "" : "s")} in it are yours{(s.EndDate is DateOnly end ? $" · ends {end:d MMM}" : "")}{(string.IsNullOrWhiteSpace(s.Goal) ? "" : $" · Goal: {s.Goal}")}",
                 });
-            return Ok(SprintView(s));
+            var started = SprintView(s);
+            var warning = OverCommitWarning(s.CommittedPoints ?? 0, await VelocityAsync(ct));
+            return Ok(new { sprint = started, warning });
         }
 
         /// <summary>Completes a sprint: done issues stay in it; unfinished ones move to another sprint or back to the backlog.</summary>
@@ -359,13 +403,23 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var s = await _db.WorkSprints.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (s == null) return NotFound(new { message = "That sprint isn't here any more." });
-            if (s.Status != "active") return BadRequest(new { message = "Only the running sprint can be completed." });
+            // A sprint nobody started can still be closed once its first day has passed, so its history counts.
+            var neverStarted = s.Status == "planned" && s.StartDate is DateOnly first && first <= Today;
+            if (s.Status != "active" && !neverStarted) return BadRequest(new { message = "Only the running sprint, or one whose start day has passed, can be completed." });
             if (d.MoveTo != null && (d.MoveTo == id || !await _db.WorkSprints.AnyAsync(x => x.Id == d.MoveTo && x.Status == "planned", ct)))
                 return BadRequest(new { message = "Choose a sprint that hasn't started, or the backlog." });
             var issues = await _db.WorkCards.Where(c => c.SprintId == id && !c.Archived).ToListAsync(ct);
-            var done = issues.Where(c => c.Status == "done").ToList();
-            var left = issues.Where(c => c.Status != "done").ToList();
+            var done = issues.Where(c => c.Status == "done" && c.Type != "epic").ToList();
+            // Epics sat in a sprint by mistake: they leave with it, back to the backlog, and never count as done work.
+            foreach (var e in issues.Where(c => c.Type == "epic")) e.SprintId = null;
+            var left = issues.Where(c => c.Status != "done" && c.Type != "epic").ToList();
             foreach (var c in left) { c.SprintId = d.MoveTo; c.UpdatedAt = DateTime.UtcNow; Note(c.Id, d.MoveTo == null ? $"not finished in {s.Name}: back to the backlog" : $"not finished in {s.Name}: moved to the next sprint"); }
+            if (neverStarted)
+            {
+                // What it held is what it committed to; it started on its planned day.
+                s.CommittedPoints ??= issues.Where(c => c.Type != "epic").Sum(c => c.StoryPoints ?? 0);
+                s.StartedAt ??= s.StartDate!.Value.ToDateTime(TimeOnly.MinValue).AddHours(-5.5);
+            }
             s.Status = "closed"; s.ClosedAt = DateTime.UtcNow;
             s.CompletedIssues = done.Count; s.CompletedPoints = done.Sum(c => c.StoryPoints ?? 0);
             await _db.SaveChangesAsync(ct);
@@ -427,7 +481,7 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var s = await _db.WorkSprints.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
             if (s == null) return NotFound(new { message = "That sprint isn't here any more." });
-            var issues = await _db.WorkCards.AsNoTracking().Where(c => c.SprintId == id && !c.Archived)
+            var issues = await _db.WorkCards.AsNoTracking().Where(c => c.SprintId == id && !c.Archived && c.Type != "epic")
                 .Select(c => new { c.Status, c.StoryPoints, c.DoneAt, c.Type }).ToListAsync(ct);
             var start = s.StartDate ?? Today;
             var end = s.EndDate ?? start.AddDays(13);
@@ -444,6 +498,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 byType = issues.GroupBy(i => i.Type).Select(g => new { type = g.Key, issues = g.Count() }),
                 noPoints = issues.Count(i => i.StoryPoints == null && i.Type != "subtask"),
                 velocity = closed.AsEnumerable().Reverse(),
+                averageVelocity = await VelocityAsync(ct),
+                late = SprintLate(s),
             });
         }
     }

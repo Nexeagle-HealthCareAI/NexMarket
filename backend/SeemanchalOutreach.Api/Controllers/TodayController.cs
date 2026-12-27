@@ -164,6 +164,25 @@ namespace SeemanchalOutreach.Api.Controllers
                         Names(toPublish, toPublish.Count), "Website", "/admin/website", "Publish", "info", toPublish.Count));
             }
 
+            // The sprint rhythm: a sprint whose start day passed without Start, or that runs past its last day, is easy to
+            // forget, and then the board has no velocity. Shown to whoever can run the Team board.
+            if (await LevelAsync(Pages.Work) >= Pages.Edit)
+            {
+                var open = await _db.WorkSprints.AsNoTracking().Where(x => x.Status != "closed").ToListAsync(ct);
+                foreach (var sp in open)
+                {
+                    var late = WorkBoardController.SprintLate(sp, today);
+                    if (late == null) continue;
+                    var (title, what, action) = late switch
+                    {
+                        "not_completed" => ($"{sp.Name} ended on {sp.EndDate:d MMM}", "Complete it: done issues stay, the rest move to the next sprint or the backlog.", "Complete"),
+                        "dates_over" => ($"{sp.Name} was never started and its dates are over", "Complete it so its work counts, then start the next sprint.", "Complete"),
+                        _ => ($"{sp.Name} should have started on {sp.StartDate:d MMM}", "Start it so the board counts its work.", "Start"),
+                    };
+                    items.Add(new("sprint", title, what, "Team board", "/admin/work?v=backlog", action, "warn", 1));
+                }
+            }
+
             var order = new Dictionary<string, int> { ["bad"] = 0, ["warn"] = 1, ["info"] = 2 };
             items = items.OrderBy(i => order.GetValueOrDefault(i.Tone, 3)).ToList();
             return Ok(new { name, today = today.ToString("yyyy-MM-dd"), items, kpis });

@@ -126,11 +126,26 @@ namespace SeemanchalOutreach.Api.Controllers
 
         /// <summary>Everything the board page shows: cards (done ones from the last 30 days unless asked for more), people, labels, projects and the numbers on top.</summary>
         [HttpGet]
-        public async Task<IActionResult> Board([FromQuery] bool archived, CancellationToken ct)
+        public async Task<IActionResult> Board([FromQuery] bool archived, [FromQuery] string? sprint, CancellationToken ct)
         {
             var since = DateTime.UtcNow.AddDays(-30);
             var q = _db.WorkCards.AsNoTracking().Where(c => c.Archived == archived);
-            if (!archived) q = q.Where(c => c.Status != "done" || c.DoneAt > since);
+            // Only one sprint's cards: "current" (the running one, else the next planned one), "backlog", or a sprint's id.
+            if (!string.IsNullOrWhiteSpace(sprint))
+            {
+                Guid? sid = null;
+                if (sprint.Equals("backlog", StringComparison.OrdinalIgnoreCase)) q = q.Where(c => c.SprintId == null);
+                else
+                {
+                    if (sprint.Equals("current", StringComparison.OrdinalIgnoreCase))
+                        sid = await _db.WorkSprints.AsNoTracking().Where(x => x.Status != "closed")
+                            .OrderBy(x => x.Status == "active" ? 0 : 1).ThenBy(x => x.StartDate).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+                    else if (Guid.TryParse(sprint, out var g)) sid = g;
+                    else return BadRequest(new { message = "sprint is current, backlog or a sprint's id." });
+                    q = q.Where(c => c.SprintId == sid);
+                }
+            }
+            if (!archived && string.IsNullOrWhiteSpace(sprint)) q = q.Where(c => c.Status != "done" || c.DoneAt > since);
             var cards = await q.OrderBy(c => c.Order).Take(2000).ToListAsync(ct);
             var family = await FamilyAsync(cards, ct);
             var people = await _db.Agents.AsNoTracking().Where(a => a.IsActive && a.Role != "field_rep").OrderBy(a => a.Name)

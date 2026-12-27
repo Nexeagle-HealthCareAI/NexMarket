@@ -729,8 +729,8 @@ namespace SeemanchalOutreach.Api.Services
                     ("status", P("string", "Where it stands.", "idea", "planned", "doing", "done", "dropped")), ("owner", P("string", "Who owns it."))), false),
 
             // ── Team ──
-            new("work_board", "Work board", "The team's work board: cards by status, owner and due date.",
-                "GET", "/api/v1/work", S(None), true),
+            new("work_board", "Work board", "The team's work board: cards by status, owner and due date. Give sprint to read only one sprint's cards (all of them, done ones too), which keeps the answer short.",
+                "GET", "/api/v1/work", S(None, ("sprint", P("string", "current (the running sprint, else the next planned one), backlog, or a sprint's id from work_sprints."))), true),
             new("work_card_create", "Add a work card", "Adds a card to the team's work board: an epic, story, task or subtask, with owner, dates, story points, acceptance criteria, the sprint and the card it sits under. Agile: epics hold stories, stories hold tasks.",
                 "POST", "/api/v1/work/cards", S(new[] { "title" }, ("title", P("string", "What needs doing.")), ("description", P("string", "Details.")),
                     ("status", P("string", "Column.", "idea", "todo", "doing", "review", "done")),
@@ -738,37 +738,41 @@ namespace SeemanchalOutreach.Api.Services
                     ("assignees", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "User ids (agentId from work_board people), e.g. DMS-1001 for Talha Alam, admin for System Administrator." }),
                     ("type", P("string", "Issue type.", "epic", "feature", "story", "task", "bug", "subtask")),
                     ("parentId", P("string", "The epic, feature or story it sits under (card id).")),
-                    ("sprintId", P("string", "The sprint it is in (id from work_sprints).")),
+                    ("sprintId", P("string", "The sprint it is in (id from work_sprints), or backlog to take it out of every sprint.")),
                     ("storyPoints", P("integer", "Story points (1, 2, 3, 5, 8, 13).")), ("estimate", P("string", "Time estimate, e.g. 2h, 1d.")),
                     ("acceptance", P("string", "Acceptance criteria: how the team knows it is done.")),
                     ("project", P("string", "Project name, to group cards.")), ("link", P("string", "A link for the card.")),
                     ("repeat", P("string", "Comes back by itself once done.", "none", "daily", "weekdays", "weekly", "monthly")),
-                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false),
+                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false, Body: a => BacklogSprint(a, "sprintId")),
             new("work_card_update", "Change a work card", "Changes a card's fields (only those given). To move it to another column use work_card_move.",
                 "PUT", "/api/v1/work/cards/{id}", S(new[] { "id" }, Id("card"), ("title", P("string", "What needs doing.")), ("description", P("string", "Details.")),
                     ("priority", P("string", "Priority.", "low", "normal", "high", "urgent")), ("dueDate", P("string", "yyyy-MM-dd.")), ("startDate", P("string", "yyyy-MM-dd.")),
                     ("assignees", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "User ids (agentId from work_board people), e.g. DMS-1001 for Talha Alam, admin for System Administrator." }),
                     ("type", P("string", "Issue type.", "epic", "feature", "story", "task", "bug", "subtask")),
                     ("parentId", P("string", "The epic, feature or story it sits under (card id).")),
-                    ("sprintId", P("string", "The sprint it is in (id from work_sprints).")),
+                    ("sprintId", P("string", "The sprint it is in (id from work_sprints), or backlog to take it out of every sprint.")),
                     ("storyPoints", P("integer", "Story points (1, 2, 3, 5, 8, 13).")), ("estimate", P("string", "Time estimate, e.g. 2h, 1d.")),
                     ("acceptance", P("string", "Acceptance criteria: how the team knows it is done.")),
                     ("project", P("string", "Project name, to group cards.")), ("link", P("string", "A link for the card.")),
                     ("repeat", P("string", "Comes back by itself once done.", "none", "daily", "weekdays", "weekly", "monthly")),
-                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false),
+                    ("labels", new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Labels." })), false, Body: a => BacklogSprint(a, "sprintId")),
             new("work_card_get", "Read a work card", "One card with its comments, checklist and sub-cards.",
                 "GET", "/api/v1/work/cards/{id}", S(new[] { "id" }, Id("card")), true),
             new("work_card_move", "Move a work card", "Moves a card to another column: idea, todo, doing, review (Check) or done.",
                 "POST", "/api/v1/work/cards/{id}/move", S(new[] { "id", "status" }, Id("card"), ("status", P("string", "Column.", "idea", "todo", "doing", "review", "done"))), false),
             new("work_card_comment", "Comment on a work card", "Adds a comment to a card (progress notes, blockers, links).",
                 "POST", "/api/v1/work/cards/{id}/comments", S(new[] { "id", "text" }, Id("card"), ("text", P("string", "The comment."))), false),
-            new("work_sprints", "Sprints", "Every open sprint and the last closed ones, with what is in each and how far it has got.",
+            new("work_sprints", "Sprints", "Every open sprint and the last closed ones, with how far each has got, late (a sprint not started on its day or running past its end), the team's velocity (completed points, average of the last three sprints) and how full each open sprint is against it.",
                 "GET", "/api/v1/work/sprints", S(None), true),
             new("work_sprint_create", "Plan a sprint", "Makes a sprint (two weeks after the last one unless dates are given). Put cards in it with work_card_update sprintId, then start it.",
                 "POST", "/api/v1/work/sprints", S(None, ("name", P("string", "Name, e.g. Sprint 1: Brand Studio live.")), ("goal", P("string", "The sprint goal in one or two sentences.")),
                     ("startDate", P("string", "yyyy-MM-dd.")), ("endDate", P("string", "yyyy-MM-dd."))), false),
-            new("work_sprint_start", "Start a sprint", "Starts a sprint: only one runs at a time; what is in it now is what the team commits to.",
+            new("work_sprint_start", "Start a sprint", "Starts a sprint on its start day: only one runs at a time; what is in it now is what the team commits to. The answer carries a warning when it holds clearly more points than the team's velocity.",
                 "POST", "/api/v1/work/sprints/{id}/start", S(new[] { "id" }, Id("sprint")), false),
+            new("work_sprint_complete", "Complete a sprint", "Closes a sprint at its end: done issues stay in it and count as its completed points (the team's velocity); unfinished ones move to moveTo, another sprint that hasn't started, or back to the backlog. Also closes a sprint nobody started once its start day has passed, so its work still counts. Do it at the sprint review, after showing the user what is done and what moves.",
+                "POST", "/api/v1/work/sprints/{id}/complete", S(new[] { "id" }, Id("sprint"),
+                    ("moveTo", P("string", "Where unfinished issues go: a planned sprint's id, or backlog (the default)."))), false,
+                Body: a => { if (a["moveTo"] is JsonNode n && n.ToString().Trim() is var v && (v == "" || v.Equals("backlog", StringComparison.OrdinalIgnoreCase))) a.Remove("moveTo"); return a; }),
             new("work_sprint_report", "Sprint report", "How a sprint is going or went: committed and done points, what is left, by person.",
                 "GET", "/api/v1/work/sprints/{id}/report", S(new[] { "id" }, Id("sprint")), true),
             new("work_docs", "Team plans and documents", "Plans and documents on the Team board (titles, previews, the card each plans).",
@@ -807,6 +811,14 @@ namespace SeemanchalOutreach.Api.Services
                 ["openWorldHint"] = t.OpenWorld,
             },
         };
+
+        /// <summary>Lets Claude say "backlog" (or leave it empty) for a card's sprint; the API takes the empty id for that.</summary>
+        private static JsonNode BacklogSprint(JsonObject a, string field)
+        {
+            if (a[field] is JsonNode n && n.ToString().Trim() is var v && (v == "" || v.Equals("backlog", StringComparison.OrdinalIgnoreCase)))
+                a[field] = Guid.Empty.ToString();
+            return a;
+        }
 
         /// <summary>The HTTP call for a tool: the path with its {names} filled in, query for reads, JSON body for the rest.</summary>
         public static (string Method, string PathAndQuery, string? Body, string? Error) Build(McpTool t, JsonObject? args)

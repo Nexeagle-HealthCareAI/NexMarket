@@ -47,6 +47,8 @@ export const duration = (m?: number | null) => {
 export interface Sprint {
   id: string; name: string; goal?: string | null; startDate?: string | null; endDate?: string | null; status: 'planned' | 'active' | 'closed';
   committedPoints?: number | null; completedPoints?: number | null; completedIssues?: number | null; startedAt?: string | null; closedAt?: string | null;
+  /** What has been forgotten: not started on its day, running past its end, or never started and its dates over. */
+  late?: 'not_started' | 'not_completed' | 'dates_over' | null;
 }
 export interface Rollup { total: number; done: number; points: number; pointsDone: number }
 export interface DocRow {

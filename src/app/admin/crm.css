@@ -3433,6 +3433,8 @@ button.ws-media-card:hover, button.ws-media-card:focus-visible { border-color: v
 .wk-bl-sec.is-over { border-color: var(--accent); background: #f4f9ff; }
 .wk-bl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .wk-bl-head .sp-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.wk-bl-late { flex-basis: 100%; margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; font-size: 13px; background: var(--warn-soft); color: var(--warn-ink); }
+.wk-bl-late.is-info { background: var(--accent-soft); color: var(--accent-ink); }
 .wk-bl-goal { margin: 0; font-size: 13px; color: #344054; }
 .wk-bl-list { display: flex; flex-direction: column; }
 .wk-bl-empty { margin: 4px 0; padding: 12px; border: 1px dashed #d6dbe4; border-radius: 8px; color: var(--text-2); font-size: 13px; text-align: center; }

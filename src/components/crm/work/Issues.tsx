@@ -257,6 +257,8 @@ export function Backlog({ board, openCard, toast, reload, onCreate }: {
   board: BoardRes; openCard: (id: string) => void; toast: (m: string) => void; reload: () => void; onCreate: (start: Partial<NewIssue>) => void;
 }) {
   const [sprints, setSprints] = useState<Sprint[] | null>(null);
+  const [velocity, setVelocity] = useState<number | null>(null);
+  const [warn, setWarn] = useState<Record<string, string>>({});
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
   const [edit, setEdit] = useState<Sprint | null>(null);
@@ -264,7 +266,11 @@ export function Backlog({ board, openCard, toast, reload, onCreate }: {
   const [epic, setEpic] = useState('');
   const [q, setQ] = useState('');
   const load = useCallback(async () => {
-    try { setSprints((await crm.get<{ open: Sprint[] }>('/api/v1/work/sprints')).open); } catch (e) { toast(friendlyError(e)); setSprints([]); }
+    try {
+      const r = await crm.get<{ open: Sprint[]; velocity?: number | null; load?: { id: string; points: number; warning?: string | null }[] }>('/api/v1/work/sprints');
+      setSprints(r.open); setVelocity(r.velocity ?? null);
+      setWarn(Object.fromEntries((r.load ?? []).filter((l) => l.warning).map((l) => [l.id, l.warning as string])));
+    } catch (e) { toast(friendlyError(e)); setSprints([]); }
   }, [toast]);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
   useLiveEvents(useCallback((e) => { if (e.kind === 'work') void load(); }, [load]));
@@ -312,7 +318,10 @@ export function Backlog({ board, openCard, toast, reload, onCreate }: {
     catch (e) { toast(friendlyError(e)); }
   };
   const start = async (sp: Sprint) => {
-    try { await crm.post(`/api/v1/work/sprints/${sp.id}/start`); void load(); reload(); toast(`${sp.name} started. The board shows its issues.`); }
+    try {
+      const r = await crm.post<{ warning?: string | null }>(`/api/v1/work/sprints/${sp.id}/start`);
+      void load(); reload(); toast(r?.warning ? `${sp.name} started. ${r.warning}` : `${sp.name} started. The board shows its issues.`);
+    }
     catch (e) { toast(friendlyError(e)); }
   };
 
@@ -333,12 +342,23 @@ export function Backlog({ board, openCard, toast, reload, onCreate }: {
               <span className="sp-actions">
                 <button type="button" className="wk-icon-btn" aria-label={`Edit ${sp.name}`} title="Name, goal and dates" onClick={() => setEdit(sp)}><Pencil size={14} aria-hidden /></button>
                 {sp.status === 'planned' && <button type="button" className="crm-btn is-sm" disabled={sprints.some((x) => x.status === 'active')} title={sprints.some((x) => x.status === 'active') ? 'Complete the running sprint first' : undefined} onClick={() => void start(sp)}><Play size={13} aria-hidden /> Start sprint</button>}
-                {sp.status === 'active' && <button type="button" className="crm-btn is-sm" onClick={() => setClosing(sp)}><Flag size={13} aria-hidden /> Complete sprint</button>}
+                {(sp.status === 'active' || sp.late === 'not_started' || sp.late === 'dates_over') && (
+                  <button type="button" className={`crm-btn is-sm${sp.status === 'planned' ? ' is-secondary' : ''}`} onClick={() => setClosing(sp)}
+                    title={sp.status === 'planned' ? 'Close it without starting: what is done counts, the rest moves on' : undefined}><Flag size={13} aria-hidden /> Complete sprint</button>
+                )}
               </span>
+              {sp.late && (
+                <p className="wk-bl-late" role="status">
+                  {sp.late === 'not_started' && `Its start day (${fmtDay(sp.startDate)}) has passed. Start it so the board counts its work.`}
+                  {sp.late === 'not_completed' && `Its last day (${fmtDay(sp.endDate)}) has passed. Complete it: done issues stay, the rest move on.`}
+                  {sp.late === 'dates_over' && 'It was never started and its dates are over. Complete it so its done work counts toward velocity.'}
+                </p>
+              )}
+              {sp.status === 'planned' && warn[sp.id] && <p className="wk-bl-late is-info" role="status">{warn[sp.id]}</p>}
             </>
           ) : (
             <>
-              <strong>Backlog</strong><span className="crm-sub">{rows.length} issue{rows.length === 1 ? '' : 's'} · {pts(rows)} points</span>
+              <strong>Backlog</strong><span className="crm-sub">{rows.length} issue{rows.length === 1 ? '' : 's'} · {pts(rows)} points{velocity != null ? ` · team velocity ${velocity} points a sprint` : ' · velocity shows after the first completed sprint'}</span>
               <span className="sp-actions"><button type="button" className="crm-btn is-secondary is-sm" onClick={() => void newSprint()}><Plus size={13} aria-hidden /> Create sprint</button></span>
             </>
           )}
@@ -379,7 +399,7 @@ export function Backlog({ board, openCard, toast, reload, onCreate }: {
       {sprints.map((sp) => list(sp))}
       {list(null)}
       {edit && <SprintForm sprint={edit} onClose={() => setEdit(null)} toast={toast} onSaved={() => { setEdit(null); void load(); reload(); }} />}
-      {closing && <CompleteSprint sprint={closing} next={sprints.filter((x) => x.status === 'planned')} open={inSprint(closing.id).filter((c) => c.status !== 'done').length}
+      {closing && <CompleteSprint sprint={closing} next={sprints.filter((x) => x.status === 'planned' && x.id !== closing.id)} open={inSprint(closing.id).filter((c) => c.status !== 'done').length}
         done={inSprint(closing.id).filter((c) => c.status === 'done').length} onClose={() => setClosing(null)} toast={toast} onDone={() => { setClosing(null); void load(); reload(); }} />}
     </div>
   );
@@ -520,6 +540,7 @@ interface Report {
   sprint: Sprint; burndown: { day: string; remaining: number | null; ideal: number }[];
   byStatus: { status: Status; issues: number; points: number }[]; byType: { type: IssueType; issues: number }[]; noPoints: number;
   velocity: { name: string; committed: number; completed: number }[];
+  averageVelocity?: number | null;
 }
 
 /** A sprint's burndown (points left each day against the ideal line), what is in it, and the team's velocity. */
@@ -566,7 +587,7 @@ export function Reports({ board, toast }: { board: BoardRes; toast: (m: string) 
             <div className="wk-rep-types">{r.byType.map((t) => <span key={t.type} className="wk-chip"><TypeIcon type={t.type} size={14} /> {t.issues} {TYPE_META[t.type].label.toLowerCase()}{t.issues === 1 ? '' : 's'}</span>)}</div>
           </section>
           <section className="crm-card wk-span2">
-            <h3 className="wk-rep-h">Velocity <span className="crm-sub">points committed and completed in each finished sprint</span></h3>
+            <h3 className="wk-rep-h">Velocity <span className="crm-sub">points committed and completed in each finished sprint{r.averageVelocity != null ? ` · about ${r.averageVelocity} a sprint (last three)` : ''}</span></h3>
             {r.velocity.length === 0 ? <p className="crm-sub">Shown once a sprint has been completed.</p> : <Velocity data={r.velocity} />}
           </section>
         </div>
