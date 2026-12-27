@@ -266,79 +266,87 @@ namespace SeemanchalOutreach.Api.Controllers
 
         // ─── NexEagle standard templates ───
         /// <summary>The NexEagle set, written for hospitals in Hindi, with this hospital's name filled in.</summary>
-        public static List<(WaTemplateDto T, string? Use)> Pack(string hospital)
+        public static List<(WaTemplateDto T, string? Use)> Pack(string hospital, PracticeProfile? names = null)
         {
             var h = hospital.Length > 60 ? hospital[..60] : hospital;
+            // The doctor is the headline and the voice; the hospital stays as the address. Without a doctor's name, the hospital.
+            var doctor = (names?.DoctorName ?? "").Trim();
+            var title = (names?.DoctorTitle ?? "").Trim();
+            var head = doctor.Length == 0 ? h : (title.Length > 0 && doctor.Length + title.Length + 2 <= 60 ? doctor + ", " + title : doctor);
+            if (head.Length > 60) head = head[..60];
+            var team = doctor.Length > 0 ? doctor + " की टीम" : h + " टीम";
+            var visit = doctor.Length > 0 ? doctor + " से मिलने" : h;
+            var who = doctor.Length > 0 ? doctor : h;
             const string stop = "संदेश बंद करने के लिए STOP लिखें";
             return new()
             {
                 (new WaTemplateDto
                 {
-                    Name = "nx_lead_followup", Category = "UTILITY",
+                    Name = "nx_lead_followup", Category = "UTILITY", Header = head,
                     Body = "नमस्ते {{1}}, {{2}} से संपर्क करने के लिए धन्यवाद। क्या आप डॉक्टर से मिलने का समय तय करना चाहेंगे? इस संदेश का जवाब दें, हमारी टीम आपकी मदद करेगी।",
                     Examples = new() { "रीना", h },
                 }, "lead_followup"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_doctor_availability", Category = "MARKETING", Header = h, Footer = stop,
+                    Name = "nx_doctor_availability", Category = "MARKETING", Header = head, Footer = stop,
                     Body = "नमस्ते {{1}},\n{{2}} ({{3}}) {{4}} को {{5}} OPD में उपलब्ध रहेंगे।\n{{6}}\nअपॉइंटमेंट के लिए इसी नंबर पर जवाब दें।",
                     Examples = new() { "रीना", "डॉ. अहमद", "हड्डी रोग", "12 नवंबर", "सुबह 10 से दोपहर 2 बजे तक", "पुरानी रिपोर्ट साथ लाएं।" },
                 }, "doctor_availability"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_schedule_change", Category = "MARKETING", Header = h, Footer = stop,
+                    Name = "nx_schedule_change", Category = "MARKETING", Header = head, Footer = stop,
                     Body = "नमस्ते {{1}},\n{{2}} ({{3}}) के OPD समय में बदलाव: {{4}}\nकिसी भी जानकारी के लिए इसी नंबर पर जवाब दें।",
                     Examples = new() { "रीना", "डॉ. अहमद", "हड्डी रोग", "इस शनिवार OPD बंद रहेगा" },
                 }, "schedule_change"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_camp_invite", Category = "MARKETING", Header = h, Footer = stop,
+                    Name = "nx_camp_invite", Category = "MARKETING", Header = head, Footer = stop,
                     Body = "नमस्ते {{1}},\n{{2}} में {{3}} को निःशुल्क स्वास्थ्य शिविर लगाया जा रहा है।\n{{4}}\nअपने परिवार और पड़ोसियों को भी बताएं।",
                     Examples = new() { "रीना", "कसबा पंचायत भवन", "12 नवंबर", "सुबह 9 से दोपहर 2 बजे तक, BP और शुगर जांच मुफ़्त।" },
                 }, "camp_invite"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_general_update", Category = "MARKETING", Header = h, Footer = stop,
-                    Body = "नमस्ते {{1}},\n{{2}}\nधन्यवाद, " + h + " टीम",
+                    Name = "nx_general_update", Category = "MARKETING", Header = head, Footer = stop,
+                    Body = "नमस्ते {{1}},\n{{2}}\nधन्यवाद, " + team,
                     Examples = new() { "रीना", "अब अस्पताल में 24 घंटे इमरजेंसी सेवा उपलब्ध है।" },
                 }, "general_update"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_form_thanks", Category = "UTILITY",
+                    Name = "nx_form_thanks", Category = "UTILITY", Header = head,
                     Body = "नमस्ते {{1}}, {{2}} का फ़ॉर्म भरने के लिए धन्यवाद। हमारी टीम जल्द ही आपको कॉल करेगी। डॉक्टर से मिलने का समय तय करने के लिए इसी संदेश का जवाब दें।",
                     Examples = new() { "रीना", h },
                 }, "form_welcome"),
                 (new WaTemplateDto
                 {
                     // Wishes on festivals and days, a health tip, a thank-you: any warm message, written when sending.
-                    Name = "nx_wishes", Category = "MARKETING", Footer = stop,
-                    Body = "प्रिय {{1}},\n{{2}}\nआप और आपका परिवार सदा स्वस्थ रहें, यही हमारी कामना है। - " + h,
+                    Name = "nx_wishes", Category = "MARKETING", Header = head, Footer = stop,
+                    Body = "प्रिय {{1}},\n{{2}}\nआप और आपका परिवार सदा स्वस्थ रहें, यही हमारी कामना है। - " + who,
                     Examples = new() { "रीना जी", "दीपावली की हार्दिक शुभकामनाएँ! 🪔" },
                 }, null),
                 (new WaTemplateDto
                 {
-                    Name = "nx_camp_token", Category = "UTILITY",
+                    Name = "nx_camp_token", Category = "UTILITY", Header = head,
                     // A booking confirmation, nothing promotional ("free" made Meta call the first version marketing).
-                    Body = "नमस्ते {{1}}, आपकी बुकिंग पक्की हो गई है।\nशिविर: {{2}}\nतारीख और समय: {{3}}\nजगह: {{4}}\nटोकन नंबर: {{5}}\nशिविर में यह टोकन नंबर बताएं और पुरानी रिपोर्ट व दवाइयाँ साथ लाएं। - " + h,
+                    Body = "नमस्ते {{1}}, आपकी बुकिंग पक्की हो गई है।\nशिविर: {{2}}\nतारीख और समय: {{3}}\nजगह: {{4}}\nटोकन नंबर: {{5}}\nशिविर में यह टोकन नंबर बताएं और पुरानी रिपोर्ट व दवाइयाँ साथ लाएं। - " + team,
                     Examples = new() { "रीना", "हड्डी और जोड़ जांच", "29 नवंबर, सुबह 9 से 2 बजे", "पंचायत भवन, कसबा", "87" },
                 }, "camp_booked"),
                 (new WaTemplateDto
                 {
                     // Sent by hand to someone who came for a visit, never in bulk and never only to happy patients (Google's rules).
-                    Name = "nx_review_request", Category = "MARKETING", Footer = stop,
-                    Body = "नमस्ते {{1}} जी, " + h + " आने के लिए धन्यवाद। अगर आप चाहें, तो {{2}} के बारे में अपना अनुभव Google पर लिख सकते हैं, इस लिंक पर: {{3}} इससे इलाके के दूसरे लोगों को जानकारी मिलती है।",
+                    Name = "nx_review_request", Category = "MARKETING", Header = head, Footer = stop,
+                    Body = "नमस्ते {{1}} जी, " + visit + " आने के लिए धन्यवाद। अगर आप चाहें, तो {{2}} के बारे में अपना अनुभव Google पर लिख सकते हैं, इस लिंक पर: {{3}} इससे इलाके के दूसरे लोगों को जानकारी मिलती है।",
                     Examples = new() { "रीना", "डॉ. अहमद", "https://g.page/r/example/review" },
                 }, "review_request"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_appointment_confirm", Category = "UTILITY",
+                    Name = "nx_appointment_confirm", Category = "UTILITY", Header = head,
                     Body = "नमस्ते {{1}}, " + h + " में आपका अपॉइंटमेंट {{2}} को {{3}} बजे {{4}} के साथ तय है। कृपया पुरानी रिपोर्ट और पर्चे साथ लाएं।",
                     Examples = new() { "रीना", "12 नवंबर", "11", "डॉ. अहमद" },
                 }, "visit_reminder"),
                 (new WaTemplateDto
                 {
                     // A visit away from the hospital (Dr Noori's Friday OPD in Kishanganj): the place is a value, not the hospital's name.
-                    Name = "nx_visit_place", Category = "UTILITY",
+                    Name = "nx_visit_place", Category = "UTILITY", Header = head,
                     Body = "नमस्ते {{1}}, आपका अपॉइंटमेंट {{2}} को {{3}} बजे {{4}} के साथ तय है।\nजगह: {{5}}\nकृपया पुरानी रिपोर्ट और पर्चे साथ लाएं।",
                     Examples = new() { "रीना", "शुक्रवार, 25 दिसंबर", "2 से 6", "डॉ. अहमद", "सरकार मेडिकल, मारवाड़ी कॉलेज रोड, किशनगंज" },
                 }, "visit_reminder_place"),
@@ -346,8 +354,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     // The morning after a booked day when the desk didn't mark them as arrived. The button starts the booking chat,
                     // and a new day moves the same 1HMS booking.
-                    Name = "nx_missed_visit", Category = "UTILITY",
-                    Body = "नमस्ते {{1}}, {{2}} को {{3}} के साथ आपका अपॉइंटमेंट था, पर आप नहीं आ पाए। कोई बात नहीं, नया दिन तय करने के लिए नीचे बटन दबाएँ या इसी नंबर पर दिन लिखकर भेजें। - " + h,
+                    Name = "nx_missed_visit", Category = "UTILITY", Header = head,
+                    Body = "नमस्ते {{1}}, {{2}} को {{3}} के साथ आपका अपॉइंटमेंट था, पर आप नहीं आ पाए। कोई बात नहीं, नया दिन तय करने के लिए नीचे बटन दबाएँ या इसी नंबर पर दिन लिखकर भेजें। - " + team,
                     Buttons = new() { new WaTemplateButton { Type = "QUICK_REPLY", Text = "नया दिन चुनें" } },
                     Examples = new() { "रीना", "शनिवार, 20 दिसंबर", "डॉ. अहमद" },
                 }, "missed_visit"),
@@ -355,8 +363,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     // The evening after a visit, to everyone who came. Every answer gets the review link alike (Google's rules);
                     // "अच्छा नहीं" also puts them on the call-back list.
-                    Name = "nx_visit_feedback", Category = "UTILITY",
-                    Body = "नमस्ते {{1}}, आज " + h + " आने के लिए धन्यवाद। आपका अनुभव कैसा रहा? नीचे एक बटन दबाकर बताएँ।",
+                    Name = "nx_visit_feedback", Category = "UTILITY", Header = head,
+                    Body = "नमस्ते {{1}}, आज " + visit + " आने के लिए धन्यवाद। आपका अनुभव कैसा रहा? नीचे एक बटन दबाकर बताएँ।",
                     Buttons = new()
                     {
                         new WaTemplateButton { Type = "QUICK_REPLY", Text = "अच्छा रहा" },
@@ -369,8 +377,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 {
                     // Two days before the date the doctor asked them back. Never names the problem. The first button starts
                     // the booking chat; "अभी नहीं" stops the recalls for this follow-up.
-                    Name = "nx_follow_up", Category = "UTILITY",
-                    Body = "नमस्ते {{1}}, {{2}} ने आपको {{3}} के आस-पास फ़ॉलो-अप विज़िट के लिए बुलाया था। कौन-सा दिन ठीक रहेगा? नीचे बटन दबाकर दिन चुनें या इसी नंबर पर लिख दें। - " + h,
+                    Name = "nx_follow_up", Category = "UTILITY", Header = head,
+                    Body = "नमस्ते {{1}}, {{2}} ने आपको {{3}} के आस-पास फ़ॉलो-अप विज़िट के लिए बुलाया था। कौन-सा दिन ठीक रहेगा? नीचे बटन दबाकर दिन चुनें या इसी नंबर पर लिख दें। - " + team,
                     Buttons = new()
                     {
                         new WaTemplateButton { Type = "QUICK_REPLY", Text = "दिन चुनें" },
@@ -380,8 +388,8 @@ namespace SeemanchalOutreach.Api.Controllers
                 }, "follow_up"),
                 (new WaTemplateDto
                 {
-                    Name = "nx_referral_update", Category = "UTILITY",
-                    Body = "नमस्ते {{1}}, आपके द्वारा भेजे गए मरीज़ {{2}} की स्थिति: {{3}}। भरोसे के लिए धन्यवाद, " + h + "।",
+                    Name = "nx_referral_update", Category = "UTILITY", Header = head,
+                    Body = "नमस्ते {{1}}, आपके द्वारा भेजे गए मरीज़ {{2}} की स्थिति: {{3}}। भरोसे के लिए धन्यवाद, " + team + "।",
                     Examples = new() { "सुनीता जी", "राम कुमार", "भर्ती हो गए हैं" },
                 }, null),
             };
@@ -392,7 +400,7 @@ namespace SeemanchalOutreach.Api.Controllers
         {
             var cfg = _outbox.Config;
             var (list, _) = await FetchAsync(ct);
-            return Ok(Pack(cfg.HospitalName).Select(p => new
+            return Ok(Pack(cfg.HospitalName, PracticeProfile.Load(_settings)).Select(p => new
             {
                 p.T.Name, p.T.Category, p.T.Header, p.T.Body, p.T.Footer, p.T.Examples, use = p.Use,
                 installed = list?.FirstOrDefault(x => x.Name == p.T.Name && x.Language == p.T.Language)?.Status,
@@ -413,7 +421,7 @@ namespace SeemanchalOutreach.Api.Controllers
             if (existing == null) return BadRequest(new { message = error });
             var results = new List<object>();
             var uses = new Dictionary<string, string?>();
-            foreach (var (t, use) in Pack(cfg.HospitalName))
+            foreach (var (t, use) in Pack(cfg.HospitalName, PracticeProfile.Load(_settings)))
             {
                 var have = existing.FirstOrDefault(x => x.Name == t.Name && x.Language == t.Language);
                 string outcome;

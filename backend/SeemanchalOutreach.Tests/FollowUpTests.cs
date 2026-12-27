@@ -79,6 +79,25 @@ namespace SeemanchalOutreach.Tests
                 foreach (var b in t.Buttons ?? new())
                     Assert.Matches(@"^[\p{L}\p{M}\p{N} .,?!'’-]{1,25}$", b.Text ?? "");
         }
+
+        /// <summary>The doctor is every template's headline; the hospital only names the place.</summary>
+        [Fact]
+        public void Pack_puts_the_doctor_on_top()
+        {
+            var names = new PracticeProfile { DoctorName = "Dr Md Taquedis Noori", DoctorTitle = "MCh Urologist", HospitalName = "Glisan Akbari Super Speciality Hospital" };
+            var pack = WhatsAppTemplatesController.Pack("Glisan Akbari Super Speciality Hospital", names);
+            foreach (var (t, _) in pack)
+            {
+                Assert.Equal("Dr Md Taquedis Noori, MCh Urologist", t.Header);
+                Assert.True(t.Header!.Length <= 60);
+            }
+            var feedback = pack.Single(p => p.T.Name == "nx_visit_feedback").T.Body;
+            Assert.Contains("Dr Md Taquedis Noori से मिलने आने", feedback);
+            Assert.DoesNotContain("Glisan", feedback);
+            Assert.EndsWith("Dr Md Taquedis Noori की टीम", pack.Single(p => p.T.Name == "nx_follow_up").T.Body);
+            // Without a doctor's name, the hospital stays the headline.
+            Assert.All(WhatsAppTemplatesController.Pack("City Hospital"), p => Assert.Equal("City Hospital", p.T.Header));
+        }
     }
 
 }
