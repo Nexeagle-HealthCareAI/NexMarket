@@ -127,6 +127,10 @@ namespace SeemanchalOutreach.Api.Services
     /// <summary>Points each request at its organisation's database. Runs after sign-in is checked, before anything touches data.</summary>
     public class OrgMiddleware
     {
+        /// <summary>Sign-in steps that search all organisations: find-org, forgot password and its reset.</summary>
+        public static bool OrgFree(PathString path) =>
+            path.StartsWithSegments("/api/v1/auth/find-org") || path.StartsWithSegments("/api/v1/auth/forgot") || path.StartsWithSegments("/api/v1/auth/reset");
+
         private readonly RequestDelegate _next;
         public OrgMiddleware(RequestDelegate next) { _next = next; }
 
@@ -136,6 +140,8 @@ namespace SeemanchalOutreach.Api.Services
             var key = OrgDirectory.KeyFor(signedIn, ctx.User?.FindFirst(OrgDirectory.Claim)?.Value,
                 ctx.Request.Headers[OrgDirectory.Header].ToString(), ctx.Request.Query[OrgDirectory.Claim].ToString(), ctx.Request.Cookies.TryGetValue(OrgDirectory.Cookie, out var c) ? c : null);
             var org = orgs.Find(key);
+            // These look in every organisation themselves, so an old or wrong organisation name left in the browser must not stop them.
+            if (org == null && !signedIn && OrgFree(ctx.Request.Path)) org = orgs.Default;
             if (org == null)
             {
                 // Never fall back to another organisation's data.

@@ -512,8 +512,27 @@ export async function loginWithPassword(
   }, true);
 }
 
+/** Step one of sign-in: the organisations this mobile number, email or User ID and password open. */
+export type SignInOrg = { key: string; name: string };
+export class SignInError extends Error {
+  constructor(message: string, public status: number, public lockedUntil?: number) { super(message); }
+}
+export async function findSignInOrgs(userId: string, pass: string): Promise<SignInOrg[]> {
+  let res: Response;
+  try {
+    // No X-Org: the server looks in every organisation, whatever this browser used before.
+    res = await fetch(`${API_BASE}/api/v1/auth/find-org`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ userId, password: pass }) });
+  } catch {
+    throw new SignInError('Can’t reach the server. Check your internet connection and try again.', 0);
+  }
+  const j = (await res.json().catch(() => null)) as { orgs?: SignInOrg[]; message?: string; lockedUntil?: string } | null;
+  if (res.ok) return j?.orgs ?? [];
+  if (res.status === 429) throw new SignInError('Too many sign-in attempts from this network. Wait a minute and try again.', 429);
+  throw new SignInError(j?.message ?? 'Wrong mobile number, email or password.', res.status, j?.lockedUntil ? new Date(j.lockedUntil).getTime() : undefined);
+}
+
 // ─── Forgot password ──────────────────────────────────────────────────────────
-// The organisation comes from setOrg() (sent as X-Org on every /auth/ call).
+// The server looks in every organisation itself; an X-Org header sent along is ignored.
 
 async function authPost(path: string, body: unknown): Promise<{ ok: boolean; status: number; message: string }> {
   let res: Response;

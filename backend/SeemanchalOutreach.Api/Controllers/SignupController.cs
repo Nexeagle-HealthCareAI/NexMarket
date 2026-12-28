@@ -84,6 +84,27 @@ namespace SeemanchalOutreach.Api.Controllers
             return at > 0 && at == e.LastIndexOf('@') && e.IndexOf('.', at) > at + 1 && !e.EndsWith('.');
         }
 
+        /// <summary>
+        /// The first free short name made from <paramref name="key"/>: key-2, key-3… up to key-99. Null if none is free.
+        /// A row left "failed" or "setting up" by an unfinished sign-up counts as free, as it does for the name itself.
+        /// </summary>
+        public static async Task<string?> FreeKeyAsync(IMarketingDbContext db, string key, string defaultKey, CancellationToken ct)
+        {
+            var stem = key;
+            var taken = await db.Organisations.AsNoTracking()
+                .Where(o => o.Key.StartsWith(stem) && o.Status != "failed" && o.Status != "setting_up")
+                .Select(o => o.Key).ToListAsync(ct);
+            for (var i = 2; i < 100; i++)
+            {
+                var tail = "-" + i;
+                var head = stem.Length + tail.Length > OrgNames.MaxKey ? stem[..(OrgNames.MaxKey - tail.Length)].TrimEnd('-') : stem;
+                var k = OrgNames.Key(head + tail);
+                if (k == null || k == defaultKey || Reserved.Contains(k) || taken.Contains(k)) continue;
+                if (!await db.Organisations.AnyAsync(o => o.Key == k && o.Status != "failed" && o.Status != "setting_up", ct)) return k;
+            }
+            return null;
+        }
+
         /// <summary>What is wrong with the form, field by field. Empty = fine. <paramref name="key"/> is the sign-in name to use.</summary>
         public static Dictionary<string, string> Check(SignupDto d, string defaultKey, out string? key)
         {
@@ -248,7 +269,15 @@ namespace SeemanchalOutreach.Api.Controllers
                     var row = await db.Organisations.FirstOrDefaultAsync(o => o.Key == key, ct);
                     // Sign-ups run one at a time, so a row still "setting up" here was left by one that never finished.
                     if (row != null && row.Status != "failed" && row.Status != "setting_up")
-                        return Conflict(new { message = "Please check the form.", fields = new Dictionary<string, string> { ["orgKey"] = "This name is already taken. Choose another." } });
+                    {
+                        // Nobody types the short name any more: when it was made from the organisation's name, add -2, -3…
+                        var free = string.IsNullOrWhiteSpace(dto.OrgKey) ? await Signup.FreeKeyAsync(db, key, _orgs.Default.Key, ct) : null;
+                        if (free == null)
+                            return Conflict(new { message = "Please check the form.", fields = new Dictionary<string, string> { ["orgKey"] = "This name is already taken. Choose another." } });
+                        key = free;
+                        org = new OrgInfo(key, orgName, OrgNames.DatabaseFor(key), org.Kinds);
+                        row = await db.Organisations.FirstOrDefaultAsync(o => o.Key == key, ct);   // a failed try under this name is reused
+                    }
                     if (row == null) { row = new Organisation { Key = key, CreatedAt = DateTime.UtcNow }; db.Organisations.Add(row); }
                     row.Plan ??= Plans.Trial; row.TrialEndsAt ??= DateTime.UtcNow.AddDays(Plans.TrialDays);
                     row.Name = orgName;

@@ -38,6 +38,12 @@ namespace SeemanchalOutreach.Api.Controllers
         public bool Remember { get; set; }
     }
 
+    public class FindOrgDto
+    {
+        public string? UserId { get; set; }
+        public string? Password { get; set; }
+    }
+
     public class RefreshRequestDto
     {
         [Required]
@@ -88,6 +94,44 @@ namespace SeemanchalOutreach.Api.Controllers
         private bool IsMobileClient =>
             string.Equals(Request.Headers["X-Client"].ToString(), "mobile", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// Step one of sign-in without the organisation box: which organisations this mobile number, email or User ID
+        /// and password open. Wrong or unknown gives the same answer, and five wrong tries lock it for a while.
+        /// </summary>
+        [HttpPost("find-org")]
+        public async Task<IActionResult> FindOrg([FromBody] FindOrgDto request, [FromServices] SignInFinder finder, CancellationToken cancellationToken)
+        {
+            var typed = (request?.UserId ?? "").Trim();
+            if (typed.Length == 0 || typed.Length > 120 || (request?.Password ?? "").Length is 0 or > 200)
+                return Unauthorized(new { message = "Wrong mobile number, email or password." });
+
+            // Counted apart from each organisation's own sign-in lock, in the server's shared memory.
+            var lockKey = "find:" + LoginGuard.Key(typed);
+            using (OrgScope.Enter(null))
+            {
+                if (_cache.TryGetValue<DateTime>(LoginGuard.LockPrefix + lockKey, out var lockedUntil) && lockedUntil > DateTime.UtcNow)
+                    return StatusCode(StatusCodes.Status423Locked, new { message = LoginGuard.LockedMessage(lockedUntil), lockedUntil });
+            }
+
+            var found = await finder.FindAsync(typed, request!.Password, cancellationToken);
+            using (OrgScope.Enter(null))
+            {
+                if (found.Count == 0)
+                {
+                    var (fails, until) = LoginGuard.Fail(_cache, lockKey);
+                    if (until != null) return StatusCode(StatusCodes.Status423Locked, new { message = LoginGuard.LockedMessage(until.Value), lockedUntil = until });
+                    var left = LoginGuard.MaxFails - fails;
+                    return Unauthorized(new
+                    {
+                        message = left <= 2 ? $"Wrong mobile number, email or password. {left} more {(left == 1 ? "try" : "tries")} before sign-in is locked for a while." : "Wrong mobile number, email or password.",
+                        attemptsLeft = left,
+                    });
+                }
+                LoginGuard.Reset(_cache, lockKey);
+            }
+            return Ok(new { orgs = found.Select(o => new { key = o.Key, name = o.Name }) });
+        }
+
         [HttpPost("login")]
         public async Task<ActionResult<object>> Login([FromBody] LoginRequestDto request, [FromServices] Mfa mfa, [FromServices] IAppSettings settings, CancellationToken cancellationToken)
         {
@@ -102,8 +146,11 @@ namespace SeemanchalOutreach.Api.Controllers
             if (_cache.TryGetValue<DateTime>(LoginGuard.LockPrefix + lockKey, out var lockedUntil) && lockedUntil > DateTime.UtcNow)
                 return StatusCode(StatusCodes.Status423Locked, new { message = LoginGuard.LockedMessage(lockedUntil), lockedUntil });
 
+            // A mobile number may be typed with spaces or +91, and an email in capitals: match what is stored.
+            var (_, phone10, emailLower) = SignInFinder.Ids(typed);
             var agent = await _db.Agents.FirstOrDefaultAsync(
-                a => a.AgentId == typed || a.Phone == typed || (a.Email != null && a.Email == typed),
+                a => a.AgentId == typed || a.Phone == typed || (phone10 != null && a.Phone == phone10)
+                     || (a.Email != null && (a.Email == typed || (emailLower != null && a.Email.ToLower() == emailLower))),
                 cancellationToken);
 
             // Always check a hash, even for an unknown User ID, so the answer takes the same time either way.

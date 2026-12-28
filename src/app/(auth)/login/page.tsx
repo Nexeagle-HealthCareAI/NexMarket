@@ -1,16 +1,18 @@
 'use client';
 
 import { isDashboardRole, rememberPlace } from '@/lib/crm/access';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { loginWithPassword, syncPull, SIGNED_OUT_KEY, getOrg, setOrg, findOrg } from '@/lib/sync/api-client';
+import { loginWithPassword, syncPull, SIGNED_OUT_KEY, getOrg, setOrg, findSignInOrgs, SignInError, type SignInOrg } from '@/lib/sync/api-client';
 import { setSyncStateValue, isLocalDatabaseEmpty, getOrCreateDeviceId, db } from '@/lib/db';
 import { refreshReferenceData } from '@/lib/sync/seeder';
 import { useAgentStore } from '@/store/agent-store';
 import type { LocalContact, LocalVisit, LocalShift, LocalReferral, LocalPanchayat } from '@/lib/db/schema';
 import PwaInstallPrompt from '@/components/PwaInstallPrompt';
 import NexMarketLogo from '@/components/NexMarketLogo';
+import AuthBanner from '@/components/auth/AuthBanner';
+import CodeBoxes from '@/components/auth/CodeBoxes';
 import { LANGS, setLang, t, useLang } from '@/lib/i18n';
 
 // Why the last session on this browser ended (a newer sign-in on another device of the same kind, etc.).
@@ -22,6 +24,9 @@ function clearSignedOut() {
   try { sessionStorage.removeItem(SIGNED_OUT_KEY); } catch { /* storage off */ }
   outListeners.forEach((l) => l());
 }
+
+/** The time now, for the sign-in lock countdown (read in event handlers, never while drawing). */
+const clockNow = () => Date.now();
 
 const LAST_USER_KEY = 'nx.lastUserId';
 /** A page to return to after signing in (set by /connect/claude). */
@@ -39,7 +44,7 @@ function loginError(err: unknown): { message: string; lockedUntil?: number } {
   if (status === 423 && typeof body === 'object' && body.lockedUntil) return { message: text, lockedUntil: new Date(body.lockedUntil).getTime() };
   if (status === 404) return { message: text || 'We don’t know this organisation. Check the name and try again.' };
   if (status === 429) return { message: 'Too many sign-in attempts from this network. Wait a minute and try again.' };
-  if (status === 401 || status === 400) return { message: text || 'Wrong User ID or password.' };
+  if (status === 401 || status === 400) return { message: text || 'Wrong mobile number, email or password.' };
   return { message: text || 'Something went wrong. Please try again.' };
 }
 
@@ -53,9 +58,6 @@ export default function LoginPage() {
   const setAuth = useAgentStore((s) => s.setAuth);
 
   const [userId, setUserId] = useState('');
-  // The organisation's short sign-in name. Empty = the first organisation on this server.
-  const [org, setOrgName] = useState('');
-  const [orgFound, setOrgFound] = useState<{ key: string; name: string } | null | undefined>(undefined);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -64,15 +66,16 @@ export default function LoginPage() {
   const [capsLock, setCapsLock] = useState(false);
   const [remember, setRemember] = useState(true);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  // Nobody types the organisation: the server finds it from the sign-in. When the same sign-in works in more than one,
+  // the person picks one here (only after the password was right).
+  const [choices, setChoices] = useState<SignInOrg[] | null>(null);
+  const [chosen, setChosen] = useState('');
   // The second step: the password was right, now the 6-digit code from the authenticator app.
   const [codeStep, setCodeStep] = useState(false);
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(true);
   const [useBackup, setUseBackup] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  // The organisation is shown as a confirmed name once known; "Change" opens the box again.
-  const [editOrg, setEditOrg] = useState(false);
-  const [orgSaved, setOrgSaved] = useState(false);
   const lang = useLang();
 
   // The User ID used last time on this browser (never the password).
@@ -84,25 +87,6 @@ export default function LoginPage() {
       return () => clearTimeout(t);
     }
   }, []);
-  // The organisation used last time on this browser, or the one in the link (/login?org=…).
-  useEffect(() => {
-    let fromLink = '';
-    try { fromLink = new URLSearchParams(window.location.search).get('org') ?? ''; } catch { /* no address */ }
-    const start = (fromLink || getOrg()).trim().toLowerCase();
-    if (!start) return;
-    const t = setTimeout(() => { setOrgName((o) => o || start); setOrgSaved(true); }, 0);
-    return () => clearTimeout(t);
-  }, []);
-  // Show the organisation's full name once a short name is typed, so a typo is seen before the password is sent.
-  useEffect(() => {
-    const k = org.trim().toLowerCase();
-    let live = true;
-    const t = setTimeout(() => {
-      if (k.length < 3) { setOrgFound(undefined); return; }
-      findOrg(k).then((o) => { if (live) setOrgFound(o); });
-    }, 400);
-    return () => { live = false; clearTimeout(t); };
-  }, [org]);
   // Count down a sign-in lock.
   useEffect(() => {
     if (!lockedUntil) return;
@@ -111,7 +95,8 @@ export default function LoginPage() {
   }, [lockedUntil]);
   const lockLeft = lockedUntil ? Math.max(0, Math.ceil((lockedUntil - now) / 1000)) : 0;
 
-  async function performLogin(targetId: string, targetPass: string) {
+  /** Signs in to one organisation (the one the server found, or the one picked). */
+  async function performLogin(targetId: string, targetPass: string, orgKey: string) {
     setError('');
     clearSignedOut();
     setIsLoading(true);
@@ -119,7 +104,7 @@ export default function LoginPage() {
 
     try {
       // Field work saved on this browser belongs to the organisation that was signed in here. Never mix two.
-      const wanted = org.trim().toLowerCase();
+      const wanted = orgKey.trim().toLowerCase();
       if (wanted !== getOrg() && !(await isLocalDatabaseEmpty())) {
         setError('This browser still holds field work from another organisation. Sign in to that one and let it sync, or use a different browser for this organisation.');
         setIsInitializing(false);
@@ -237,8 +222,32 @@ export default function LoginPage() {
     } catch (err: unknown) {
       const { message, lockedUntil: until } = loginError(err);
       setError(message);
-      if (until) { setLockedUntil(until); setNow(Date.now()); }
+      if (until) { setLockedUntil(until); setNow(clockNow()); }
       setIsInitializing(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  /** Step one: which organisations this sign-in and password open. One: straight in. More: the person picks. */
+  async function findAndSignIn(targetId: string, targetPass: string) {
+    setError('');
+    clearSignedOut();
+    setIsLoading(true);
+    try {
+      const orgs = await findSignInOrgs(targetId, targetPass);
+      if (orgs.length === 0) { setError(t('Wrong mobile number, email or password.')); return; }
+      // A link for one organisation (/login?org=…) picks it when the sign-in works there.
+      let fromLink = '';
+      try { fromLink = (new URLSearchParams(window.location.search).get('org') ?? '').trim().toLowerCase(); } catch { /* no address */ }
+      const pick = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.key === fromLink);
+      if (pick) { setChosen(pick.key); await performLogin(targetId, targetPass, pick.key); return; }
+      setChoices(orgs);
+    } catch (err: unknown) {
+      if (err instanceof SignInError) {
+        setError(err.message);
+        if (err.lockedUntil) { setLockedUntil(err.lockedUntil); setNow(clockNow()); }
+      } else setError(t('Something went wrong. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -248,51 +257,28 @@ export default function LoginPage() {
     e.preventDefault();
     if (lockLeft > 0) return;
     if (!userId.trim() || !password) {
-      setError('Enter your User ID and password.');
+      setError(t('Enter your mobile number or email, and your password.'));
       return;
     }
-    await performLogin(userId.trim(), password);
+    await findAndSignIn(userId.trim(), password);
   }
   const caps = (e: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState?.('CapsLock') ?? false);
   const mmss = `${Math.floor(lockLeft / 60)}:${String(lockLeft % 60).padStart(2, '0')}`;
 
   return (
-    <div className="ln-shell">
-      <aside className="ln-side" aria-label="About NexMarket">
-        <div className="ln-brand">
-          <span className="ln-mark"><NexMarketLogo size={30} /></span>
-          <span className="ln-name">NexMarket</span>
-          <span className="ln-by">by NexEagle</span>
-        </div>
-        <div className="ln-pitch">
-          <h1>{t('Every enquiry, partner and patient,')} <span>{t('in one place.')}</span></h1>
-          <p>{t('Marketing for hospitals, clinics, diagnostic centres and labs.')}</p>
-        </div>
-        <ul className="ln-points">
-          {POINTS.map((pt) => (
-            <li key={pt.title}>
-              <span className="ln-ico" aria-hidden="true">{pt.icon}</span>
-              <span><strong>{t(pt.title)}</strong><span>{t(pt.line)}</span></span>
-            </li>
-          ))}
-        </ul>
-        <p className="ln-side-foot">{t('Made in India for healthcare teams')} · NexEagle</p>
-      </aside>
-
-      <main className="ln-main">
-        <div className="ln-top">
-          <span className="ln-top-brand"><NexMarketLogo size={28} /><span>NexMarket</span></span>
+    <div className="au-shell">
+      <main className="au-panel">
+        <div className="au-top">
+          <span className="au-top-brand"><NexMarketLogo size={28} /><span>NexMarket</span></span>
           <div className="ln-langs" role="group" aria-label="Language">
             {LANGS.map((l) => (
               <button key={l.key} type="button" aria-pressed={lang === l.key} onClick={() => setLang(l.key)} lang={l.key}>{l.label}</button>
             ))}
           </div>
         </div>
-        <p className="ln-mob-pitch">{t('Every enquiry, partner and patient,')} <span>{t('in one place.')}</span></p>
 
-        <div className="ln-center">
-          <div className="ln-card">
-            <PwaInstallPrompt />
+        <div className="au-form-wrap">
+          <PwaInstallPrompt />
             {isInitializing ? (
               <div className="lg-busy" role="status">
                 <span className="lg-spinner spin" aria-hidden="true" />
@@ -300,7 +286,7 @@ export default function LoginPage() {
                 <span>{t('Getting your data ready.')}</span>
               </div>
             ) : codeStep ? (
-              <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && lockLeft === 0) void performLogin(userId.trim(), password); }} className="ln-form" noValidate>
+              <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && lockLeft === 0) void performLogin(userId.trim(), password, chosen); }} className="ln-form" noValidate>
                 <button type="button" className="ln-back" onClick={() => { setCodeStep(false); setCode(''); setError(''); }}>
                   <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>{t('Back')}
                 </button>
@@ -335,40 +321,48 @@ export default function LoginPage() {
                 </button>
                 <p className="ln-small">{t('Lost your phone? Ask an admin to reset your sign-in code from Settings › Security.')}</p>
               </form>
+            ) : choices ? (
+              <div className="ln-form">
+                <button type="button" className="ln-back" onClick={() => { setChoices(null); setError(''); }}>
+                  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>{t('Back')}
+                </button>
+                <span className="ln-shield" aria-hidden="true"><svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M10 9h4M12 7v4" /></svg></span>
+                <div className="ln-title">
+                  <h2>{t('Which organisation?')}</h2>
+                  <p>{t('Your sign-in works in more than one organisation. Choose where to sign in.')}</p>
+                </div>
+                <ul className="au-orgs">
+                  {choices.map((o) => (
+                    <li key={o.key}>
+                      <button type="button" disabled={isLoading} onClick={() => { setChosen(o.key); setChoices(null); void performLogin(userId.trim(), password, o.key); }}>
+                        <span className="au-org-badge" aria-hidden="true">{initials(o.name)}</span>
+                        <span className="au-org-name">{o.name}</span>
+                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {error && <div className="lg-note is-bad" role="alert">{error}</div>}
+                <p className="ln-small">{t('This list shows only after the password is right, so nobody can find where a number is registered.')}</p>
+              </div>
             ) : (
               <form onSubmit={handleFormSubmit} className="ln-form" noValidate>
                 <div className="ln-title">
                   <h2>{t('Sign in')}</h2>
-                  <p>{t('Welcome back. Pick up where your team left off.')}</p>
+                  <p>{t('Use the mobile number or email your team added for you.')}</p>
                 </div>
 
-                {orgSaved && orgFound && !editOrg ? (
-                  <div className="ln-org">
-                    <span className="ln-org-ico" aria-hidden="true"><svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M10 9h4M12 7v4" /></svg></span>
-                    <span className="ln-org-text"><span>{t('Organisation')}</span><strong>{orgFound.name}</strong></span>
-                    <button type="button" className="ln-link" onClick={() => { setEditOrg(true); setTimeout(() => document.getElementById('org-input')?.focus(), 0); }}>{t('Change')}</button>
-                  </div>
-                ) : (
-                  <label className="ln-field">
-                    <span>{t('Organisation')}</span>
-                    <input id="org-input" type="text" value={org} onChange={(e) => setOrgName(e.target.value)} autoComplete="organization"
-                      autoCapitalize="none" spellCheck={false} placeholder={t('e.g. citylab')} maxLength={30} aria-describedby="org-hint" />
-                    <span id="org-hint" className={`lg-hint${orgFound === null ? ' is-warn' : orgFound ? ' is-good' : ''}`}>
-                      {orgFound ? orgFound.name : orgFound === null ? t('We don’t know this organisation. Check the name.') : t('The short name your organisation chose. Leave empty if you were not given one.')}
-                    </span>
-                  </label>
-                )}
-
                 <label className="ln-field">
-                  <span>{t('User ID, phone or email')}</span>
+                  <span>{t('Mobile number or email')}</span>
                   <input id="userid-input" type="text" value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="username"
-                    autoCapitalize="none" spellCheck={false} placeholder={t('e.g. MKT-1001')} maxLength={120} required />
+                    inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={120} required aria-describedby="userid-hint" />
+                  <span id="userid-hint" className="lg-hint">{t('Your User ID also works.')}</span>
                 </label>
 
                 <div className="ln-field">
                   <span className="ln-label-row">
                     <label htmlFor="password-input">{t('Password')}</label>
-                    <Link href={`/forgot${org.trim() ? `?org=${encodeURIComponent(org.trim().toLowerCase())}` : ''}`}>{t('Forgot password?')}</Link>
+                    <Link href="/forgot">{t('Forgot password?')}</Link>
                   </span>
                   <span className="lg-pw">
                     <input id="password-input" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
@@ -386,7 +380,7 @@ export default function LoginPage() {
 
                 <label className="lg-check">
                   <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                  <span>{t('Keep my User ID on this device')}</span>
+                  <span>{t('Remember my mobile number or email on this device')}</span>
                 </label>
 
                 {signedOutReason && !error && (
@@ -410,46 +404,21 @@ export default function LoginPage() {
                 </p>
               </form>
             )}
-          </div>
         </div>
-        <p className="ln-foot">{t('New organisation?')} <Link href="/signup">{t('Create an account')}</Link> · {t('One sign-in per laptop, tablet and phone')}</p>
+
+        <div className="au-alt">
+          <p>{t('New to NexMarket?')}</p>
+          <Link href="/signup" className="au-alt-btn">{t('Create an account')}</Link>
+        </div>
       </main>
+
+      <AuthBanner kind="signin" />
     </div>
   );
 }
 
-const ICON = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
-const POINTS = [
-  { title: 'WhatsApp, ads and camps answered', line: 'Every enquiry gets a reply and a call back.', icon: <svg {...ICON}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg> },
-  { title: 'A field team you can see', line: 'Visits and routes from agents’ phones, even with no signal.', icon: <svg {...ICON}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg> },
-  { title: 'Results counted as patients', line: 'What each campaign and partner really brought in.', icon: <svg {...ICON}><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></svg> },
-];
-
-/** Six boxes for the authenticator code: typing moves on, Backspace moves back, a pasted code fills them all. */
-function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const digits = value.replace(/\D/g, '').slice(0, 6).padEnd(6, ' ').split('');
-  const refs = useRef<(HTMLInputElement | null)[]>([]);
-  useEffect(() => { refs.current[0]?.focus(); }, []);
-  const put = (i: number, d: string) => {
-    const next = digits.slice();
-    next[i] = d || ' ';
-    onChange(next.join('').replace(/\s+$/, ''));
-  };
-  return (
-    <div className="ln-code" role="group" aria-label={t('6-digit code')}>
-      {digits.map((d, i) => (
-        <input key={i} ref={(el) => { refs.current[i] = el; }} id={i === 0 ? 'code-input' : undefined}
-          inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={6} aria-label={`${t('Digit')} ${i + 1}`}
-          value={d.trim()}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, '');
-            if (v.length > 1) { onChange((digits.slice(0, i).join('').replace(/\s/g, '') + v).slice(0, 6)); refs.current[Math.min(5, i + v.length)]?.focus(); return; }
-            put(i, v);
-            if (v && i < 5) refs.current[i + 1]?.focus();
-          }}
-          onKeyDown={(e) => { if (e.key === 'Backspace' && !d.trim() && i > 0) { put(i - 1, ''); refs.current[i - 1]?.focus(); e.preventDefault(); } }}
-          onPaste={(e) => { const v = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); if (v) { e.preventDefault(); onChange(v); refs.current[Math.min(5, v.length)]?.focus(); } }} />
-      ))}
-    </div>
-  );
+/** Two letters for an organisation's badge in the chooser. */
+function initials(name: string): string {
+  const w = name.split(/\s+/).filter((x) => /[A-Za-z0-9\u0900-\u097F\u0980-\u09FF]/.test(x));
+  return ((w[0]?.[0] ?? '') + (w[1]?.[0] ?? '')).toUpperCase() || '·';
 }

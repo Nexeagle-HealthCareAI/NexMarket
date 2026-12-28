@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import NexMarketLogo from '@/components/NexMarketLogo';
-import { forgotPassword, getOrg, getRecoveryOptions, resetPasswordWithCode, setOrg } from '@/lib/sync/api-client';
+import { forgotPassword, getRecoveryOptions, resetPasswordWithCode } from '@/lib/sync/api-client';
 
-/** Forgot password: ask for a code (sent to the account's own email and WhatsApp), then set a new password with it. */
+/**
+ * Forgot password: ask for a code (sent to the account's own email and WhatsApp), then set a new password with it.
+ * No organisation box: the server looks for the mobile number or email in every organisation.
+ */
 export default function ForgotPage() {
-  const [org, setOrgName] = useState('');
   const [userId, setUserId] = useState('');
   const [step, setStep] = useState<'ask' | 'code' | 'done'>('ask');
   const [code, setCode] = useState('');
@@ -19,13 +21,9 @@ export default function ForgotPage() {
   const [ways, setWays] = useState<{ email: boolean; whatsapp: boolean } | null>(null);
 
   useEffect(() => {
-    let fromLink = '';
-    try { fromLink = new URLSearchParams(window.location.search).get('org') ?? ''; } catch { /* no address */ }
-    const start = (fromLink || getOrg()).trim().toLowerCase();
-    const t = setTimeout(() => { if (start) setOrgName((o) => o || start); }, 0);
     let live = true;
     getRecoveryOptions().then((w) => { if (live) setWays(w); });
-    return () => { live = false; clearTimeout(t); };
+    return () => { live = false; };
   }, []);
 
   const none = ways !== null && !ways.email && !ways.whatsapp;
@@ -35,10 +33,9 @@ export default function ForgotPage() {
     e.preventDefault();
     if (busy || !userId.trim()) return;
     setBusy(true); setError('');
-    setOrg(org);
     const r = await forgotPassword(userId.trim());
     setBusy(false);
-    if (!r.ok) { setError(r.status === 404 ? 'We don’t know this organisation. Check the name and try again.' : r.message); return; }
+    if (!r.ok) { setError(r.message); return; }
     setNote(r.message);
     setStep('code');
     setTimeout(() => document.getElementById('fg-code')?.focus(), 50);
@@ -87,7 +84,7 @@ export default function ForgotPage() {
           {step === 'done' ? (
             <div className="lg-form">
               <div className="lg-note is-good" role="status">Your password has been changed and your other devices are signed out.</div>
-              <Link className="lg-submit is-link" href={`/login${org.trim() ? `?org=${encodeURIComponent(org.trim().toLowerCase())}` : ''}`}>Sign in</Link>
+              <Link className="lg-submit is-link" href="/login">Sign in</Link>
             </div>
           ) : none ? (
             <div className="lg-form">
@@ -97,12 +94,7 @@ export default function ForgotPage() {
           ) : step === 'ask' ? (
             <form onSubmit={ask} className="lg-form" noValidate>
               <label className="lg-field">
-                <span>Organisation</span>
-                <input id="fg-org" type="text" value={org} onChange={(e) => setOrgName(e.target.value)} autoCapitalize="none" spellCheck={false} maxLength={30} placeholder="e.g. citylab" />
-                <span className="lg-hint">Leave empty if you were not given one.</span>
-              </label>
-              <label className="lg-field">
-                <span>User ID, phone or email</span>
+                <span>Mobile number or email</span>
                 <input id="fg-user" type="text" value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={120} required />
               </label>
               {error && <div className="lg-note is-bad" role="alert">{error}</div>}
