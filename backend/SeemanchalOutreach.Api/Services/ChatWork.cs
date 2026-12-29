@@ -121,7 +121,7 @@ namespace SeemanchalOutreach.Api.Services
             var msgs = (await db.WaMessages.AsNoTracking().Where(m => phones.Contains(m.Phone) && m.CreatedAt >= since).ToListAsync(ct))
                 .GroupBy(m => m.Phone).ToDictionary(g => g.Key, g => (IReadOnlyList<WaMessage>)g.OrderBy(m => m.CreatedAt).ToList());
             var idle = now.AddHours(-6);
-            var booking = (await db.WaBookingFlows.AsNoTracking().Where(f => phones.Contains(f.Phone) && f.Step != "done" && f.Step != "cancelled" && f.UpdatedAt >= idle)
+            var booking = (await db.WaBookingFlows.AsNoTracking().Where(f => phones.Contains(f.Phone) && f.Step != "done" && f.Step != "cancelled" && f.Step != WaBookingBot.Handed && f.UpdatedAt >= idle)
                 .Select(f => f.Phone).ToListAsync(ct)).ToHashSet();
             var result = new List<string>();
             foreach (var c in cands)

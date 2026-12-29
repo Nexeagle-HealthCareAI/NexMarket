@@ -19,6 +19,14 @@ namespace SeemanchalOutreach.Api.Services
     {
         public const string StartLabel = "📅 Appointment lein";
         public const string Source = "booking";
+        /// <summary>
+        /// The step of a booking chat the bot gave up to a person: they asked something, sent a report, a staff member
+        /// wrote, or the bot would only repeat itself. The desk (or Claude's rounds) answer from here; the bot stays quiet
+        /// until they tap "Appointment lein" again.
+        /// </summary>
+        public const string Handed = "handed";
+        /// <summary>The most messages the bot sends in one booking chat before it hands the chat to a person.</summary>
+        public const int MaxAsks = 3;
         private static readonly TimeSpan Idle = TimeSpan.FromHours(6);
 
         private readonly IMarketingDbContext _db;
@@ -96,7 +104,7 @@ namespace SeemanchalOutreach.Api.Services
         public async Task<bool> ActiveAsync(string phone, CancellationToken ct)
         {
             var since = DateTime.UtcNow - Idle;
-            return await _db.WaBookingFlows.AsNoTracking().AnyAsync(f => f.Phone == phone && f.Step != "done" && f.Step != "cancelled" && f.UpdatedAt >= since, ct);
+            return await _db.WaBookingFlows.AsNoTracking().AnyAsync(f => f.Phone == phone && f.Step != "done" && f.Step != "cancelled" && f.Step != Handed && f.UpdatedAt >= since, ct);
         }
 
         private Task Say(string phone, string text, Guid? leadId, CancellationToken ct) => _outbox.SendTextAsync(phone, text, Source, null, leadId, ct);
@@ -137,10 +145,15 @@ namespace SeemanchalOutreach.Api.Services
                 await Say(phone, AskAllText, leadId, ct);
                 return true;
             }
-            if (flow == null || flow.Step is "done" or "cancelled" || flow.UpdatedAt < now - Idle) return false;
-            if (type is not ("text" or "button")) return false; // a photo or voice note mid-booking goes to the desk as usual
-
+            if (flow == null || flow.Step is "done" or "cancelled" or Handed || flow.UpdatedAt < now - Idle) return false;
             flow.LeadId ??= leadId;
+            // A photo, voice note or document mid-booking (often a report): a person looks at it, the bot steps aside.
+            if (type is not ("text" or "button")) return await HandOverAsync(flow, lead, "sent a photo or file", ct);
+            // Someone on the desk (or Claude) wrote in this chat since the booking began: the bot steps aside.
+            var started = flow.StartedAt;
+            if (await _db.WaMessages.AsNoTracking().AnyAsync(m => m.Phone == phone && m.Direction == "out" && m.CreatedAt >= started
+                    && m.Source != Source && m.Source != "auto" && m.Status != "failed" && m.Status != "blocked", ct))
+                return await HandOverAsync(flow, lead, "the desk is talking to them", ct);
             flow.UpdatedAt = now;
             if (replyId == "bk_cancel" || (replyId == null && CancelWords.Contains(t.TrimEnd('.', '!', '।'))))
             {
@@ -160,8 +173,15 @@ namespace SeemanchalOutreach.Api.Services
 
             // Anything typed (in step 1, or a correction in step 2) is read for all the details at once; later answers replace earlier ones.
             var d = ReadDetails(t, DateOnly.FromDateTime(IstClock.NowIst));
-            // A question or a long message with none of the details isn't an answer: the desk (or the usual replies) take it.
-            if (d.Name == null && d.Age == null && d.Sex == null && d.Day == null && !d.AnyDay && (t.Contains('?') || t.Length > 80 || d.NotAnAnswer)) return false;
+            // A question, a remark or a message with none of the details ("Fees kitna hai", "Prostate me cyst h", "Okh", ".")
+            // isn't an answer: the bot never asks the same thing again, it hands the chat to a person.
+            if (d.Name == null && d.Age == null && d.Sex == null && d.Day == null && !d.AnyDay)
+            {
+                if (d.Problem != null) flow.Problem ??= d.Problem;
+                return await HandOverAsync(flow, lead, t.Contains('?') || d.NotAnAnswer ? "asked a question" : "wrote something other than the details", ct);
+            }
+            // A one-word "name" never replaces a name they already gave ("Rahul Kumar" then "Okh").
+            if (d.Name != null && flow.Name != null && !d.Name.Contains(' ') && !Regex.IsMatch(t, @"\b(naam|name)\b|नाम", RegexOptions.IgnoreCase)) d = d with { Name = null };
             var anyDay = flow.Step.EndsWith("_anyday", StringComparison.Ordinal) || d.AnyDay;
             if (d.Name != null) flow.Name = d.Name;
             if (d.Age != null) flow.Age = d.Age;
@@ -212,20 +232,67 @@ namespace SeemanchalOutreach.Api.Services
             return m;
         }
 
-        /// <summary>Asks for only what is missing, or moves to the confirmation when nothing is.</summary>
-        private Task NextAsync(WaBookingFlow flow, CancellationToken ct)
+        /// <summary>The question asking for only what is missing (null when nothing is).</summary>
+        public static string? AskText(WaBookingFlow flow)
         {
-            if (flow.Step is "confirm" or "confirm_anyday") return AskConfirmAsync(flow, ct);
             var missing = Missing(flow);
-            if (missing.Count == 0)
-            {
-                flow.Step = flow.Day == null ? "confirm_anyday" : "confirm";
-                return AskConfirmAsync(flow, ct);
-            }
+            if (missing.Count == 0) return null;
             var got = flow.Name != null || flow.Age != null || flow.Sex != null || flow.Day != null;
             var list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.Take(missing.Count - 1)) + " aur " + missing[^1];
-            var text = got ? $"Shukriya{(flow.Name != null ? $" {FirstName(flow.Name)} ji" : "")}. Bas {list} bhi likh dijiye." : AskAllText;
-            return Say(flow.Phone, text, flow.LeadId, ct);
+            return got ? $"Shukriya{(flow.Name != null ? $" {FirstName(flow.Name)} ji" : "")}. Bas {list} bhi likh dijiye." : AskAllText;
+        }
+
+        /// <summary>
+        /// Asks for only what is missing, or moves to the confirmation when nothing is. The bot never sends the same
+        /// question twice in a row and sends at most <see cref="MaxAsks"/> questions in one chat: after that a person takes over.
+        /// </summary>
+        private async Task NextAsync(WaBookingFlow flow, CancellationToken ct)
+        {
+            var confirm = flow.Step is "confirm" or "confirm_anyday" || Missing(flow).Count == 0;
+            var asked = await _db.WaMessages.AsNoTracking()
+                .Where(m => m.Phone == flow.Phone && m.Direction == "out" && m.Source == Source && m.CreatedAt >= flow.StartedAt)
+                .OrderByDescending(m => m.CreatedAt).Select(m => m.Text).ToListAsync(ct);
+            if (confirm)
+            {
+                if (flow.Step is not ("confirm" or "confirm_anyday")) flow.Step = flow.Day == null ? "confirm_anyday" : "confirm";
+                if (asked.Count >= MaxAsks + 1) { await HandOverAsync(flow, null, "the bot asked enough times", ct); return; }
+                await AskConfirmAsync(flow, ct);
+                return;
+            }
+            var text = AskText(flow)!;
+            if (ShouldHandOver(asked, text)) { await HandOverAsync(flow, null, "the bot would only repeat itself", ct); return; }
+            await Say(flow.Phone, text, flow.LeadId, ct);
+        }
+
+        /// <summary>
+        /// Whether the bot should stop and hand the chat to a person instead of sending <paramref name="next"/>:
+        /// it already sent exactly that as its last message, or it has asked <see cref="MaxAsks"/> times in this chat.
+        /// <paramref name="askedNewestFirst"/> are the bot's messages in this booking chat, newest first.
+        /// </summary>
+        public static bool ShouldHandOver(IReadOnlyList<string> askedNewestFirst, string next) =>
+            askedNewestFirst.Count >= MaxAsks || (askedNewestFirst.Count > 0 && askedNewestFirst[0].Trim() == next.Trim());
+
+        /// <summary>
+        /// The bot steps aside: the chat goes back to the desk (and Claude's rounds), with a line on the lead saying why.
+        /// The person gets no message from the bot; a person answers them. Returns false so the message is handled as usual.
+        /// </summary>
+        private async Task<bool> HandOverAsync(WaBookingFlow flow, Lead? lead, string why, CancellationToken ct)
+        {
+            var now = DateTime.UtcNow;
+            flow.Step = Handed;
+            flow.UpdatedAt = now;
+            var leadId = lead?.Id ?? flow.LeadId;
+            if (leadId != null)
+                _db.LeadActivities.Add(new LeadActivity
+                {
+                    LeadId = leadId.Value, Kind = "note", By = "whatsapp", CreatedAt = now,
+                    Text = $"WhatsApp booking chat handed to the desk ({why}). Please reply to them" +
+                        (flow.Name != null || flow.Age != null || flow.Sex != null || flow.Day != null
+                            ? $"; they gave: {string.Join(" · ", new[] { flow.Name, flow.Age?.ToString(), flow.Sex, flow.Day?.ToString("d MMM", CultureInfo.InvariantCulture) }.Where(x => x != null))}."
+                            : "."),
+                });
+            await _db.SaveChangesAsync(ct);
+            return false;
         }
 
         /// <summary>The doctor's OPD days in the next 12, from 1HMS when it answers within 5 seconds (empty when it doesn't).</summary>
@@ -388,8 +455,8 @@ namespace SeemanchalOutreach.Api.Services
         private static readonly Regex KishanganjWord = new(@"kish?an?g[ua]nj|किशनगंज", RegexOptions.IgnoreCase);
         /// <summary>Words of a question or a remark, which never appear in a person's name.</summary>
         private static readonly Regex NotNameWords = new(
-            @"\b(kitna|kitne|kitni|kya|kab|kaise|kahan|kaha|kyu|kyun|kyon|kaun|fees?|charge|kharcha|paisa|paise|rupaye?|rs|doctor|dr|daktar|sahab|saheb|sir|madam|hospital|opd|clinic|bataiye|batayen|batao|bata|hello|hi|hii|ok|okay|haan|han|nahi|nahin|theek|thik|salaam|salam|assalam|namaste|thanks|thank|shukriya|please|plz|pls|mil|milenge|baithte|aate|aayenge|kidhar|abhi|wahan|yahan|sakte|sakta|sakti|chahta|chahti|what|when|where|how|who|which|time|timing)\b" +
-            @"|(?<![\u0900-\u097F])(कितना|कितने|कितनी|क्या|कब|कैसे|कहाँ|कहां|क्यों|कौन|फीस|फ़ीस|खर्चा|पैसा|रुपये|डॉक्टर|डाक्टर|साहब|सर|अस्पताल|बताइए|बताइये|बताओ|बताएं|नमस्ते|धन्यवाद|शुक्रिया|ठीक|हाँ|हां|नहीं|मिलेंगे|बैठते|आते)(?![\u0900-\u097F])",
+            @"\b(kitna|kitne|kitni|kya|kiya|kab|kaise|kahan|kaha|kyu|kyun|kyon|kaun|fees?|charges?|kharch|kharcha|kharchaa|cost|price|estimate|approx|minimum|dawai|dawa|dawaai|medicine|tablet|report|cyst|update|check|msg|message|copy|paste|tb|tab|phir|okh|okk|ohk|hm|hmm|hmmm|accha|acha|achha|yehi|yahi|wahi|bta|btao|skte|paisa|paise|rupaye?|rs|doctor|dr|daktar|sahab|saheb|sir|madam|hospital|opd|clinic|bataiye|batayen|batao|bata|hello|hi|hii|ok|okay|haan|han|nahi|nahin|theek|thik|salaam|salam|assalam|namaste|thanks|thank|shukriya|please|plz|pls|mil|milenge|baithte|aate|aayenge|kidhar|abhi|wahan|yahan|sakte|sakta|sakti|chahta|chahti|what|when|where|how|who|which|time|timing)\b" +
+            @"|(?<![\u0900-\u097F])(कितना|कितने|कितनी|क्या|कब|कैसे|कहाँ|कहां|क्यों|कौन|फीस|फ़ीस|खर्चा|खर्च|दवा|दवाई|रिपोर्ट|अच्छा|पैसा|रुपये|डॉक्टर|डाक्टर|साहब|सर|अस्पताल|बताइए|बताइये|बताओ|बताएं|नमस्ते|धन्यवाद|शुक्रिया|ठीक|हाँ|हां|नहीं|मिलेंगे|बैठते|आते)(?![\u0900-\u097F])",
             RegexOptions.IgnoreCase);
         private static readonly Regex AgeWords = new(@"\b(?:umar|umr|age|aayu)?\s*[:\-]?\s*(\d{1,3})\s*(?:saal|sal|years?|yrs?|y|वर्ष|साल)?\b", RegexOptions.IgnoreCase);
         private static readonly Regex ProblemWords = new(@"\b(pathri|pathar|patthar|stone|kidney|peshab|pesab|urine|jalan|prostate|khoon|dard|infection)\b[^,\n]*|पथरी|पेशाब|प्रोस्टेट|जलन", RegexOptions.IgnoreCase);

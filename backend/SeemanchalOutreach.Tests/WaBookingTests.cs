@@ -110,5 +110,62 @@ namespace SeemanchalOutreach.Tests
             Assert.Equal("M", flow.Sex);
             Assert.Null(flow.Day);
         }
+
+        // 29 Dec: a person asking about the cost got the same "Shukriya … ji" message seven times, each word taken for a name.
+        [Theory]
+        [InlineData("Minimum Kiya kharch padega dawai leke")]
+        [InlineData("Sir yeh bta skte charge Kiya h")]
+        [InlineData("Okh")]
+        [InlineData("Yehi report h cyst ki")]
+        [InlineData("Check kr update dijiye humko")]
+        [InlineData("Hm")]
+        [InlineData("Aree ek msg kitna br copy paste krte")]
+        [InlineData("Ek br sir se puchhiye ek estimate kitna aayega approx dawai fee Mila kr")]
+        [InlineData("Tb main date de dunga wo date pr aake")]
+        [InlineData(".")]
+        public void Questions_and_remarks_are_never_a_name(string text)
+        {
+            var d = WaBookingBot.ReadDetails(text, Today);
+            Assert.Null(d.Name);
+            Assert.Null(d.Age);
+            Assert.Null(d.Sex);
+            Assert.Null(d.Day);
+        }
+
+        [Fact]
+        public void A_problem_alone_gives_no_booking_details()
+        {
+            var d = WaBookingBot.ReadDetails("Prostate me cyst h", Today);
+            Assert.Null(d.Name);
+            Assert.NotNull(d.Problem);
+        }
+
+        [Fact]
+        public void Real_details_still_read_after_the_new_words() =>
+            Assert.Equal("Abdul Hannan", WaBookingBot.ReadDetails("Abdul Hannan, 45, male, kal", Today).Name);
+
+        [Fact]
+        public void The_bot_never_sends_the_same_message_twice()
+        {
+            var ask = "Shukriya Rahul ji. Bas umar bhi likh dijiye.";
+            Assert.True(WaBookingBot.ShouldHandOver(new[] { ask }, ask));
+            Assert.False(WaBookingBot.ShouldHandOver(new[] { "Appointment ke liye ek hi message mein ye likh dijiye" }, ask));
+        }
+
+        [Fact]
+        public void The_bot_stops_after_a_few_questions() =>
+            Assert.True(WaBookingBot.ShouldHandOver(new[] { "c", "b", "a" }, "d"));
+
+        [Fact]
+        public void A_first_question_is_sent() => Assert.False(WaBookingBot.ShouldHandOver(Array.Empty<string>(), "a"));
+
+        [Fact]
+        public void Asks_only_for_what_is_missing()
+        {
+            var f = new SeemanchalOutreach.Domain.Entities.WaBookingFlow { Step = "details", Name = "Rahul Kumar", Age = 45, Sex = "M" };
+            Assert.Equal("Shukriya Rahul ji. Bas kis din aana hai (aaj, kal, parso ya date) bhi likh dijiye.", WaBookingBot.AskText(f));
+            f.Day = Today;
+            Assert.Null(WaBookingBot.AskText(f));
+        }
 }
 }
